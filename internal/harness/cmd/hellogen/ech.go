@@ -19,6 +19,7 @@ import (
 // values say why.
 var echGaps = map[string]string{
 	"firefox-159-macos.ech.pagetrace.json.gz: sample 2, connection 8": "a second ClientHello with the config the server rejects without retry configs, 7 ms after the first and before the GREASE one: two connections racing for the request (1 of 3 samples); mimicry sends one",
+	"firefox-162-macos.ech.pagetrace.json.gz: sample 3, connection 4": "as firefox-159-macos's sample 2, connection 8, on the host whose rejection carries retry configs: a second offer with the rejected config 11 ms after the first, before the connection with the retry configs: two connections racing for the request (1 of 3 samples); mimicry sends one",
 }
 
 // realECH derives tls.realEch from the ech capture, whose hosts publish
