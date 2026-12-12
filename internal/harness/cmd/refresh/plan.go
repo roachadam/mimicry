@@ -17,6 +17,7 @@ import (
 	"github.com/roachadam/mimicry/internal/harness/internal/browser"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/clientcert"
+	"github.com/roachadam/mimicry/internal/harness/internal/dist"
 	"github.com/roachadam/mimicry/internal/harness/internal/pageshape"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/platform"
@@ -57,11 +58,13 @@ type refreshRun struct {
 	// "" for the distribution's default user).
 	WSL     string `json:"wsl,omitempty"`
 	WSLUser string `json:"wslUser,omitempty"`
-	// ChromeApp and FirefoxApp are another build for the capture tool to
-	// run on every machine of the run (-chrome-app, -firefox-app: Chrome
-	// for Testing, an older Firefox), "" for the installed browser.
-	ChromeApp  string `json:"chromeApp,omitempty"`
-	FirefoxApp string `json:"firefoxApp,omitempty"`
+	// Apps are builds, by browser, for the capture tool to run on every
+	// machine of the run instead of the installed or fetched one (-app:
+	// Chrome for Testing), each as those machines name it.
+	Apps map[string]string `json:"apps,omitempty"`
+	// UseInstalled captures the browsers installed where they run
+	// (-installed) instead of fetching each from its vendor.
+	UseInstalled bool `json:"useInstalled,omitempty"`
 }
 
 // plan is what the run does for one browser.
@@ -81,8 +84,14 @@ type plan struct {
 	// (Edge's first), from Chrome's, so it captures every scenario and
 	// inherits nothing.
 	NewPlatform bool `json:"newPlatform,omitempty"`
-	// Installed is the browser's version where it runs.
+	// Installed is the browser's version where it runs: the fetched
+	// build's when App is set.
 	Installed string `json:"installed"`
+	// Want is the version -version asked to fetch, "" for the newest
+	// stable; App is where the capture tool put that build on the
+	// machine (cmd/capture -install), "" for the installed browser.
+	Want string `json:"want,omitempty"`
+	App  string `json:"app,omitempty"`
 	// Name and Version (the major) are the profile's.
 	Name    string `json:"name"`
 	Version string `json:"version"`
@@ -174,11 +183,21 @@ type preflightReport struct {
 
 // machine is where p's browser runs.
 func (r *refreshRun) machine(p *plan) *machine {
+	apps := maps.Clone(r.Apps)
+	for _, q := range r.Plans {
+		if q.App != "" && q.Host == p.Host && q.Platform == p.Platform {
+			if apps == nil {
+				apps = map[string]string{}
+			}
+
+			apps[q.Browser] = q.App
+		}
+	}
+
 	if p.Host == "" {
 		m := &machine{
-			dir:        r.Dir,
-			chromeApp:  r.ChromeApp,
-			firefoxApp: r.FirefoxApp,
+			dir:  r.Dir,
+			apps: apps,
 		}
 		if p.Platform == platformIOS {
 			m.iphone = true
@@ -189,11 +208,10 @@ func (r *refreshRun) machine(p *plan) *machine {
 	}
 
 	m := &machine{
-		host:       p.Host,
-		dir:        "mimicry-capture/refresh-" + r.Stamp,
-		windows:    p.Platform == platformWindows,
-		chromeApp:  r.ChromeApp,
-		firefoxApp: r.FirefoxApp,
+		host:    p.Host,
+		dir:     "mimicry-capture/refresh-" + r.Stamp,
+		windows: p.Platform == platformWindows,
+		apps:    apps,
 	}
 	if p.Platform == platformLinux {
 		m.linux, m.wsl, m.wslUser = true, r.WSL, r.WSLUser
@@ -221,12 +239,15 @@ func (m *machine) captureArgs(args ...string) []string {
 		args = append(args, "-ios-device", m.iosDevice)
 	}
 
-	if m.chromeApp != "" {
-		args = append(args, "-chrome-app", m.chromeApp)
-	}
+	return append(args, m.appArgs()...)
+}
 
-	if m.firefoxApp != "" {
-		args = append(args, "-firefox-app", m.firefoxApp)
+// appArgs are -app's arguments for m's builds, for cmd/capture and
+// cmd/realcheck.
+func (m *machine) appArgs() []string {
+	args := make([]string, 0, 2*len(m.apps))
+	for _, name := range slices.Sorted(maps.Keys(m.apps)) {
+		args = append(args, "-app", name+"="+m.apps[name])
 	}
 
 	return args
@@ -274,8 +295,9 @@ func (r *refreshRun) blocked() bool {
 	})
 }
 
-// preflight builds the capture tool for each platform, runs its
-// -preflight where each browser runs and plans each browser's refresh.
+// preflight builds the capture tool for each platform, fetches the
+// browsers each machine captures (fetch), runs its -preflight where each
+// browser runs and plans each browser's refresh.
 func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
 		return err
@@ -286,9 +308,6 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		return err
 	}
 
-	bins := map[string]string{}
-	reports := map[string]*preflightReport{}
-
 	for _, name := range cfg.targets {
 		t := targets[name]
 		p := &plan{
@@ -296,6 +315,11 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 			Browser:  t.browser,
 			Tool:     t.tool,
 			Platform: t.platform(),
+			Want:     cfg.versions[name],
+		}
+
+		if p.Want == "" {
+			p.Want = cfg.versions[p.Browser]
 		}
 
 		switch t.remote {
@@ -308,39 +332,131 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		}
 
 		r.Plans = append(r.Plans, p)
+	}
 
+	bins := map[string]string{}
+	reports := map[string]*preflightReport{}
+
+	for _, p := range r.Plans {
 		// The iPhone's preflight runs on this Mac too, with its UDID.
 		m := r.machine(p)
-
-		rep, ok := reports[m.String()]
-		if !ok {
-			bin, built := bins[m.goos()]
-			if !built {
-				log.Printf("building the capture tool for %s", m.goos())
-
-				if bin, err = build(ctx, r.Dir, "capture", m.goos()); err != nil {
-					return err
-				}
-
-				bins[m.goos()] = bin
-			}
-
-			if err := m.put(ctx, bin); err != nil {
-				return err
-			}
-
-			log.Printf("preflight on %s", m)
-
-			if rep, err = runPreflight(ctx, m); err != nil {
-				return err
-			}
-
-			reports[m.String()] = rep
+		if _, ok := reports[m.String()]; ok {
+			continue
 		}
 
-		if err := r.planTarget(p, rep, builtins, cfg); err != nil {
+		bin, built := bins[m.goos()]
+		if !built {
+			log.Printf("building the capture tool for %s", m.goos())
+
+			if bin, err = build(ctx, r.Dir, "capture", m.goos()); err != nil {
+				return err
+			}
+
+			bins[m.goos()] = bin
+		}
+
+		if err := m.put(ctx, bin); err != nil {
 			return err
 		}
+
+		if err := r.fetch(ctx, m, p); err != nil {
+			return err
+		}
+
+		// Now with the builds fetched for it.
+		m = r.machine(p)
+
+		log.Printf("preflight on %s", m)
+
+		rep, err := runPreflight(ctx, m)
+		if err != nil {
+			return err
+		}
+
+		reports[m.String()] = rep
+	}
+
+	for _, p := range r.Plans {
+		if err := r.planTarget(p, reports[r.machine(p).String()], builtins, cfg); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// fetchedBrowsers are where cmd/capture -install keeps the builds it
+// fetches on a remote machine, relative to the run's working directory
+// there: beside it, so later runs find them again.
+const fetchedBrowsers = "../browsers"
+
+// fetch has the capture tool on m fetch each browser it captures for the
+// run's plans on that machine (on is one of them) from its vendor
+// (cmd/capture -install), and sets each plan's App to it: all but Safari,
+// the iPhone's browsers, -app's and, with -installed, every one. A browser
+// that cannot be fetched is a problem of its plan.
+func (r *refreshRun) fetch(ctx context.Context, m *machine, on *plan) error {
+	if r.UseInstalled || m.iphone {
+		return nil
+	}
+
+	var (
+		specs []string
+		plans = map[string]*plan{}
+	)
+
+	for _, p := range r.Plans {
+		if p.Host != on.Host || p.Platform != on.Platform || !slices.Contains(dist.Browsers(), p.Browser) || r.Apps[p.Browser] != "" {
+			continue
+		}
+
+		spec := p.Browser
+		if p.Want != "" {
+			spec += "@" + p.Want
+		}
+
+		specs = append(specs, spec)
+		plans[p.Browser] = p
+	}
+
+	if len(specs) == 0 {
+		return nil
+	}
+
+	log.Printf("fetching %s on %s", strings.Join(specs, ", "), m)
+
+	out, err := m.output(ctx, m.bin("capture"), "-install", strings.Join(specs, ","), "-install-dir", fetchedBrowsers)
+	if err != nil {
+		return fmt.Errorf("fetching %s on %s: %w", strings.Join(specs, ", "), m, err)
+	}
+
+	var results []struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+		App     string `json:"app"`
+		Error   string `json:"error"`
+	}
+
+	if err := json.Unmarshal(out, &results); err != nil {
+		return fmt.Errorf("capture -install on %s: %w", m, err)
+	}
+
+	for _, res := range results {
+		p := plans[res.Name]
+		if p == nil {
+			continue
+		}
+
+		if res.Error != "" {
+			p.Problems = append(p.Problems, fmt.Sprintf("fetching %s on %s: %s; name another version with -version %s=<major or version>, or capture the installed one with -installed",
+				res.Name, m, res.Error, p.Target))
+
+			continue
+		}
+
+		log.Printf("%s: %s %s at %s on %s", p.Target, res.Name, res.Version, res.App, m)
+
+		p.App = res.App
 	}
 
 	return nil
@@ -497,7 +613,7 @@ func (r *refreshRun) planTarget(p *plan, rep *preflightReport, builtins map[stri
 		p.CapturesFrom = inherit(p, builtins)
 	}
 
-	if p.Browser != "safari" {
+	if p.Browser != "safari" && p.App == "" {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%s updates itself; an update applied between two launches splits the run, which the tool then refuses (every capture must name %s, and the version must still be %s afterwards)",
 			p.Browser, p.Name, p.Installed))
 	}
@@ -1064,7 +1180,11 @@ func (r *refreshRun) planText() string {
 	fmt.Fprintf(&w, "\nRefresh plan (%s mode), staging in %s\n", r.Mode, r.Dir)
 
 	for _, p := range r.Plans {
-		fmt.Fprintf(&w, "\n%s on %s: installed %s", p.Target, r.machine(p), p.Installed)
+		if p.App != "" {
+			fmt.Fprintf(&w, "\n%s on %s: fetched %s (%s)", p.Target, r.machine(p), p.Installed, p.App)
+		} else {
+			fmt.Fprintf(&w, "\n%s on %s: installed %s", p.Target, r.machine(p), p.Installed)
+		}
 
 		switch {
 		case p.Name == "":

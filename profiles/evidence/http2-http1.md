@@ -66,7 +66,7 @@ How the preface, SETTINGS, WINDOW_UPDATE and the first request's frames are cut 
   - Firefox: 5 of 14 skipped, the same cut with the ACK alone between.
   - Safari 27 and 26: the tab's first connection, 2 of 14 each, skipped: the opening alone, HEADERS after the ACK.
   - It refuses connections that disagree.
-  - Testing-build captures (`<name>.<scenario>.chrome-for-testing.pagetrace.json.gz`, taken with `cmd/capture -chrome-app`) are no scenario's capture.
+  - Testing-build captures (`<name>.<scenario>.chrome-for-testing.pagetrace.json.gz`, taken with `cmd/capture -app chrome=<path>`) are no scenario's capture.
   - `capture.Files` and `ScenarioOf` skip them, so only this field reads them.
   - `TestConnectionMatchesBrowserTrace` compares mimicry's cut with it.
   - A request's frames go out in one write (`internal/h2`).

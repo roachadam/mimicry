@@ -155,7 +155,7 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 	log.Printf("%s: realcheck on %s (takes over its screen for a few minutes)", p.Target, m)
 
 	runErr := m.stream(ctx, p.Target+" realcheck", filepath.Join(r.Dir, p.Target, "realcheck.log"), m.bin("realcheck"),
-		"-browsers", p.Browser, "-profiles", p.Name, "-out", out)
+		append([]string{"-browsers", p.Browser, "-profiles", p.Name, "-out", out}, m.appArgs()...)...)
 	if err := m.fetch(context.WithoutCancel(ctx), out, local); err != nil {
 		runErr = errors.Join(runErr, err)
 	}

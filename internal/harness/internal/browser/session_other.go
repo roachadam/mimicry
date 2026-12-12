@@ -9,12 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
 )
 
 var macOSApps = map[string]string{
+	"chrome":  "/Applications/Google Chrome.app",
 	"edge":    "/Applications/Microsoft Edge.app",
 	"brave":   "/Applications/Brave Browser.app",
 	"firefox": "/Applications/Firefox.app",
@@ -45,8 +47,9 @@ func Supported([]string) error {
 	return nil
 }
 
-// Find returns the supported browsers installed here: Chrome, Edge, Brave,
-// Firefox, then Safari.
+// Find returns the supported browsers installed here, Chrome, Edge, Brave,
+// Firefox, then Safari, each from Apps if it names a build of it: on macOS
+// a bundle, on Linux its launcher.
 func Find() []*Browser {
 	var found []*Browser
 	for _, name := range []string{"chrome", "edge", "brave", "firefox", "safari"} {
@@ -54,12 +57,16 @@ func Find() []*Browser {
 			Name: name,
 		}
 
-		app := macOSApps[name]
+		app, ok := Apps[name]
 		switch {
-		case name == "chrome":
-			app = ChromeApp
-		case name == "firefox" && FirefoxApp != "":
-			app = FirefoxApp
+		case !ok:
+			app = macOSApps[name]
+		case runtime.GOOS == "linux":
+			if _, err := os.Stat(app); err == nil {
+				b.Path = app
+			}
+
+			app = ""
 		}
 
 		if app != "" {
@@ -68,7 +75,7 @@ func Find() []*Browser {
 			}
 		}
 
-		if b.App == "" {
+		if b.App == "" && !ok {
 			for _, cmd := range linuxCommands[name] {
 				if p, err := exec.LookPath(cmd); err == nil {
 					b.Path = p
@@ -111,9 +118,13 @@ func (b *Browser) Version(context.Context) (string, error) {
 }
 
 // handTo passes url to the instance running on profile directory dir by
-// invoking the browser again on it.
+// invoking the browser again on it, with the keychain flags its launch had
+// (chromeArgs): this second process opens the keychain before handing the
+// URL over, and a build the login keychain does not know (one fetched
+// beside the installed browser) would otherwise ask on screen, which over
+// ssh fails (errSecInteractionNotAllowed).
 func (b *Browser) handTo(ctx context.Context, dir, url string) error {
-	cmd := exec.CommandContext(ctx, b.binary, "--user-data-dir="+dir, url) //nolint:gosec // the binary is a known browser location; dir is our own
+	cmd := exec.CommandContext(ctx, b.binary, "--user-data-dir="+dir, "--use-mock-keychain", "--password-store=basic", url) //nolint:gosec // the binary is a known browser location; dir is our own
 
 	cmd.Env = browserEnv(b, dir)
 
