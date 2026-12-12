@@ -117,9 +117,15 @@ const braveReleases = `[
 ]`
 
 func TestBrave(t *testing.T) {
-	c := vendor(t, nil, map[string]string{"/brave": braveReleases})
+	c := vendor(t, nil, map[string]string{
+		"/brave": braveReleases,
+		// Older than the newest releases' page: found by its tag.
+		"/brave/tags/v1.99.55": `{"tag_name":"v1.99.55","name":"Release v1.99.55 (Chromium 157.0.8103.39) ","assets":[
+		 {"name":"brave-v1.99.55-win32-x64.zip","browser_download_url":"https://github.com/z3.zip","digest":"sha256:CC33"}]}`,
+		"/brave/tags/v1.102.10": `{"tag_name":"v1.102.10","name":"Beta v1.102.10 (Chromium 160.0.8195.19)","prerelease":true,"assets":[]}`,
+	})
 
-	for want, version := range map[string]string{"": "1.101.63", "158": "1.100.62", "1.100.62": "1.100.62"} {
+	for want, version := range map[string]string{"": "1.101.63", "158": "1.100.62", "1.99.55": "1.99.55"} {
 		r, err := c.Resolve(t.Context(), Brave, "windows", want)
 		if err != nil {
 			t.Fatalf("%q: %v", want, err)
@@ -142,6 +148,14 @@ func TestBrave(t *testing.T) {
 
 	if r, err := c.Resolve(t.Context(), Brave, "windows", "160"); err == nil {
 		t.Errorf("160, only a beta: got %+v, want an error", r)
+	}
+
+	if r, err := c.Resolve(t.Context(), Brave, "windows", "1.102.10"); err == nil {
+		t.Errorf("1.102.10, a beta: got %+v, want an error", r)
+	}
+
+	if r, err := c.Resolve(t.Context(), Brave, "windows", "1.98.1"); err == nil {
+		t.Errorf("1.98.1, no such tag: got %+v, want an error", r)
 	}
 }
 

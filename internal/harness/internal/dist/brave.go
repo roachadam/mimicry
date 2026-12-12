@@ -43,16 +43,24 @@ func braveAsset(goos, version string) (name, kind string) {
 	return "", ""
 }
 
-// brave resolves Brave from its GitHub releases, newest first: a major is
-// Chromium's (what its profiles are named by), an exact version Brave's
-// own. GitHub publishes each asset's SHA-256.
+// brave resolves Brave from its GitHub releases: a major (Chromium's, what
+// its profiles are named by) from the newest, an exact version (Brave's
+// own) from its tag, however old. GitHub publishes each asset's SHA-256.
 func (c *Client) brave(ctx context.Context, goos string, w want) (*Release, error) {
 	if name, _ := braveAsset(goos, ""); name == "" {
 		return nil, ErrUnsupported
 	}
 
 	var releases []braveRelease
-	if err := c.getJSON(ctx, c.braveReleases, &releases); err != nil {
+
+	if w.exact != "" {
+		var r braveRelease
+		if err := c.getJSON(ctx, c.braveReleases+"/tags/v"+w.exact, &r); err != nil {
+			return nil, fmt.Errorf("brave %s: %w", w.exact, err)
+		}
+
+		releases = []braveRelease{r}
+	} else if err := c.getJSON(ctx, c.braveReleases+"?per_page=100", &releases); err != nil {
 		return nil, err
 	}
 
@@ -91,6 +99,10 @@ func (c *Client) brave(ctx context.Context, goos string, w want) (*Release, erro
 		}
 
 		return nil, fmt.Errorf("no %s in Brave %s's release", name, version)
+	}
+
+	if w.exact != "" {
+		return nil, fmt.Errorf("brave %s is not a stable release", w.exact)
 	}
 
 	return nil, fmt.Errorf("none of Brave's %d newest GitHub releases is a stable one that matches", len(releases))

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/browser"
@@ -65,6 +66,29 @@ type refreshRun struct {
 	// UseInstalled captures the browsers installed where they run
 	// (-installed) instead of fetching each from its vendor.
 	UseInstalled bool `json:"useInstalled,omitempty"`
+
+	// port443 is, by host, the lock a capture step holds while its
+	// scenarios bind port 443 there (port443Lock): one step at a time
+	// can, so plans capturing at once (schedule) take turns for those.
+	port443   map[string]*sync.Mutex
+	port443Mu sync.Mutex
+}
+
+// port443Lock is the lock a capture step on host holds while its
+// scenarios bind port 443.
+func (r *refreshRun) port443Lock(host string) *sync.Mutex {
+	r.port443Mu.Lock()
+	defer r.port443Mu.Unlock()
+
+	if r.port443 == nil {
+		r.port443 = map[string]*sync.Mutex{}
+	}
+
+	if r.port443[host] == nil {
+		r.port443[host] = new(sync.Mutex)
+	}
+
+	return r.port443[host]
 }
 
 // plan is what the run does for one browser.
@@ -1392,10 +1416,16 @@ func (p *plan) clientCertPolicy() string {
 // default port (server.Scenario.DefaultPort).
 func (p *plan) needsPort443() bool {
 	return slices.ContainsFunc(p.Captures, func(c planned) bool {
-		sc, err := server.ScenarioByName(c.Scenario)
-
-		return err == nil && sc.DefaultPort()
+		return defaultPort(c.Scenario)
 	})
+}
+
+// defaultPort reports whether the scenario named name names https://'s
+// default port, which the capture tool forwards from 443.
+func defaultPort(name string) bool {
+	sc, err := server.ScenarioByName(name)
+
+	return err == nil && sc.DefaultPort()
 }
 
 // resolvesHosts reports whether a scenario p captures has the browser
