@@ -100,7 +100,7 @@ func New() *Client {
 		chromeApt:      "https://dl.google.com/linux/chrome/deb/",
 		edgeProducts:   "https://edgeupdates.microsoft.com/api/products",
 		edgeContent:    "https://msedge.api.cdp.microsoft.com/api/v1.1/internal/contents/Browser/namespaces/Default/names/",
-		braveReleases:  "https://api.github.com/repos/brave/brave-browser/releases?per_page=100",
+		braveReleases:  "https://api.github.com/repos/brave/brave-browser/releases",
 		firefoxDetails: "https://product-details.mozilla.org/1.0/",
 		firefoxArchive: "https://archive.mozilla.org/pub/firefox/releases/",
 	}
