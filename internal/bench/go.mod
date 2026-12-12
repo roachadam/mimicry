@@ -1,6 +1,6 @@
 module github.com/roachadam/mimicry/internal/bench
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/Noooste/azuretls-client v1.13.2
@@ -10,7 +10,7 @@ require (
 	github.com/quic-go/quic-go v0.64.1
 	github.com/roachadam/mimicry v0.0.0-00010101000000-000000000000
 	github.com/sardanioss/httpcloak v1.7.3
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
@@ -46,13 +46,13 @@ require (
 	github.com/sardanioss/udpbara v1.1.0 // indirect
 	github.com/sardanioss/utls v1.10.5 // indirect
 	github.com/tam7t/hpkp v0.0.0-20160821193359-2b70b4024ed5 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/mod v0.41.0 // indirect
-	golang.org/x/net v0.61.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/mod v0.42.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/perf v0.0.0-20261009192801-be2c69fb417e // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
-	golang.org/x/tools v0.51.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/tools v0.52.0 // indirect
 )
 
 // The bench module is never imported by others, so this replace only affects it.

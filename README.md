@@ -14,7 +14,7 @@ A Go HTTP client, with Python and Node SDKs, that sends requests the way Chrome,
 > Pre-release. The API may change before 1.0. Pin a version and test it on your own workload.
 
 ```sh
-go get github.com/roachadam/mimicry   # Go 1.27.4 or later
+go get github.com/roachadam/mimicry   # Go 1.27.5 or later
 ```
 
 ```go
