@@ -1,0 +1,173 @@
+package dist
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+)
+
+// edgeProducts is Microsoft's Edge release feed: each channel's current
+// releases per platform, with the enterprise downloads (the Mac's .pkg).
+type edgeProducts []struct {
+	Product  string `json:"Product"` //nolint:tagliatelle // the feed's key
+	Releases []struct {
+		Platform       string `json:"Platform"`       //nolint:tagliatelle // the feed's key
+		Architecture   string `json:"Architecture"`   //nolint:tagliatelle // the feed's key
+		ProductVersion string `json:"ProductVersion"` //nolint:tagliatelle // the feed's key
+		Artifacts      []struct {
+			ArtifactName  string `json:"ArtifactName"`  //nolint:tagliatelle // the feed's key
+			Location      string `json:"Location"`      //nolint:tagliatelle // the feed's key
+			Hash          string `json:"Hash"`          //nolint:tagliatelle // the feed's key
+			HashAlgorithm string `json:"HashAlgorithm"` //nolint:tagliatelle // the feed's key
+		} `json:"Artifacts"` //nolint:tagliatelle // the feed's key
+	} `json:"Releases"` //nolint:tagliatelle // the feed's key
+}
+
+// edge resolves Edge. On macOS Microsoft's release feed lists the current
+// stable releases with their .pkg; on Windows it names the versions, and
+// the content service Edge's own updater uses serves the full installer
+// of any recent one with its SHA-256. The enterprise .msi the feed lists
+// for Windows wraps Edge's updater in a container nothing unpacks, so it
+// is not used. There is no Edge profile on Linux.
+func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error) {
+	platform, arch := map[string]string{"darwin": "MacOS", "windows": "Windows"}[goos], map[string]string{"darwin": "universal", "windows": "x64"}[goos]
+	if platform == "" {
+		return nil, ErrUnsupported
+	}
+
+	// The content service serves recent Windows versions the feed no
+	// longer lists.
+	if w.exact != "" && goos == "windows" {
+		return c.edgeWindows(ctx, w.exact)
+	}
+
+	var feed edgeProducts
+	if err := c.getJSON(ctx, c.edgeProducts, &feed); err != nil {
+		return nil, err
+	}
+
+	type listed struct {
+		version, url, sha256 string
+	}
+
+	var releases []listed
+
+	for _, p := range feed {
+		if p.Product != "Stable" {
+			continue
+		}
+
+		for _, r := range p.Releases {
+			if r.Platform != platform || r.Architecture != arch {
+				continue
+			}
+
+			l := listed{version: r.ProductVersion}
+
+			for _, a := range r.Artifacts {
+				if a.ArtifactName == "pkg" && a.HashAlgorithm == "SHA256" {
+					l.url, l.sha256 = a.Location, strings.ToLower(a.Hash)
+				}
+			}
+
+			// A Mac release without its .pkg is withdrawn.
+			if goos == "darwin" && l.url == "" {
+				continue
+			}
+
+			releases = append(releases, l)
+		}
+	}
+
+	slices.SortFunc(releases, func(a, b listed) int {
+		return compareVersions(b.version, a.version)
+	})
+
+	var versions []string
+
+	for _, l := range releases {
+		if !w.matches(l.version, majorOf(l.version)) {
+			versions = append(versions, l.version)
+			continue
+		}
+
+		if goos == "windows" {
+			return c.edgeWindows(ctx, l.version)
+		}
+
+		return &Release{
+			Browser: Edge,
+			OS:      goos,
+			Version: l.version,
+			URL:     l.url,
+			SHA256:  l.sha256,
+			Kind:    "pkg",
+		}, nil
+	}
+
+	return nil, fmt.Errorf("only %s in Microsoft's Edge feed", strings.Join(versions, ", "))
+}
+
+// edgeFile is a file the content service offers for a version.
+type edgeFile struct {
+	FileID string `json:"FileId"` //nolint:tagliatelle // the service's key
+	URL    string `json:"Url"`    //nolint:tagliatelle // the service's key
+	Hashes struct {
+		SHA256 string `json:"Sha256"` //nolint:tagliatelle // the service's key
+	} `json:"Hashes"` //nolint:tagliatelle // the service's key
+}
+
+// edgeWindows asks the content service for version's full 64-bit
+// installer. The service answers over HTTPS with the file's SHA-256, but
+// its download URL is plain HTTP, as Edge's updater fetches it: the
+// download host's certificate names another host. The digest, and the
+// installer's Authenticode signature (verify), stand for its integrity.
+func (c *Client) edgeWindows(ctx context.Context, version string) (*Release, error) {
+	url := c.edgeContent + "msedge-stable-win-x64/versions/" + version + "/files?action=GenerateDownloadInfo&foregroundPriority=true"
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader([]byte(`{"targetingAttributes":{}}`)))
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	body, err := c.fetch(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("asking Edge's content service: %w", err)
+	}
+
+	var files []edgeFile
+	if err := json.Unmarshal(body, &files); err != nil {
+		return nil, fmt.Errorf("reading Edge's content service's answer: %w", err)
+	}
+
+	name := "MicrosoftEdge_X64_" + version + ".exe"
+	for _, f := range files {
+		if f.FileID != name {
+			continue
+		}
+
+		sum, err := base64.StdEncoding.DecodeString(f.Hashes.SHA256)
+		if err != nil || len(sum) != 32 {
+			return nil, fmt.Errorf("SHA-256 %q of %s from Edge's content service", f.Hashes.SHA256, name)
+		}
+
+		return &Release{
+			Browser: Edge,
+			OS:      "windows",
+			Version: version,
+			URL:     f.URL,
+			SHA256:  hex.EncodeToString(sum),
+			Kind:    "exe",
+		}, nil
+	}
+
+	return nil, fmt.Errorf("no %s from Edge's content service (%d files): too old, or no such version", name, len(files))
+}

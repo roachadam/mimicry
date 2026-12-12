@@ -67,30 +67,39 @@ The tool takes a sample again, up to twice, in two cases:
 
 ## Other browser builds
 
+`-app browser=path` (repeatable) captures that build of chrome, edge, brave
+or firefox instead of the installed one:
+
+- macOS: an application bundle.
+- Windows: the executable.
+- Linux: the launcher (`google-chrome`, `brave-browser`, `firefox`).
+
+### Fetched builds
+
+- `-install browser[@version],...` fetches builds from their vendors into
+  `-install-dir` (default `browsers`), prints each one's version and path as
+  JSON, and exits ([decision 0071](../decisions/0071-fetched-browser-builds.md)).
+- The version is a major (Chromium's for Brave) or an exact version; none
+  is the newest stable.
+- Each is checked against its vendor's SHA-256 and code signature, unpacked
+  as its installer lays it out, and kept from updating itself.
+- It is the brand, so its captures are named and read as any other.
+- `cmd/refresh` runs `-install` on each machine and passes the result as
+  `-app` ([Which build is captured](../refreshing-profiles.md#which-build-is-captured)).
+
 ### Chrome for Testing
 
-- `-chrome-app PATH` captures another Chrome build than `/Applications/Google Chrome.app`.
-- Use it for Chrome for Testing, for a version no longer installable as the brand.
+- `-app chrome=PATH` captures it too.
+- Use it for a version no longer served as the brand.
 - Name such a capture `<name>.<scenario>.chrome-for-testing.<suffix>` (`.pagetrace.json.gz`, `.h1trace.json.gz`).
 - The tools that list a profile's captures skip it.
 - Only the network stack's fields read it: `http2.openingRecords`, `http1.uploadRecords`, `tls.trailingDotSni` and `http3.qpack.resumed`.
   The code that finds it is `capture.TestingPages`.
 - The reason: the testing build shares the brand's network stack but not its headers ([decision 0042](../decisions/0042-http2-opening-records.md), [0052](../decisions/0052-http1-upload-records.md)).
 
-### Older Firefox
-
-- `-firefox-app PATH` captures another Firefox than the installed one.
-  - macOS: an application.
-  - Windows: `firefox.exe`.
-- Use it for an older release from Mozilla's archive.
-  Keep it beside the installed one with its updates off:
-  - macOS: a read-only bundle.
-  - Windows: `distribution\policies.json` with `DisableAppUpdate`.
-- It is the brand, so its captures are named and read as any other.
-
 ### With `cmd/refresh`
 
-`cmd/refresh` passes both flags to every machine of its run.
+`cmd/refresh -app` passes its builds to every machine of its run.
 So give it one machine's browsers at a time.
 
 ## Chrome's keychain flags

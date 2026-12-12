@@ -102,8 +102,10 @@ func run() error {
 	iosDevice := flag.String("ios-device", "", "the UDID or identifier of the iPhone -ios-driver "+string(browser.IOSDevicectl)+" or "+string(browser.IOSSafaridriver)+" uses (default: the one paired iPhone connected)")
 	iosCAProfile := flag.String("ios-ca-profile", "", "write the capture CA as an iOS configuration profile to this file and exit; with -listen, serve it to the iPhone over the network until interrupted")
 
-	flag.StringVar(&browser.ChromeApp, "chrome-app", browser.ChromeApp, "the Chrome application to capture on macOS (another build: Chrome for Testing)")
-	flag.StringVar(&browser.FirefoxApp, "firefox-app", "", "the Firefox to capture instead of the installed one: an application on macOS, firefox.exe on Windows (an older release beside the installed one)")
+	install := flag.String("install", "", "fetch these browsers from their vendors into -install-dir, print each one's version and path as JSON, and exit: comma-separated browser[@version] of chrome, edge, brave and firefox, version a major (Chromium's for Brave) or an exact one, none for the newest stable (internal/dist)")
+	installDir := flag.String("install-dir", "browsers", "directory -install keeps the fetched builds in, one directory per version")
+
+	flag.Func("app", "name=path: capture this build of chrome, edge, brave or firefox instead of the installed one (repeatable): an application on macOS, its executable on Windows, its launcher on Linux; one -install fetched, or another (Chrome for Testing)", browser.SetApp)
 	flag.StringVar(&browser.DataDir, "browser-data", "", "directory for the browsers' throwaway profile directories (default: the system's temporary directory); on Windows both the browser, on the console user's desktop, and this tool use it")
 
 	cleanup := flag.Bool("cleanup", false, "remove what a killed run left and exit: on Windows every capture CA in the machine's Root store, the tool's scheduled tasks, browser processes under -browser-data, and the client identities and their policy entries; on macOS the client identities' keychains (in the search list or not), their policy entries and leftover launchd jobs; everywhere the identities' temporary PKCS#12 files; on Linux it names a client-certificate policy file left for root to remove")
@@ -112,6 +114,10 @@ func run() error {
 
 	if *preflight {
 		return printPreflight(*caDir, *iosDevice)
+	}
+
+	if *install != "" {
+		return installBrowsers(*install, *installDir)
 	}
 
 	if *cleanup {

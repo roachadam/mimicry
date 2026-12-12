@@ -40,6 +40,8 @@ func run() error {
 	profileList := flag.String("profiles", "", "comma-separated built-in profile names (default every supported one; \"none\" for none)")
 	noGo := flag.Bool("no-go", false, "skip Go's net/http default client on the sites")
 
+	flag.Func("app", "name=path: drive this build of chrome, edge, brave or firefox instead of the installed one (repeatable), as cmd/capture -app", browser.SetApp)
+
 	flag.Parse()
 
 	if err := os.MkdirAll(*out, 0o750); err != nil {
