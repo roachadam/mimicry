@@ -3,8 +3,9 @@
 # minor version included), and Chromium's root store at Chrome's stable tag
 # with the newest Chrome profiles' trust anchors (0xca34). While it finds
 # something, one open issue (TITLE, labelled LABEL) holds its findings:
-# opened, or its description rewritten when they change, with a comment so
-# its subscribers hear of it; once it finds nothing, the issue is closed.
+# opened, or its description rewritten when they change, each time with a
+# comment mentioning MENTION so the alert reaches someone who is not
+# subscribed to the issue; once it finds nothing, the issue is closed.
 # It never changes a profile: a refresh needs a capture
 # (docs/refreshing-profiles.md). A feed it cannot read fails the run.
 name: Release watch
@@ -48,6 +49,7 @@ jobs:
           TITLE: 'Release watch: a browser release or Chrome trust anchors the profiles are behind on'
           LABEL: fingerprint
           FINDINGS: ${{ runner.temp }}/findings.md
+          MENTION: '@${{ github.repository_owner }}'
         run: |
           number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "$LABEL" --limit 200 --json number,title |
             jq -r --arg title "$TITLE" '[.[] | select(.title == $title)][0].number // empty')
@@ -58,8 +60,9 @@ jobs:
             exit 0
           fi
           if [ -z "$number" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label "$LABEL" --body-file "$FINDINGS"
+            url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label "$LABEL" --body-file "$FINDINGS")
+            gh issue comment "$url" --repo "$GITHUB_REPOSITORY" --body "$MENTION the release watch found profiles to refresh; the description has them."
           elif [ "$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json body --jq .body | tr -d '\r')" != "$(cat "$FINDINGS")" ]; then
             gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$FINDINGS"
-            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "The release watch's findings changed; the description has them."
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$MENTION the release watch's findings changed; the description has them."
           fi
