@@ -250,15 +250,23 @@ var chromeAgent = map[string]bool{
 // which a long-running Chrome never does.
 const chromeWarmup = 5 * time.Second
 
-// ChromeApp is the Chrome application Find looks for on macOS; cmd/capture's
-// -chrome-app points it at another build (Chrome for Testing).
-var ChromeApp = "/Applications/Google Chrome.app"
+// Apps are builds Find uses instead of the installed browsers, by name:
+// an application bundle on macOS, the executable on Windows, the launcher
+// on Linux. The capture tools' -app sets them (SetApp): a build fetched
+// for a capture (internal/dist), or another one (Chrome for Testing).
+var Apps = map[string]string{}
 
-// FirefoxApp is the Firefox Find uses instead of the installed one, ""
-// for that one: an application on macOS, firefox.exe on Windows.
-// cmd/capture's -firefox-app points it at an older release kept beside the
-// installed one (Mozilla's archive keeps every release).
-var FirefoxApp string
+// SetApp parses -app's name=path into Apps.
+func SetApp(s string) error {
+	name, path, ok := strings.Cut(s, "=")
+	if !ok || path == "" || name == "safari" || !chromium(name) && name != "firefox" {
+		return fmt.Errorf("-app %q: want chrome, edge, brave or firefox, '=', and the build's path", s)
+	}
+
+	Apps[name] = path
+
+	return nil
+}
 
 // DataDir is where the browsers' throwaway profile directories are made;
 // "" is the system's temporary directory. On Windows the browser runs in the

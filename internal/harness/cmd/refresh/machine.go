@@ -149,9 +149,10 @@ type machine struct {
 	// one there.
 	iphone    bool
 	iosDevice string
-	// chromeApp and firefoxApp are refreshRun's ChromeApp and FirefoxApp.
-	chromeApp  string
-	firefoxApp string
+	// apps are the builds the capture tool runs on m instead of the
+	// installed browsers, by browser: those fetched for the run's plans
+	// on m (plan.App) and -app's (refreshRun.Apps).
+	apps map[string]string
 }
 
 func (m *machine) String() string {

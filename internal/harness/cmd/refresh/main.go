@@ -1,5 +1,5 @@
-// Command refresh brings a browser's built-in profile up to the version
-// installed where that browser is captured (chrome, firefox, edge, brave
+// Command refresh brings a browser's built-in profile up to a new version,
+// captured where that browser runs (chrome, firefox, edge, brave
 // and safari-mini on the second Mac via -mini, safari here,
 // chrome-windows, firefox-windows, edge-windows and brave-windows on a
 // Windows PC via -windows, chrome-linux, firefox-linux and brave-linux on
@@ -9,6 +9,12 @@
 //	go run ./cmd/refresh -browser chrome,firefox -mode quick -mini <alias>   # in internal/harness/
 //	go run ./cmd/refresh -browser chrome-windows,firefox-windows -windows <alias>
 //	go run ./cmd/refresh -browser safari-ios,chrome-ios,firefox-ios -listen <this Mac's IPv4>
+//
+// Chrome, Edge, Brave and Firefox are fetched from their vendors onto that
+// machine first (cmd/capture -install, internal/dist): the newest stable
+// release, or the version -version names (decision 0071). -installed
+// captures the installed browsers instead; Safari, and every browser on
+// the iPhone, is always the installed one.
 //
 // The first profile of a browser (edge, brave) starts from the newest
 // Chrome profile of its platform, whose engine it shares, and captures
@@ -40,6 +46,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/roachadam/mimicry/internal/harness/internal/dist"
 )
 
 func main() {
@@ -64,8 +72,9 @@ type config struct {
 	keep        bool
 	listen      string
 	iosDevice   string
-	chromeApp   string
-	firefoxApp  string
+	apps        map[string]string
+	versions    map[string]string
+	installed   bool
 	scenarios   string
 	yes         bool
 	dryRun      bool
@@ -78,7 +87,10 @@ type config struct {
 }
 
 func run() error {
-	var cfg config
+	cfg := config{
+		apps:     map[string]string{},
+		versions: map[string]string{},
+	}
 
 	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen)")
 
@@ -90,8 +102,27 @@ func run() error {
 	flag.StringVar(&cfg.wslUser, "wsl-user", "", "the user in -wsl's distribution the browsers run as (default: the distribution's default user; Chrome refuses root)")
 	flag.StringVar(&cfg.listen, "listen", "", "this Mac's IPv4 address on the iPhone's Wi-Fi network (safari-ios, chrome-ios, firefox-ios; required for them)")
 	flag.StringVar(&cfg.iosDevice, "ios-device", "", "the iPhone's UDID (safari-ios, chrome-ios, firefox-ios; default: the paired iPhone connected to this Mac)")
-	flag.StringVar(&cfg.chromeApp, "chrome-app", "", "a Chrome build to capture on every machine of the run instead of the installed Chrome, as that machine names it (Chrome for Testing, for a version no longer installable as the brand; docs/capturing.md)")
-	flag.StringVar(&cfg.firefoxApp, "firefox-app", "", "a Firefox to capture on every machine of the run instead of the installed one, as that machine names it (an older release beside it: an application on macOS, firefox.exe on Windows)")
+	flag.Func("version", "target=version or browser=version (repeatable): the version to fetch for that -browser target, or for every target of that browser, instead of the newest stable: a major (Chromium's for Brave) or an exact version (Brave's own)", func(s string) error {
+		key, v, ok := strings.Cut(s, "=")
+		if _, target := targets[key]; !ok || v == "" || !target && !slices.Contains(dist.Browsers(), key) {
+			return fmt.Errorf("-version %q: want a -browser target or one of %s, '=', and a version", s, strings.Join(dist.Browsers(), ", "))
+		}
+
+		cfg.versions[key] = v
+
+		return nil
+	})
+	flag.BoolVar(&cfg.installed, "installed", false, "capture the browsers installed where they run instead of fetching each from its vendor")
+	flag.Func("app", "browser=path (repeatable): capture this build of chrome, edge, brave or firefox on every machine of the run instead of fetching one, as that machine names it (Chrome for Testing, for a version no longer served as the brand; docs/capturing.md)", func(s string) error {
+		name, path, ok := strings.Cut(s, "=")
+		if !ok || path == "" || !slices.Contains(dist.Browsers(), name) {
+			return fmt.Errorf("-app %q: want one of %s, '=', and a path", s, strings.Join(dist.Browsers(), ", "))
+		}
+
+		cfg.apps[name] = path
+
+		return nil
+	})
 	flag.BoolVar(&cfg.keep, "keep", false, "leave the run's working directory on the Windows PC (the capture CA is removed regardless)")
 	flag.StringVar(&cfg.staging, "staging", ".refresh", "directory for staged builds, captures, profiles and logs (a new subdirectory per run)")
 	flag.StringVar(&cfg.scenarios, "scenarios", "", "capture these name:samples instead of the mode's set (with -capture-only, to try the tool)")
@@ -180,20 +211,24 @@ func run() error {
 	}
 
 	r := &refreshRun{
-		Dir:        dir,
-		Mode:       cfg.mode,
-		Mini:       cfg.mini,
-		Stamp:      filepath.Base(dir),
-		Serial:     cfg.serial,
-		Scenarios:  cfg.scenarios,
-		Keep:       cfg.keep,
-		Listen:     cfg.listen,
-		IOSDevice:  cfg.iosDevice,
-		WSL:        cfg.wsl,
-		WSLUser:    cfg.wslUser,
-		ChromeApp:  cfg.chromeApp,
-		FirefoxApp: cfg.firefoxApp,
+		Dir:          dir,
+		Mode:         cfg.mode,
+		Mini:         cfg.mini,
+		Stamp:        filepath.Base(dir),
+		Serial:       cfg.serial,
+		Scenarios:    cfg.scenarios,
+		Keep:         cfg.keep,
+		Listen:       cfg.listen,
+		IOSDevice:    cfg.iosDevice,
+		WSL:          cfg.wsl,
+		WSLUser:      cfg.wslUser,
+		UseInstalled: cfg.installed,
 	}
+
+	if len(cfg.apps) > 0 {
+		r.Apps = cfg.apps
+	}
+
 	// The Windows PCs' working directories go, and the capture CA with
 	// them, however the run ends; so do the Macs' client identities.
 	defer r.cleanWindows(ctx)
