@@ -398,15 +398,16 @@ func span(vs []int) *profile.Range {
 }
 
 // packetNumbers tries each numbering rule against every connection. A
-// connection's second Initial may break PacketNumbersSharedSecondLong's
-// length where sampleGaps pins "secondInitialLength".
+// connection's second Initial may break a shared rule's length where
+// sampleGaps pins "secondInitialLength", and its order where it pins
+// "coalescedOrder".
 func packetNumbers(s *captureSet, e *collector) string {
 	rules := []struct {
 		name  string
 		check func(*conn) error
 	}{
 		{profile.PacketNumbersShared, func(c *conn) error {
-			return sharedNumbers(c, false, nil)
+			return sharedNumbers(c, false, s)
 		}},
 		{profile.PacketNumbersPerSpace, func(c *conn) error {
 			return perSpace(c, false)
@@ -445,7 +446,7 @@ func packetNumbers(s *captureSet, e *collector) string {
 // Initial's number in 2 bytes without a token, else 1; with alwaysLong, in
 // 2 bytes always, unless s pins the connection's "secondInitialLength".
 // With s, a pinned "coalescedOrder" lets a packet go before lower-numbered
-// ones (Brave's late ACK of the server's Initial, numbered after the
+// ones (Chromium's late ACK of the server's Initial, numbered after the
 // Handshake and 1-RTT packets it leads in their datagram).
 func sharedNumbers(c *conn, alwaysLong bool, s *captureSet) error {
 	next := uint64(1)

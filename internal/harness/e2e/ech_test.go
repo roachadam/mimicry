@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -43,6 +44,7 @@ func TestECHMatchesBrowser(t *testing.T) {
 
 			got := runECHPage(t, p)
 			mine := echConnections(got)
+			skip, unused := gapsFor(t, capture.Source(p, server.ECH.Name)+"/ech")
 
 			compared := 0
 
@@ -63,6 +65,11 @@ func TestECHMatchesBrowser(t *testing.T) {
 				compared++
 
 				for i := range want {
+					if !innerOffersSession(&want[i]) && innerOffersSession(&mine[i]) &&
+						skip(fmt.Sprintf("sample %d connection %d: no session offered", si+1, i+1)) {
+						continue
+					}
+
 					for _, d := range compareECHConnection(p, &want[i], &mine[i]) {
 						t.Errorf("sample %d, connection %d (%s): %s", si+1, i+1, want[i].Host, d)
 					}
@@ -78,8 +85,23 @@ func TestECHMatchesBrowser(t *testing.T) {
 			if compared == 0 {
 				t.Error("no sample to compare with")
 			}
+
+			unused()
 		})
 	}
+}
+
+// innerOffersSession reports that c's inner hello offers a session
+// (pre_shared_key): Chromium offers one only there, so Connection.Resumed,
+// read from the outer hello, does not show it.
+func innerOffersSession(c *capture.Connection) bool {
+	if c.ECH == nil || c.ECH.Inner == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(c.ECH.Inner.Extensions, func(e profile.Extension) bool {
+		return e.Type == profile.ExtPreSharedKey
+	})
 }
 
 // runECHPage walks the ech page through mimicry as profile p: its

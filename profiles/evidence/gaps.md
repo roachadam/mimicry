@@ -53,6 +53,15 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     Safari asks HTTPS, A and AAAA, where a Safari profile asks no HTTPS.
   - **Detection**: None at the server, only the resolver sees the queries.
   - **To close**: Not planned.
+- **Chrome's early ECH reconnection**
+  - **Browsers**: Chrome 158 and later.
+  - **What differs**: Chrome sometimes opens a second ECH connection to a host within 50 ms of the
+    first, before that connection's session ticket is cached, and offers no session in its inner
+    hello. mimicry dials when the next request needs a connection, ticket in hand, and resumes.
+    Pinned per sample in the e2e test's `h3Gaps` (`<profile>/ech sample N connection M: no session
+    offered`).
+  - **Detection**: Low.
+  - **To close**: Not planned.
 - **Firefox's resumed GREASE ECH size**
   - **Browsers**: Firefox.
   - **What differs**: Fixed at 400 bytes (432 over QUIC), measured against one ticket size.
