@@ -274,9 +274,11 @@ func extractZipFile(f *zip.File, p string) error {
 }
 
 // unpackDeb unpacks a Debian package with dpkg-deb, without installing
-// it, and keeps the directory holding its launcher as dst/<browser>. Its
-// chrome-sandbox loses root's setuid bit: the browser sandboxes itself
-// with user namespaces instead, as it does wherever they are allowed.
+// it, and keeps the directory holding its launcher as dst/<browser>,
+// without its chrome-sandbox: unpacked, that helper is not root's setuid
+// binary, and a browser that finds one so configured aborts rather than
+// start. Without it, the browser sandboxes itself with user namespaces,
+// as it does wherever they are allowed.
 func unpackDeb(ctx context.Context, r *Release, file, dst string) (string, error) {
 	launcher := linuxLaunchers[r.Browser]
 	if launcher == "" {
@@ -297,6 +299,10 @@ func unpackDeb(ctx context.Context, r *Release, file, dst string) (string, error
 	found := filepath.Join(expanded, filepath.FromSlash(launcher))
 	if _, err := os.Stat(found); err != nil {
 		return "", fmt.Errorf("%s: %w", launcher, errNotFound)
+	}
+
+	if err := os.Remove(filepath.Join(filepath.Dir(found), "chrome-sandbox")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
 	}
 
 	if err := os.Rename(filepath.Dir(found), filepath.Join(dst, r.Browser)); err != nil {
