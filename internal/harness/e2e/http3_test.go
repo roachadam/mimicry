@@ -1032,8 +1032,12 @@ var h3Gaps = map[string]string{
 	"safari-27-macos/h3-page TCP www.h3-a.test #2 goaway":                                                                                        "not the page's traffic: a second TCP connection repeating GET /h3/kinds.so with another user agent (Mac OS X 10_11_1), no referer and sec-fetch-site none, another system client (report http3-2026-10-25, section 4)",
 	"firefox-159-ios/rules h3-page sample 1 connection 1 (www.h3-a.test): padding: datagram 3 carries an Initial packet in 1038 bytes, not 1200": "the iPhone's Initial probe (iosProbes): the server's first flight reached Firefox over Wi-Fi too late, so 35 ms in it resent its ClientHello as a 1038-byte unpadded datagram and a 1200-byte one; every other Initial of its h3-discovery and h3-page samples is 1200 bytes (h3gen's sampleGaps pins the same datagram)",
 	// Edge's second Initial in 1 byte (h3gen's sampleGaps, secondInitialLength).
-	"edge-157-macos/rules h3-discovery.local-roots sample 1 connection 3 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":   "Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; Edge put it in 2 bytes in 115 of 123 connections, token or not, so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"edge-157-windows/rules h3-discovery.local-roots sample 2 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2": "as edge-157-macos's: Edge on Windows sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; it put it in 2 bytes in 114 of 123 connections, token or not (1 byte in 9, all with a token), so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
+	"edge-157-macos/rules h3-discovery.local-roots sample 1 connection 3 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":        "Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; Edge put it in 2 bytes in 115 of 123 connections, token or not, so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
+	"edge-158-macos/rules h3-discovery.local-roots sample 2 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":        "as edge-157-macos's: Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
+	"edge-158-macos/rules h3-page.local-roots sample 1 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1": "Edge's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
+	"edge-158-macos/rules h3-page.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1": "as sample 1 connection 2",
+	"brave-158-macos/rules h3-discovery.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1": "as brave-157-macos's: Brave's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
+	"edge-157-windows/rules h3-discovery.local-roots sample 2 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2":      "as edge-157-macos's: Edge on Windows sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; it put it in 2 bytes in 114 of 123 connections, token or not (1 byte in 9, all with a token), so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
 	// Brave's, as Edge's (h3gen's sampleGaps, secondInitialLength and
 	// coalescedOrder).
 	"brave-157-macos/rules h3-discovery.local-roots sample 2 connection 3 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":             "as edge-157-macos's: Brave sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte; it put it in 2 bytes in 143 of 150 connections, token or not (all 7 one-byte ones with a token), so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
@@ -1061,6 +1065,13 @@ var h3Gaps = map[string]string{
 	"chrome-157-macos/client-hints transport /h3/b.fetch #1":            noSitePartition,
 	"edge-157-macos/client-hints transport /h3/b.nav #1":                noSitePartition,
 	"edge-157-macos/client-hints transport /h3/b.fetch #1":              noSitePartition,
+	"chrome-158-macos/client-hints transport /h3/b.nav #1":              noSitePartition,
+	"chrome-158-macos/client-hints transport /h3/b.fetch #1":            noSitePartition,
+	"edge-158-macos/client-hints transport /h3/b.nav #1":                noSitePartition,
+	"edge-158-macos/client-hints transport /h3/b.fetch #1":              noSitePartition,
+	"chrome-158-macos/ech sample 1 connection 2: no session offered":    echEarlySpare,
+	"brave-158-macos/client-hints transport /h3/b.nav #1":               noSitePartition,
+	"brave-158-macos/client-hints transport /h3/b.fetch #1":             noSitePartition,
 	"edge-157-windows/client-hints transport /h3/b.nav #1":              noSitePartition,
 	"edge-157-windows/client-hints transport /h3/b.fetch #1":            noSitePartition,
 	"brave-157-macos/client-hints transport /h3/b.nav #1":               noSitePartition,
@@ -1080,6 +1091,8 @@ var h3Gaps = map[string]string{
 	"chrome-157-linux/client-hints header list /h3/next.width-img #1":   noWidth,
 	"chrome-157-macos/client-hints header list /h3/next.width-img #1":   noWidth,
 	"edge-157-macos/client-hints header list /h3/next.width-img #1":     noWidth,
+	"chrome-158-macos/client-hints header list /h3/next.width-img #1":   noWidth,
+	"edge-158-macos/client-hints header list /h3/next.width-img #1":     noWidth,
 	"edge-157-windows/client-hints header list /h3/next.width-img #1":   noWidth,
 }
 
@@ -1089,6 +1102,9 @@ const iosBeacon = "the iPhone sent the beacon over HTTP/3, on a QUIC connection 
 // noSitePartition is the client-hints page's top-level navigation to the
 // third party's gap (h3Gaps), in every browser.
 const noSitePartition = "the top-level navigation to www.ch-b.test (and its page's fetch) went on a connection of its own in every sample, partitioned by top-level site; mimicry has no top-level-site partition and reuses the connection the third party's subresources from www.ch-a.test went on (EVIDENCE.md: No top-level-site partition; decision 0011)"
+
+// echEarlySpare is Chrome's ECH gap (h3Gaps), from Chrome 158 on.
+const echEarlySpare = "Chrome opened its second connection to www.ech.test 9-46 ms after its first, sometimes before the first's session ticket reached its cache, so its inner hello offered no session; other samples' early connection and every later one resume (a race, not a policy); mimicry dials at the next fetch, 300 ms on, with the ticket, so it resumes (profiles/evidence/gaps.md: Chrome's early ECH reconnection)"
 
 // noWidth is Chrome's Width gap on the client-hints page (h3Gaps), Edge's
 // too: its header list is otherwise the browser's (compareHintRequests).

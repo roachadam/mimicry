@@ -508,6 +508,37 @@ var sampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, not c
 	"brave-157-linux.h3-discovery.local-roots: sample 3, QUIC connection 1: priorityUpdate /h3/fetch2.so": "as brave-157-windows's h3-page: the server read this PRIORITY_UPDATE 1 ms after its request's HEADERS (another datagram), where every other one, and every other sample's, went with it",
 	"brave-157-linux.h3-download.local-roots: sample 3: credit":                                           "as chrome-157-linux's: one MAX_STREAM_DATA raised the limit by 3,208,984 bytes, 2.01% above 3 MiB, the others within 2%: when Brave's reader drained the stream, not captured",
 	"brave-157-linux.h3-broken.local-roots: sample 1: hold":                                               "Brave opened a second, resumed TCP connection to www.h3-b.test 9.2 s in, 4.0 s after its first, which carried no request until closed1.cs: when the 0-RTT attempt gave up at 53.2 s the fresh attempt raced that open connection, so no new TCP came with it (samples 2 and 3 opened theirs at 53.3 s, with the fresh attempt, as on macOS and Windows); why the early connection opened is not captured",
+	// Chrome 158 on macOS (2026-12-22, 158.0.8127.108, fetched from Google).
+	"chrome-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 2: ackInitial":                       "as chrome-157-macos's: Chrome 158 acknowledged the server's Initial in 1 of the 21 full handshakes of its h3 captures: quiche acknowledges an Initial only if one arrives before it drops its Initial keys (timing)",
+	"chrome-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 3: tokens":                           "as chrome-155-macos's: Chrome presented its NEW_TOKEN token on only some reconnections whose host had given it one, which ones varying between samples (Chromium's token cache, not modelled)",
+	"chrome-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 5: tokens":                           "as sample 2, QUIC connection 3",
+	"chrome-158-macos.h3-discovery.local-roots: sample 3, QUIC connection 3: tokens":                           "as sample 2, QUIC connection 3",
+	"chrome-158-macos.h3-discovery.local-roots: sample 3, QUIC connection 5: tokens":                           "as sample 2, QUIC connection 3",
+	"chrome-158-macos.h3-page.local-roots: sample 2, QUIC connection 1: priorityUpdate /h3/script-blocking.so": "as chrome-156-macos's: the server read this PRIORITY_UPDATE 1 ms after its request's HEADERS (another datagram): Chrome's packet flushing (timing)",
+	"chrome-158-macos.h3-page.local-roots: sample 3, QUIC connection 1: priorityUpdate /h3/xhr.so":             "as sample 2, QUIC connection 1",
+	// Edge 158 on macOS (2026-12-22, 158.0.4370.61, Microsoft's signed dmg, as Homebrew's cask names it).
+	"edge-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 2: ackInitial":          "as edge-157-macos's: Edge 158 acknowledged the server's Initial in 5 of the 21 full handshakes of its h3 captures: quiche acknowledges an Initial only if one arrives before it drops its Initial keys (timing)",
+	"edge-158-macos.h3-page.local-roots: sample 1, QUIC connection 1: ackInitial":               "as h3-discovery.local-roots: sample 2, QUIC connection 2",
+	"edge-158-macos.h3-page.local-roots: sample 1, QUIC connection 2: ackInitial":               "as h3-discovery.local-roots: sample 2, QUIC connection 2",
+	"edge-158-macos.h3-page.local-roots: sample 2, QUIC connection 1: ackInitial":               "as h3-discovery.local-roots: sample 2, QUIC connection 2",
+	"edge-158-macos.h3-page.local-roots: sample 2, QUIC connection 2: ackInitial":               "as h3-discovery.local-roots: sample 2, QUIC connection 2",
+	"edge-158-macos.h3-page.local-roots: sample 1, QUIC connection 2: coalescedOrder":           "as brave-157-macos's: the late ACK of the server's Initial (ackInitial, pinned) went as an Initial at the head of the datagram that carried lower-numbered Handshake and 1-RTT packets: numbered when built, after them, and put first as an Initial must be",
+	"edge-158-macos.h3-page.local-roots: sample 2, QUIC connection 2: coalescedOrder":           "as sample 1, QUIC connection 2",
+	"edge-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 4: secondInitialLength": "as edge-157-macos's: Edge sent this resumed connection's second Initial (with the NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long; what decides is not on the wire",
+	"edge-158-macos.h3-discovery.local-roots: sample 1, QUIC connection 3: tokens":              "as edge-157-macos's: Edge, like Chrome, presented its NEW_TOKEN token on only some reconnections whose host had given it one, which ones varying between samples (Chromium's token cache, not modelled)",
+	"edge-158-macos.h3-discovery.local-roots: sample 1, QUIC connection 5: tokens":              "as sample 1, QUIC connection 3",
+	"edge-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 3: tokens":              "as sample 1, QUIC connection 3",
+	"edge-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 5: tokens":              "as sample 1, QUIC connection 3",
+	"edge-158-macos.h3-discovery.local-roots: sample 3, QUIC connection 3: tokens":              "as sample 1, QUIC connection 3",
+	"edge-158-macos.h3-discovery.local-roots: sample 3, QUIC connection 5: tokens":              "as sample 1, QUIC connection 3",
+	// Brave 158 on macOS (2026-12-22, Brave 1.100.62, Chromium 158.0.8127.108, fetched from GitHub).
+	"brave-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 2: ackInitial":                         "as brave-157-macos's: Brave 158 acknowledged the server's Initial in 3 of the 21 full handshakes of its h3 captures: quiche acknowledges an Initial only if one arrives before it drops its Initial keys (timing)",
+	"brave-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 3: ackInitial":                         "as sample 2, QUIC connection 2",
+	"brave-158-macos.h3-page.local-roots: sample 1, QUIC connection 2: ackInitial":                              "as h3-discovery.local-roots: sample 2, QUIC connection 2",
+	"brave-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 2: coalescedOrder":                     "as brave-157-macos's: the late ACK of the server's Initial (ackInitial, pinned) went as an Initial at the head of the datagram that carried lower-numbered Handshake and 1-RTT packets: numbered when built, after them, and put first as an Initial must be",
+	"brave-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 5: tokens":                             "as brave-157-macos's: Brave, like Chrome, presented its NEW_TOKEN token on only some reconnections whose host had given it one, which ones varying between samples (Chromium's token cache, not modelled)",
+	"brave-158-macos.h3-discovery.local-roots: sample 3, QUIC connection 5: tokens":                             "as sample 2, QUIC connection 5",
+	"brave-158-macos.h3-discovery.local-roots: sample 2, QUIC connection 3: priorityUpdate /h3/after-goaway.so": "as brave-157-windows's h3-page: the server read this PRIORITY_UPDATE 1 ms after its request's HEADERS (another datagram): Chromium's packet flushing (timing)",
 }
 
 // conn is one captured QUIC connection.
