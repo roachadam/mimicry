@@ -151,7 +151,7 @@ func TestHTTP3EdgeMatchesBrowser(t *testing.T) {
 						got = runH3Schedule(t, p, sc, want[0], skip, config)
 					}
 
-					compareEdge(t, p, got, want, skip)
+					compareEdge(t, p, capture.Source(p, sc.Name), got, want, skip)
 					lone.add(name, p, got)
 					dials.add(name, p, !fast, checkDialDelays(t, p, got, !fast))
 
@@ -1660,8 +1660,9 @@ var pathMoveGaps = map[string]string{
 // quic.loss.pathDegrading.afterPtos: the move comes that many of its own
 // PTOs after its last request, within half a PTO (h3gen's rounding). The PTO
 // is measured from its probes, floored by tracePTO, so the rule holds under
-// load too. A browser sample's connection in pathMoveGaps is let through.
-func checkPathMoves(t *testing.T, p *profile.Spec, who string, page *capture.Page) {
+// load too. A browser sample's connection in pathMoveGaps, keyed by source,
+// the profile whose capture it is (inherited or not), is let through.
+func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *capture.Page) {
 	t.Helper()
 
 	for i, c := range page.QUIC {
@@ -1687,7 +1688,7 @@ func checkPathMoves(t *testing.T, p *profile.Spec, who string, page *capture.Pag
 
 		ratio := float64(m.after) / m.probePTO
 		report := fmt.Sprintf("%s moved to a new path %.1f ms after its last request: %.2f of its %.1f ms PTOs (%d probes; RFC 9002 on its trace's RTT samples: at least %.1f ms)", conn, float64(m.after)/1000, ratio, m.probePTO/1000, m.probes, m.rttPTO/1000)
-		gap, pinned := pathMoveGaps[p.Name+"/"+conn]
+		gap, pinned := pathMoveGaps[source+"/"+conn]
 		late := math.Abs(ratio-float64(d.AfterPTOs)) > 0.5
 
 		switch {
@@ -1716,7 +1717,7 @@ func checkPathMoves(t *testing.T, p *profile.Spec, who string, page *capture.Pag
 // over a network (Safari on an iPhone, its pages' driver set): the
 // server's clock puts the phone's packets a path's delay late, which h3gen
 // does not measure either (its ranges stay copied, decision 0051).
-func compareEdge(t *testing.T, p *profile.Spec, got *capture.Page, want []*capture.Page, skip func(string) bool) {
+func compareEdge(t *testing.T, p *profile.Spec, source string, got *capture.Page, want []*capture.Page, skip func(string) bool) {
 	t.Helper()
 
 	gf, gms, stalled := edgeFeatures(got)
@@ -1740,10 +1741,10 @@ func compareEdge(t *testing.T, p *profile.Spec, got *capture.Page, want []*captu
 		compareTimes(t, gms, stalled, refMS, skip)
 	}
 
-	checkPathMoves(t, p, "mimicry", got)
+	checkPathMoves(t, p, source, "mimicry", got)
 
 	for i, w := range want {
-		checkPathMoves(t, p, fmt.Sprintf("browser sample %d", i+1), w)
+		checkPathMoves(t, p, source, fmt.Sprintf("browser sample %d", i+1), w)
 	}
 
 	retries := make([]*quictrace.Conn, 0, len(want))
