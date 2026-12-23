@@ -318,3 +318,39 @@ func TestSplitAliases(t *testing.T) {
 		}
 	}
 }
+
+// -browser all names every desktop target and no iPhone target; every name
+// is a known target and appears once.
+func TestExpandBrowsersAll(t *testing.T) {
+	got := expandBrowsers("all")
+
+	seen := map[string]bool{}
+	for _, name := range got {
+		if seen[name] {
+			t.Errorf("%s appears twice", name)
+		}
+
+		seen[name] = true
+
+		tg, ok := targets[name]
+		if !ok {
+			t.Errorf("%s is not a known target", name)
+
+			continue
+		}
+
+		if tg.platform() == platformIOS {
+			t.Errorf("%s is an iPhone target", name)
+		}
+	}
+
+	for _, want := range []string{"chrome", "firefox", "edge", "brave", "chrome-windows", "firefox-windows", "edge-windows", "brave-windows", "chrome-linux", "firefox-linux", "brave-linux", "safari", "safari-mini"} {
+		if !seen[want] {
+			t.Errorf("missing %s", want)
+		}
+	}
+
+	if gotSingle := expandBrowsers("chrome,brave-windows"); !slices.Equal(gotSingle, []string{"chrome", "brave-windows"}) {
+		t.Errorf("expandBrowsers(chrome,brave-windows) = %v", gotSingle)
+	}
+}
