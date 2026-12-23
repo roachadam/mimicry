@@ -21,8 +21,13 @@ import (
 
 // prepareHost readies the machine for a run and returns what undoes it:
 // here nothing, since the capture CA is trusted once by hand.
-func prepareHost(context.Context, *server.CA) (func(), error) {
+func prepareHost(context.Context, *server.CA, bool) (func(), error) {
 	return func() {}, nil
+}
+
+// installCA does nothing here: the capture CA is trusted once by hand.
+func installCA(context.Context, *server.CA) error {
+	return nil
 }
 
 // cleanUp is -cleanup: here it removes what a killed run left of its
@@ -124,5 +129,11 @@ func describeExecutable(context.Context, *browser.Browser, *preflightBrowser) er
 
 // preflightPlatform adds the platform's own checks to r: none here.
 func preflightPlatform(context.Context, *preflightReport) error {
+	return nil
+}
+
+// restorePoliciesOnly is -restore-policies: nothing to restore here, the
+// browsers trust or read the capture CA in their own profiles.
+func restorePoliciesOnly() error {
 	return nil
 }

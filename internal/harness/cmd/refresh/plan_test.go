@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -189,5 +190,131 @@ func TestChoosePrevious(t *testing.T) {
 				t.Errorf("problems %q; want one with %q", problems, c.problem)
 			}
 		})
+	}
+}
+
+// Quick mode captures a machine's Chromium browsers and Firefox at once on
+// every platform: on a Mac, on a Windows PC (the CA is trusted once for
+// the run) and on Linux; full mode, a first profile on a platform (which
+// captures the full set), safari and -serial capture one at a time. Linux
+// containers with different aliases are different machines and all run at
+// once.
+func TestSchedule(t *testing.T) {
+	mk := func(browser, platform, host string) *plan {
+		return &plan{Target: browser + "-" + platform, Browser: browser, Platform: platform, Host: host}
+	}
+
+	mac := func() []*plan {
+		return []*plan{mk("chrome", platformMacOS, ""), mk("firefox", platformMacOS, ""), mk("edge", platformMacOS, "")}
+	}
+	mkCert := func() *plan {
+		p := mk("chrome", platformWindows, "pc")
+
+		p.Captures = []planned{{Scenario: "client-cert-ec"}}
+
+		return p
+	}
+
+	lengths := func(steps [][]*plan) []int {
+		out := make([]int, len(steps))
+		for i, s := range steps {
+			out[i] = len(s)
+		}
+
+		return out
+	}
+
+	for _, tc := range []struct {
+		name   string
+		mode   string
+		serial bool
+		plans  []*plan
+		want   map[string][]int
+	}{
+		{
+			name:  "quick mac together",
+			mode:  modeQuick,
+			plans: mac(),
+			want:  map[string][]int{"": {3}},
+		},
+		{
+			name:   "quick mac serial",
+			mode:   modeQuick,
+			serial: true,
+			plans:  mac(),
+			want:   map[string][]int{"": {1, 1, 1}},
+		},
+		{
+			name:  "full alone",
+			mode:  modeFull,
+			plans: mac(),
+			want:  map[string][]int{"": {1, 1, 1}},
+		},
+		{
+			name:  "new platform alone",
+			mode:  modeQuick,
+			plans: []*plan{mk("chrome", platformMacOS, ""), func() *plan { p := mk("edge", platformMacOS, ""); p.NewPlatform = true; return p }()},
+			want:  map[string][]int{"": {1, 1}},
+		},
+		{
+			name:  "quick windows together",
+			mode:  modeQuick,
+			plans: []*plan{mk("chrome", platformWindows, "pc"), mk("edge", platformWindows, "pc"), mk("brave", platformWindows, "pc"), mk("firefox", platformWindows, "pc")},
+			want:  map[string][]int{"pc": {4}},
+		},
+		{
+			name:  "quick windows client certs alone",
+			mode:  modeQuick,
+			plans: []*plan{mkCert(), mk("edge", platformWindows, "pc"), mk("brave", platformWindows, "pc")},
+			want:  map[string][]int{"pc": {1, 2}},
+		},
+		{
+			name:  "quick linux containers at once",
+			mode:  modeQuick,
+			plans: []*plan{mk("chrome", platformLinux, "linuxcap"), mk("brave", platformLinux, "linuxcap2"), mk("firefox", platformLinux, "linuxcap3")},
+			want:  map[string][]int{"linuxcap": {1}, "linuxcap2": {1}, "linuxcap3": {1}},
+		},
+		{
+			name:  "quick linux one container together",
+			mode:  modeQuick,
+			plans: []*plan{mk("chrome", platformLinux, "linuxcap"), mk("brave", platformLinux, "linuxcap")},
+			want:  map[string][]int{"linuxcap": {2}},
+		},
+		{
+			name:  "safari alone",
+			mode:  modeQuick,
+			plans: []*plan{mk("safari", platformMacOS, ""), mk("chrome", platformMacOS, "")},
+			want:  map[string][]int{"": {1, 1}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &refreshRun{Mode: tc.mode, Serial: tc.serial, Plans: tc.plans}
+			got := r.schedule()
+
+			if len(got) != len(tc.want) {
+				t.Fatalf("%d machines, want %d", len(got), len(tc.want))
+			}
+
+			for host, want := range tc.want {
+				if g := lengths(got[host]); !slices.Equal(g, want) {
+					t.Errorf("host %q: step sizes %v, want %v", host, g, want)
+				}
+			}
+		})
+	}
+}
+
+func TestSplitAliases(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{"linuxcap", []string{"linuxcap"}},
+		{"linuxcap, linuxcap2,,linuxcap3", []string{"linuxcap", "linuxcap2", "linuxcap3"}},
+	} {
+		if got := splitAliases(tc.in); !slices.Equal(got, tc.want) {
+			t.Errorf("splitAliases(%q) = %v, want %v", tc.in, got, tc.want)
+		}
 	}
 }

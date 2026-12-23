@@ -24,8 +24,14 @@ import (
 // Each browser trusts the capture CA in its own profile for the run
 // (browser.Target.CAFile); without a display, the browsers' windows go on
 // Xvfb (browser.EnsureDisplay).
-func prepareHost(ctx context.Context, _ *server.CA) (func(), error) {
+func prepareHost(ctx context.Context, _ *server.CA, _ bool) (func(), error) {
 	return browser.EnsureDisplay(ctx)
+}
+
+// installCA does nothing on Linux: each browser trusts the capture CA in
+// its own throwaway profile for the run.
+func installCA(context.Context, *server.CA) error {
+	return nil
 }
 
 // cleanUp is -cleanup. A run here changes nothing outside its browsers'
@@ -138,5 +144,11 @@ func preflightPlatform(_ context.Context, r *preflightReport) error {
 		r.Missing = append(r.Missing, "Google Chrome (google-chrome-stable, Google's .deb or .rpm), Microsoft Edge (microsoft-edge-stable, Microsoft's .deb or .rpm) or Firefox (Mozilla's build: packages.mozilla.org or the tarball, not a snap or a distribution's own build)")
 	}
 
+	return nil
+}
+
+// restorePoliciesOnly is -restore-policies: nothing to restore here, the
+// browsers trust or read the capture CA in their own profiles.
+func restorePoliciesOnly() error {
 	return nil
 }

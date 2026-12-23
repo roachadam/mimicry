@@ -332,6 +332,9 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		return err
 	}
 
+	linuxHosts := splitAliases(cfg.linux)
+	linuxNext := 0
+
 	for _, name := range cfg.targets {
 		t := targets[name]
 		p := &plan{
@@ -352,7 +355,11 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		case remoteWindows:
 			p.Host = cfg.windows
 		case remoteLinux:
-			p.Host = cfg.linux
+			// One container per alias: spread the Linux browsers across
+			// them so they capture at once, round-robin when there are
+			// fewer aliases than browsers.
+			p.Host = linuxHosts[linuxNext%len(linuxHosts)]
+			linuxNext++
 		}
 
 		r.Plans = append(r.Plans, p)
@@ -381,6 +388,12 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 
 		if err := m.put(ctx, bin); err != nil {
 			return err
+		}
+
+		if m.windows && !cfg.dryRun {
+			if err := m.recoverPolicies(ctx); err != nil {
+				return err
+			}
 		}
 
 		if err := r.fetch(ctx, m, p); err != nil {
@@ -788,7 +801,7 @@ func (r *refreshRun) checkWindows(p *plan, rep *preflightReport) {
 
 	p.Manual = append(p.Manual,
 		fmt.Sprintf("%s logged in at %s's screen and the PC left alone: capture opens a visible %s on that desktop through a one-shot scheduled task (never headless), so an ssh session's own desktop is never used", rep.User, m, p.Browser),
-		fmt.Sprintf("capture adds its CA to %s's LocalMachine Root store (certutil -addstore Root) when it starts and deletes it (certutil -delstore Root) when it stops, both in capture.log; refresh then runs capture -cleanup there (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
+		fmt.Sprintf("refresh sets aside %s's capture-breaking Chrome, Edge and Brave policy values (DnsOverHttpsMode, DnsOverHttpsTemplates, ConfigureDoNotTrack; it records exactly those values in policy-backup\\manifest.json and keeps a forensic reg export, never imported automatically; cleanup writes back only values still absent, and a later run restores manifests left by a hard-killed run), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
 		fmt.Sprintf("%s: no hosts file or DNS change on %s", hosts, m))
 }
 
@@ -1345,13 +1358,13 @@ func linuxSteps(w *strings.Builder, p *plan, m *machine) {
 
 // schedule groups the plans by machine (each machine's run at once), and
 // each machine's into steps run one after the other, each step's plans at
-// once: Chrome, Firefox and Edge together on a Mac in quick mode, anything
-// else alone (a first profile on its platform too: it captures the full
-// set). A Windows PC's browsers take turns: each capture run trusts the CA
-// in the Root store only while it runs, and removing it as one run ends
-// would pull it from under the other. A Linux machine's take turns too,
-// and with the Windows PC's when it is that PC's WSL (one host). The
-// iPhone's browsers take turns on the one phone.
+// once: Chrome, Edge, Brave and Firefox together on a Mac, Windows PC or
+// Linux machine in quick mode, anything else alone (a first profile on its
+// platform too: it captures the full set). On Windows the CA is trusted
+// once for the run and each browser has its own throwaway profile and
+// scheduled task; port-443 scenarios still take turns per host through
+// port443Lock (also between a Windows PC and its WSL distribution, one
+// host). The iPhone's browsers take turns on the one phone.
 func (r *refreshRun) schedule() map[string][][]*plan {
 	out := map[string][][]*plan{}
 	for _, p := range r.Plans {
@@ -1379,10 +1392,17 @@ func (r *refreshRun) schedule() map[string][][]*plan {
 }
 
 // together reports whether p captures at once with others of its kind on
-// its Mac in quick mode (schedule): Chrome, Firefox or Edge, refreshing a
-// profile it has on macOS.
+// its machine in quick mode (schedule): Chrome, Edge, Brave or Firefox,
+// refreshing a profile it already has there. A Windows plan capturing a
+// client-certificate scenario runs alone: its identity and AutoSelect
+// policy entries live in the shared user certificate store and policies,
+// which parallel capture processes would race.
 func together(p *plan) bool {
-	return p.Browser != "safari" && !p.NewPlatform && p.Platform != platformWindows && p.Platform != platformLinux && p.Platform != platformIOS
+	if p.Platform == platformWindows && p.clientCerts() {
+		return false
+	}
+
+	return p.Browser != "safari" && !p.NewPlatform && p.Platform != platformIOS
 }
 
 func planTargets(ps []*plan) string {

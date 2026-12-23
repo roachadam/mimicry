@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -612,24 +613,302 @@ func (m *machine) fetchWindows(ctx context.Context, remote, local string) error 
 	return nil
 }
 
+// policyKeys are the Windows registry policy keys whose capture-breaking
+// values refresh sets aside before capturing and restores in cleanWindows,
+// even after an interrupt. backup is the forensic reg export kept under
+// policy-backup in m.dir; it is never imported automatically. Only the
+// offending values (DnsOverHttpsMode and DNT, ConfigureDoNotTrack) are
+// removed: the rest of Edge's policies, such as HideFirstRunExperience, are
+// what keep its fresh profile from stopping at a first-run dialog.
+var policyKeys = []struct{ name, backup string }{
+	{`HKLM\SOFTWARE\Policies\Google\Chrome`, "chrome-hklm.reg"},
+	{`HKCU\SOFTWARE\Policies\Google\Chrome`, "chrome-hkcu.reg"},
+	{`HKLM\SOFTWARE\Policies\Microsoft\Edge`, "edge-hklm.reg"},
+	{`HKCU\SOFTWARE\Policies\Microsoft\Edge`, "edge-hkcu.reg"},
+	{`HKLM\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hklm.reg"},
+	{`HKCU\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hkcu.reg"},
+}
+
+// policyValues are the policy values that break captures: DoH instead of
+// the browsers' own host mapping, and Do Not Track changing the requests.
+var policyValues = []string{"DnsOverHttpsMode", "DnsOverHttpsTemplates", "ConfigureDoNotTrack"}
+
+// policyBackup is where setAsidePolicies keeps its manifest and forensic
+// reg exports, in m.dir.
+const policyBackup = "policy-backup"
+
+// activeMarker names the file in a run directory that marks it as currently
+// preparing or capturing, so recovery skips it. Its contents are
+// "hostname:pid" of the refreshing process.
+const activeMarker = ".active-run"
+
+// psRestoreManifestFunc is the PowerShell function that writes back every
+// manifest entry whose value is absent, leaving values the user set since
+// alone, and renames the manifest .restored. It sets $script:restoreFailed
+// on failure. Messages go straight to standard output, never the pipeline.
+const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) {
+  $failed = $false
+  try { $m = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json }
+  catch { [Console]::Out.WriteLine("reading $manifestPath failed: $($_.Exception.Message)"); $script:restoreFailed = $true; return }
+  foreach ($e in @($m.entries)) {
+    $hive = if ($e.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $sub = $e.key.Substring(5)
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+    $key = $base.OpenSubKey($sub, $true)
+    if ($null -eq $key) { $key = $base.CreateSubKey($sub) }
+    if ($null -eq $key) { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: cannot open key"); $failed = $true; continue }
+    if ($key.GetValueNames() -contains $e.name) { $key.Close(); $base.Close(); continue }
+    $kind = [Microsoft.Win32.RegistryValueKind]$e.kind
+    $data = $e.data
+    switch ($e.kind) {
+      'DWord' { $data = [int]$e.data }
+      'QWord' { $data = [long]$e.data }
+      'String' { $data = [string]$e.data }
+      'ExpandString' { $data = [string]$e.data }
+      'MultiString' { $data = [string[]]@($e.data) }
+    }
+    try { $key.SetValue($e.name, $data, $kind) }
+    catch { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)"); $failed = $true }
+    $key.Close()
+    $base.Close()
+  }
+  if ($failed) { $script:restoreFailed = $true; return }
+  Move-Item -LiteralPath $manifestPath -Destination ($manifestPath + '.restored') -Force
+  [Console]::Out.WriteLine("restored browser policies from $manifestPath")
+}`
+
+// policySibling is a sibling run directory holding an un-restored policy
+// manifest, and whether a capture.exe process is running under it on the
+// Windows PC right now.
+type policySibling struct {
+	Dir    string `json:"dir"`
+	Active bool   `json:"active"`
+}
+
+// recoverPolicies restores un-restored policy manifests left in sibling
+// refresh-* directories by an earlier run that was hard-killed, SIGHUPed or
+// crashed before cleanWindows could restore them. It processes manifests
+// oldest first, skips directories with a capture.exe process still running
+// there, removes the directories' active-run markers once restored, and
+// never overwrites a value the user set since.
+func (m *machine) recoverPolicies(ctx context.Context) error {
+	if !m.windows {
+		return nil
+	}
+
+	query := m.psDir() + `$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $d
+$out = @()
+$captures = @()
+foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name='capture.exe'" -ErrorAction SilentlyContinue)) {
+  if ($proc.ExecutablePath) { $captures += $proc.ExecutablePath }
+}
+if (Test-Path -LiteralPath $root) {
+  foreach ($dir in @(Get-ChildItem -LiteralPath $root -Directory -Filter 'refresh-*' | Sort-Object Name)) {
+    $manifest = Join-Path $dir.FullName ` + psQuote(policyBackup+`\manifest.json`) + `
+    if (-not (Test-Path -LiteralPath $manifest)) { continue }
+    $active = $false
+    foreach ($exe in $captures) {
+      if ($exe.StartsWith($dir.FullName + '\', [System.StringComparison]::OrdinalIgnoreCase)) { $active = $true; break }
+    }
+    $out += @{ dir = $dir.Name; active = $active }
+  }
+}
+ConvertTo-Json -InputObject @($out) -Compress`
+
+	cmd := powershell(ctx, m.host, query)
+
+	var stderr strings.Builder
+
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("looking for browser policy backups on %s: %w: %s", m, err, strings.TrimSpace(stderr.String()))
+	}
+
+	text := strings.TrimSpace(string(out))
+
+	var siblings []policySibling
+
+	if text != "" {
+		if err := json.Unmarshal([]byte(text), &siblings); err != nil {
+			return fmt.Errorf("reading browser policy backup list on %s: %w: %s", m, err, text)
+		}
+	}
+
+	var dirs []string
+
+	for _, s := range siblings {
+		if s.Active {
+			log.Printf("%s: skipping active run %s's policy manifest", m, s.Dir)
+
+			continue
+		}
+
+		dirs = append(dirs, s.Dir)
+	}
+
+	slices.Sort(dirs)
+
+	if len(dirs) == 0 {
+		return nil
+	}
+
+	var script strings.Builder
+	script.WriteString(m.psDir())
+	script.WriteString("$ErrorActionPreference = 'Continue'\n$restoreFailed = $false\n")
+	script.WriteString(psRestoreManifestFunc)
+	script.WriteString("\n$root = Split-Path -Parent $d\n")
+
+	quoted := make([]string, len(dirs))
+	for i, dir := range dirs {
+		quoted[i] = psQuote(dir)
+	}
+
+	fmt.Fprintf(&script, "foreach ($dir in @(%s)) {\n", strings.Join(quoted, ", "))
+	fmt.Fprintf(&script, "  $runDir = Join-Path $root $dir\n")
+	fmt.Fprintf(&script, "  $manifest = Join-Path $runDir %s\n", psQuote(policyBackup+`\manifest.json`))
+	script.WriteString("  if (Test-Path -LiteralPath $manifest) { Restore-Manifest $manifest }\n")
+	fmt.Fprintf(&script, "  if (-not (Test-Path -LiteralPath $manifest)) { Remove-Item -LiteralPath (Join-Path $runDir %s) -Force -ErrorAction SilentlyContinue }\n", psQuote(activeMarker))
+	script.WriteString("}\nif ($restoreFailed) { exit 1 }\n")
+
+	out, err = powershell(ctx, m.host, script.String()).CombinedOutput()
+	if s := strings.TrimSpace(string(out)); s != "" {
+		for line := range strings.SplitSeq(s, "\n") {
+			log.Printf("%s: %s", m, strings.TrimSpace(line))
+		}
+	}
+
+	if err != nil {
+		return fmt.Errorf("restoring browser policies left on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
+// markActive writes m.dir's active-run marker. Liveness is decided on the
+// Windows PC by a running capture.exe under the directory (recoverPolicies,
+// restorePolicyBackups), not by this process's hostname or PID.
+func (m *machine) markActive(ctx context.Context) error {
+	if !m.windows {
+		return nil
+	}
+
+	script := m.psDir() +
+		"New-Item -ItemType Directory -Force -Path $d | Out-Null\n" +
+		fmt.Sprintf("Set-Content -LiteralPath (Join-Path $d %s) -Value '' -Encoding ASCII\n", psQuote(activeMarker))
+
+	if out, err := powershell(ctx, m.host, script).CombinedOutput(); err != nil {
+		return fmt.Errorf("marking the run active on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
+// setAsidePolicies writes a policy-backup manifest of exactly the
+// capture-breaking policy values it removes, each with key, value name,
+// type and data, and keeps a forensic reg export of each key it touches
+// (never imported automatically); cleanWindows restores missing values
+// from the manifest.
+func (m *machine) setAsidePolicies(ctx context.Context) error {
+	if !m.windows {
+		return nil
+	}
+
+	var script strings.Builder
+	script.WriteString(m.psDir())
+	script.WriteString("$ErrorActionPreference = 'Continue'\n")
+	fmt.Fprintf(&script, "$backup = Join-Path $d %s\n", psQuote(policyBackup))
+
+	quotedValues := make([]string, len(policyValues))
+	for i, v := range policyValues {
+		quotedValues[i] = psQuote(v)
+	}
+
+	fmt.Fprintf(&script, "$values = @(%s)\n", strings.Join(quotedValues, ", "))
+	script.WriteString("$keys = @(\n")
+
+	for _, k := range policyKeys {
+		fmt.Fprintf(&script, "  @{ Name = %s; Backup = %s }\n", psQuote(k.name), psQuote(k.backup))
+	}
+
+	script.WriteString(`)
+$entries = New-Object System.Collections.ArrayList
+$removals = New-Object System.Collections.ArrayList
+foreach ($k in $keys) {
+  $hive = if ($k.Name.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+  $sub = $k.Name.Substring(5)
+  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+  $key = $base.OpenSubKey($sub, $true)
+  if ($null -eq $key) { $base.Close(); continue }
+  $found = @()
+  foreach ($v in $key.GetValueNames()) {
+    if ($values -contains $v) { $found += $v }
+  }
+  if ($found.Count -eq 0) { $key.Close(); $base.Close(); continue }
+  New-Item -ItemType Directory -Force -Path $backup | Out-Null
+  $out = Join-Path $backup $k.Backup
+  & reg.exe export $k.Name $out /y | Out-Null
+  if ($LASTEXITCODE -ne 0) { [Console]::Out.WriteLine("reg export $($k.Name) failed: $LASTEXITCODE"); $key.Close(); $base.Close(); exit 1 }
+  foreach ($v in $found) {
+    $kind = $key.GetValueKind($v).ToString()
+    $data = $key.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    [void]$entries.Add(@{ key = $k.Name; name = $v; kind = $kind; data = $data })
+    [void]$removals.Add(@{ key = $k.Name; name = $v })
+  }
+  $key.Close()
+  $base.Close()
+}
+if ($entries.Count -eq 0) { [Console]::Out.WriteLine("no capture-breaking policy values to set aside"); exit 0 }
+$manifest = Join-Path $backup 'manifest.json'
+ConvertTo-Json -InputObject @{ entries = @($entries) } -Depth 5 | Set-Content -LiteralPath $manifest -Encoding UTF8
+foreach ($r in $removals) {
+  Remove-ItemProperty -LiteralPath ('Registry::' + $r.key) -Name $r.name -ErrorAction Stop
+  [Console]::Out.WriteLine("set aside $($r.key): $($r.name) (manifest in ` + policyBackup + `\manifest.json; forensic export kept)")
+}
+`)
+
+	out, err := powershell(ctx, m.host, script.String()).CombinedOutput()
+	if s := strings.TrimSpace(string(out)); s != "" {
+		for line := range strings.SplitSeq(s, "\n") {
+			log.Printf("%s: %s", m, strings.TrimSpace(line))
+		}
+	}
+
+	if err != nil {
+		return fmt.Errorf("setting aside the browser policy keys on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
 // cleanWindows stops what the run left running in m.dir on a Windows
-// host, runs capture -cleanup (the capture CA out of the LocalMachine Root
-// store, leftover mimicry-capture-* scheduled tasks deleted: never left
-// behind, even after a killed capture) and, unless keep, removes m.dir,
-// logging to logFile.
+// host, restores absent policy values from its manifest, runs capture
+// -cleanup (the capture CA out of the LocalMachine Root store, leftover
+// mimicry-capture-* scheduled tasks deleted: never left behind, even after
+// a killed capture) and, unless keep, removes m.dir, logging to logFile. If
+// restore or capture -cleanup fails, m.dir (with policy-backup and
+// capture.exe) is kept for manual recovery.
 func (m *machine) cleanWindows(ctx context.Context, logFile string, keep bool) error {
 	script := m.psDir() + `if (-not (Test-Path -LiteralPath $d)) { "nothing in $d"; exit 0 }
 $ErrorActionPreference = 'Continue'
+$restoreFailed = $false
+` + psRestoreManifestFunc + `
+$manifest = Join-Path (Join-Path $d ` + psQuote(policyBackup) + `) 'manifest.json'
+if (Test-Path -LiteralPath $manifest) { Restore-Manifest $manifest }
 ` + psStopUnder + `Set-Location -LiteralPath $d
 if (Test-Path -LiteralPath '.\capture.exe') {
   "capture -cleanup: the capture CA out of the LocalMachine Root store, leftover scheduled tasks deleted"
   & '.\capture.exe' -cleanup -browser-data 'browser-data' 2>&1 | ForEach-Object { "$_" }
-  if ($LASTEXITCODE -ne 0) { "capture -cleanup failed: $LASTEXITCODE"; exit 1 }
+  if ($LASTEXITCODE -ne 0) { "capture -cleanup failed: $LASTEXITCODE"; $restoreFailed = $true }
 }
 Set-Location -LiteralPath $env:USERPROFILE
+if ($restoreFailed) { "kept ${d}: restore or cleanup failed"; exit 1 }
+Remove-Item -LiteralPath (Join-Path $d ` + psQuote(activeMarker) + `) -Force -ErrorAction SilentlyContinue
 `
 	if keep {
-		script += `"kept $d (-keep)"` + "\nexit 0"
+		script += `"kept $d (-keep)"` + "\n"
 	} else {
 		script += `for ($i = 0; $i -lt 5 -and (Test-Path -LiteralPath $d); $i++) {
   if ($i -gt 0) { Start-Sleep -Seconds 2 }
@@ -639,8 +918,10 @@ if (Test-Path -LiteralPath $d) { "could not remove $d"; exit 1 }
 "removed $d"
 $parent = Split-Path -Parent $d
 if (-not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force }
-exit 0`
+`
 	}
+
+	script += "exit 0"
 
 	return m.streamCmd(ctx, m.host+" cleanup", logFile, "cleanup", powershell(ctx, m.host, script))
 }

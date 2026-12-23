@@ -223,12 +223,12 @@ PATH.
 
 The tool cross-compiles for windows/amd64, copies the binaries to
 `%USERPROFILE%\mimicry-capture\refresh-<stamp>\` and runs each step there
-through `powershell -NoProfile`. `capture` opens a visible Chrome or
-Firefox on the logged-in desktop through a one-shot scheduled task, trusts
-the run's capture CA in the machine's Root store only while it runs
-(`certutil`, which asks nothing on screen; Firefox imports it from there,
-`security.enterprise_roots.enabled`, as on macOS from the keychain), and
-maps the test hosts with Chrome's
+through `powershell -NoProfile`. `capture` opens a visible Chrome, Edge,
+Brave or Firefox on the logged-in desktop through a one-shot scheduled
+task, trusts the run's capture CA in the machine's Root store once for
+the run (`certutil`, which asks nothing on screen; Firefox imports it from
+there, `security.enterprise_roots.enabled`, as on macOS from the
+keychain), and maps the test hosts with Chrome's
 `--host-resolver-rules` or, in Firefox's throwaway profile,
 `network.dns.localDomains` (the macOS Firefox profile, unchanged): no DNS
 or hosts-file change. The `ech` scenario's hosts are looked up instead,
@@ -239,20 +239,34 @@ asks the system's resolver, which `/etc/resolver/test` sends to the
 capture tool. Firefox's `firefox.exe` is a launcher that starts
 the browser process and exits, so the tool starts it with
 `-wait-for-browser` and ends the launcher with its process tree. However
-the run ends, the tool then runs `capture -cleanup` (the CA, leftover
-scheduled tasks) and removes the directory (`-keep` keeps it). Each
-capture run removes the CA as it ends, so the PC's browsers take turns,
-in quick mode too.
+the run ends, the tool then restores the browser policies it set aside,
+runs `capture -cleanup` (the CA, leftover scheduled tasks) and removes the
+directory (`-keep` keeps it); if restoring policies or `capture -cleanup`
+fails, the directory stays, with `policy-backup` and `capture.exe`, for
+manual recovery. Because the CA is trusted once for the whole run, the
+PC's browsers capture together in quick mode.
 
 Browser policies apply to the captured browser too, throwaway profile or
-not, so the browsers must run on their defaults. Check
-`HKLM\SOFTWARE\Policies` and `HKCU\SOFTWARE\Policies` (`Google\Chrome`,
-`Microsoft\Edge`, `Mozilla\Firefox`) before a run: telemetry switches
-change nothing on the wire, but others do. Edge's `ConfigureDoNotTrack`
-made it send `dnt: 1` on every request but its first few (decision 0059),
-and its `DnsOverHttpsMode` overrides the secure DNS the `ech` scenario
-sets, so lift such keys for the run (export them with `reg export` first)
-and import them again after.
+not, so the browsers must run on their defaults. Refresh sets aside the
+known capture-breaking values automatically: before capturing it records
+exactly the values it removes (`DnsOverHttpsMode`, `DnsOverHttpsTemplates`
+and `ConfigureDoNotTrack`) with their key, name, type and data in
+`policy-backup\manifest.json` under the run directory, keeps a full-key
+`reg export` beside it only as a forensic copy (never imported
+automatically), and removes those values from the Chrome, Edge and Brave
+keys (`HKLM` and `HKCU` `SOFTWARE\Policies\Google\Chrome`,
+`Microsoft\Edge`, `BraveSoftware\Brave`); other values, such as Edge's
+`HideFirstRunExperience`, stay. Cleanup writes each manifest value back
+only if it is still absent (a value set since is left alone) and marks the
+manifest restored, and a later run restores manifests left by a
+hard-killed run, oldest first, skipping runs still active. Check other
+policies under `HKLM\SOFTWARE\Policies` and `HKCU\SOFTWARE\Policies`
+before a run: telemetry switches change nothing on the wire, but others
+do. Edge's `ConfigureDoNotTrack` made it send `dnt: 1` on every request
+but its first few (decision 0059), and its `DnsOverHttpsMode` overrides the
+secure DNS the `ech` scenario sets; if cleanup cannot restore them, the
+manifest stays in `policy-backup` for `capture -restore-policies` or by
+hand.
 
 The fetched builds run from `%USERPROFILE%\mimicry-capture\browsers\`,
 unpacked from their installers as those lay them out (`chrome.exe` beside

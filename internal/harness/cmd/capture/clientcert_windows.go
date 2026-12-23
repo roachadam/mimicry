@@ -35,7 +35,8 @@ func clientCertRefusal(*browser.Browser) string {
 // policies after any there.
 func installClientCert(ctx context.Context, b *browser.Browser, p12 string, hosts []string) (func(context.Context) error, error) {
 	// The passphrase goes in a file beside p12, never in the script, which
-	// an error message could show.
+	// an error message could show. addedPath records the thumbprints this
+	// import added even if it fails part way, so cleanup stays scoped.
 	pass := p12 + ".passphrase"
 	if err := os.WriteFile(pass, []byte(clientcert.Password), 0o600); err != nil {
 		return nil, err
@@ -45,8 +46,22 @@ func installClientCert(ctx context.Context, b *browser.Browser, p12 string, host
 		_ = os.Remove(pass)
 	}()
 
-	script := `$p = ConvertTo-SecureString -String (Get-Content -Raw -LiteralPath ` + browser.PSQuote(pass) + `) -AsPlainText -Force
-Import-PfxCertificate -FilePath ` + browser.PSQuote(p12) + ` -CertStoreLocation Cert:\CurrentUser\My -Password $p | Out-Null
+	addedPath := p12 + ".added"
+
+	defer func() {
+		_ = os.Remove(addedPath)
+	}()
+
+	script := `$stores = @('Cert:\CurrentUser\My', 'Cert:\CurrentUser\CA')
+$ca = ` + browser.PSQuote("CN="+clientcert.CACommonName) + `
+$before = @($stores | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue } | Where-Object { $_.Issuer -eq $ca -or $_.Subject -eq $ca } | ForEach-Object { $_.Thumbprint })
+$p = ConvertTo-SecureString -String (Get-Content -Raw -LiteralPath ` + browser.PSQuote(pass) + `) -AsPlainText -Force
+$importErr = ''
+try { Import-PfxCertificate -FilePath ` + browser.PSQuote(p12) + ` -CertStoreLocation Cert:\CurrentUser\My -Password $p | Out-Null }
+catch { $importErr = $_.Exception.Message }
+$added = @($stores | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue } | Where-Object { $_.Issuer -eq $ca -or $_.Subject -eq $ca } | ForEach-Object { $_.Thumbprint } | Where-Object { $before -notcontains $_ })
+Set-Content -LiteralPath ` + browser.PSQuote(addedPath) + ` -Value ($added -join ',') -Encoding ASCII
+if ($importErr) { [Console]::Out.WriteLine("IMPORT-ERROR: " + $importErr); exit 0 }
 `
 
 	if key, ok := autoSelectKeys[b.Name]; ok && capture.Chromium(b.Name) {
@@ -67,29 +82,77 @@ foreach ($e in @(` + strings.Join(quoted, ", ") + `)) {
 `
 	}
 
-	if _, err := browser.PowerShell(ctx, script); err != nil {
-		return nil, errors.Join(fmt.Errorf("importing the client identity: %w", err), removeClientCerts(context.WithoutCancel(ctx)))
+	out, err := browser.PowerShell(ctx, script)
+
+	added, _ := os.ReadFile(addedPath)
+	thumbs := strings.FieldsFunc(string(added), func(r rune) bool {
+		return r == ',' || r == '\n' || r == '\r' || r == ' '
+	})
+
+	cleanup := func(ctx context.Context) error {
+		return removeClientCertsFor(ctx, thumbs)
 	}
 
-	return removeClientCerts, nil
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("importing the client identity: %w", err), cleanup(context.WithoutCancel(ctx)))
+	}
+
+	if msg, ok := strings.CutPrefix(strings.TrimSpace(out), "IMPORT-ERROR: "); ok {
+		return nil, errors.Join(fmt.Errorf("importing the client identity: %s", msg), cleanup(context.WithoutCancel(ctx)))
+	}
+
+	return cleanup, nil
 }
 
 // removeClientCerts removes every identity a run's client CA issued, and
 // the CA, from the user's store, and the policy entries naming it (with
-// keys left empty by that); the user's own entries stay.
+// keys left empty by that); the user's own entries stay. It is for
+// -cleanup, which runs in a new process and knows only the CA's name.
 func removeClientCerts(ctx context.Context) error {
+	ca := browser.PSQuote("CN=" + clientcert.CACommonName)
+
+	return removeClientCertsScript(ctx, `Get-ChildItem Cert:\CurrentUser\My, Cert:\CurrentUser\CA | Where-Object { $_.Issuer -eq `+ca+` } | ForEach-Object {
+	if ($_.HasPrivateKey) { Remove-Item -Path $_.PSPath -DeleteKey } else { Remove-Item -Path $_.PSPath }
+}
+`)
+}
+
+// removeClientCertsFor removes only the identities in thumbs that this
+// process imported (and the policy entries naming its CA): a capture run
+// leaves anything another process installed.
+func removeClientCertsFor(ctx context.Context, thumbs []string) error {
+	if len(thumbs) == 0 {
+		return removePolicyEntries(ctx)
+	}
+
+	quoted := make([]string, len(thumbs))
+	for i, t := range thumbs {
+		quoted[i] = browser.PSQuote(t)
+	}
+
+	return removeClientCertsScript(ctx, `$thumbs = @(`+strings.Join(quoted, ", ")+`)
+foreach ($t in $thumbs) {
+	foreach ($store in @('Cert:\CurrentUser\My', 'Cert:\CurrentUser\CA')) {
+		$c = Get-Item -Path (Join-Path $store $t) -ErrorAction SilentlyContinue
+		if ($c) {
+			if ($c.HasPrivateKey) { Remove-Item -Path $c.PSPath -DeleteKey } else { Remove-Item -Path $c.PSPath }
+		}
+	}
+}
+`)
+}
+
+// removeClientCertsScript removes the identities in certScript and then
+// the AutoSelect policy entries naming this run's client CA.
+func removeClientCertsScript(ctx context.Context, certScript string) error {
 	keys := make([]string, 0, len(autoSelectKeys))
 	for _, k := range autoSelectKeys {
 		keys = append(keys, browser.PSQuote(k))
 	}
 
-	ca := browser.PSQuote("CN=" + clientcert.CACommonName)
 	name := browser.PSQuote("*" + clientcert.CACommonName + "*")
 
-	_, err := browser.PowerShell(ctx, `Get-ChildItem Cert:\CurrentUser\My, Cert:\CurrentUser\CA | Where-Object { $_.Issuer -eq `+ca+` } | ForEach-Object {
-	if ($_.HasPrivateKey) { Remove-Item -Path $_.PSPath -DeleteKey } else { Remove-Item -Path $_.PSPath }
-}
-foreach ($k in @(`+strings.Join(keys, ", ")+`)) {
+	_, err := browser.PowerShell(ctx, certScript+`foreach ($k in @(`+strings.Join(keys, ", ")+`)) {
 	if (-not (Test-Path $k)) { continue }
 	$i = Get-Item $k
 	foreach ($n in $i.GetValueNames()) {
@@ -108,4 +171,10 @@ foreach ($k in @(`+strings.Join(keys, ", ")+`)) {
 	}
 
 	return nil
+}
+
+// removePolicyEntries removes only the AutoSelect policy entries naming
+// this run's client CA, leaving certificate stores alone.
+func removePolicyEntries(ctx context.Context) error {
+	return removeClientCertsScript(ctx, "")
 }
