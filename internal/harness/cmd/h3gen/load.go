@@ -606,7 +606,7 @@ func (s *captureSet) hasPin(key string) bool {
 	}
 
 	for _, r := range sampleGapRules {
-		if gaprule.Match(r.Pattern, key) {
+		if r.Matches(key) {
 			return true
 		}
 	}

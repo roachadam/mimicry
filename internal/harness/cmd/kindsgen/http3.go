@@ -28,20 +28,27 @@ var h3PriorityGaps = map[string]string{}
 // h3PriorityGapRules are the recurring per-version h3PriorityGaps pins,
 // independent of the browser version: Firefox's second page image
 // priority, and Brave on Windows'.
-var h3PriorityGapRules = []gaprule.Rule{
-	{
-		Profile: "firefox-*-*",
-		Pattern: "firefox-*-*.h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/markup-image2.so",
-		Why:     "Firefox gave the second page's only image u=4, i (its kind's u=5, i): a layout-driven image priority, a known gap over HTTP/2 too (redirects2)",
-		Max:     3,
-	},
-	{
+var h3PriorityGapRules = func() []gaprule.Rule {
+	out := make([]gaprule.Rule, 0, 4)
+
+	for _, platform := range []string{"macos", "windows", "linux"} {
+		out = append(out, gaprule.Rule{
+			Profile: "firefox-*-" + platform,
+			Pattern: "firefox-*-" + platform + ".h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/markup-image2.so",
+			Why:     "Firefox gave the second page's only image u=4, i (its kind's u=5, i): a layout-driven image priority, a known gap over HTTP/2 too (redirects2)",
+			Max:     3,
+		})
+	}
+
+	out = append(out, gaprule.Rule{
 		Profile: "brave-*-windows",
 		Pattern: "brave-*-windows.h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/markup-image2.so",
 		Why:     "Brave on Windows raised the second page's only image to u=1, i (its kind's u=2, i): Chromium boosts an image found in the viewport at layout, a timing-dependent priority the profile does not model",
 		Max:     2,
-	},
-}
+	})
+
+	return out
+}()
 
 // h3AltUsedGaps pins h3 requests (their h3Request.at) whose alt-used
 // differs from their kind's for a reason the profile does not model; the

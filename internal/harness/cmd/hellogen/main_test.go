@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/testprofiles"
 )
 
@@ -54,6 +55,15 @@ func TestRegenerateReproducesProfiles(t *testing.T) {
 				t.Errorf("regenerating %s changes its capture; rerun hellogen on it and review the diff", name)
 			}
 		})
+	}
+}
+
+// A new Firefox version with no ECH race gap passes the rule; only the
+// Maximum matters for it.
+func TestNoiseGapRulesAllowZero(t *testing.T) {
+	set := gaprule.New(nil, echGapRules)
+	if errs := set.Violations([]string{"firefox-160-macos"}); len(errs) > 0 {
+		t.Fatalf("zero ECH gaps produced violations: %v", errs)
 	}
 }
 

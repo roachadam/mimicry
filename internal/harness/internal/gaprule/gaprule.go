@@ -51,18 +51,35 @@ func Match(pattern, s string) bool {
 	return pi == len(pattern)
 }
 
-// Rule is a version-independent known-difference pin. Pattern matches the
-// full gap key with '*' wildcards; Profile is the prefix of Pattern that
-// names the capture's profile (a browser family, platform and version
-// wildcard such as "chrome-*-linux"), used to tell whether the rule applies
-// to a profile at all. Min and Max bound how many distinct matching keys one
-// profile may show (Min 0: the rule need not appear; Max 0: unbounded).
+// Rule is a version-independent known-difference pin. Pattern and Also
+// match the full gap key with '*' wildcards; Profile is the prefix of
+// Pattern that names the capture's profile (a browser family, platform and
+// version wildcard such as "chrome-*-linux"), used to tell whether the rule
+// applies to a profile at all. Min and Max bound how many distinct matching
+// keys one profile may show (Min 0: the rule need not appear; Max 0:
+// unbounded).
 type Rule struct {
 	Profile string
 	Pattern string
+	Also    []string
 	Why     string
 	Min     int
 	Max     int
+}
+
+// Matches reports whether key matches Pattern or any of Also.
+func (r Rule) Matches(key string) bool {
+	if Match(r.Pattern, key) {
+		return true
+	}
+
+	for _, pattern := range r.Also {
+		if Match(pattern, key) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Set is a run's usage tracker over exact pins and rules. A Set is safe for
@@ -120,7 +137,7 @@ func (s *Set) Lookup(key string) (why string, ok bool) {
 	}
 
 	for i, r := range s.rules {
-		if !Match(r.Pattern, key) {
+		if !r.Matches(key) {
 			continue
 		}
 
@@ -143,7 +160,7 @@ func (s *Set) LookupRules(key string) bool {
 	defer s.mu.Unlock()
 
 	for i, r := range s.rules {
-		if !Match(r.Pattern, key) {
+		if !r.Matches(key) {
 			continue
 		}
 
