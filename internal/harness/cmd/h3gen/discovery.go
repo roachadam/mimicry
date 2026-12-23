@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -52,8 +53,9 @@ func discovery(s *captureSet, e *collector) profile.Discovery {
 		for _, host := range hosts(page) {
 			sw, err := switchRule(page, host, goaway)
 			if err != nil {
-				if !s.pinned(dp.at + ", " + host + ": switch") {
-					e.errs = append(e.errs, fmt.Errorf("%s, %s: %w", dp.at, host, err))
+				key := dp.at + ", " + host + ": switch"
+				if !s.pinned(key) {
+					e.errs = append(e.errs, fmt.Errorf("%s, %s: %w\n  %s", dp.at, host, err, gaprule.PinLine(key, err.Error())))
 				}
 
 				continue
@@ -99,7 +101,16 @@ func discovery(s *captureSet, e *collector) profile.Discovery {
 
 	switch {
 	case raced > 0 && len(alone) > 0:
-		e.add(s.conns[0], "raced TCP after %d server GOAWAYs, not after %d (%s: pin raceAfterGoAway)", raced, len(alone), strings.Join(alone, "; "))
+		msg := fmt.Sprintf("raced TCP after %d server GOAWAYs, not after %d", raced, len(alone))
+
+		var pins []string
+
+		for _, a := range alone {
+			pins = append(pins, gaprule.PinLine(a+": raceAfterGoAway", msg))
+		}
+
+		e.errs = append(e.errs, fmt.Errorf("%s: %s (%s)\n  %s", s.conns[0].at, msg, strings.Join(alone, "; "), strings.Join(pins, "\n  ")))
+
 	case raced > 0:
 		out.RaceAfterGoAway = true
 		out.RaceDelayMillis = span(delays)

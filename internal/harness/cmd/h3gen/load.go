@@ -702,6 +702,14 @@ func (e *collector) add(c *conn, format string, args ...any) {
 	e.errs = append(e.errs, fmt.Errorf("%s: %s", c.at, fmt.Sprintf(format, args...)))
 }
 
+// addPin adds a refusal that a sampleGaps pin at c.at+": "+feature can
+// suppress, with a ready-to-paste pin line.
+func (e *collector) addPin(c *conn, feature, format string, args ...any) {
+	why := fmt.Sprintf(format, args...)
+
+	e.errs = append(e.errs, fmt.Errorf("%s: %s\n  %s", c.at, why, gaprule.PinLine(c.at+": "+feature, why)))
+}
+
 func (e *collector) err() error {
 	return errors.Join(e.errs...)
 }

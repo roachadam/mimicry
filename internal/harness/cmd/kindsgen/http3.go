@@ -90,28 +90,35 @@ func deriveH3(p *profile.Spec, dir string) error {
 		return errors.New("no request over HTTP/3 in the h3 captures")
 	}
 
+	var errs []error
+
 	if err := h3Variants(p, dir, reqs, h3Drop(p, reqs)); err != nil {
-		return err
+		errs = append(errs, err)
 	}
 
 	h, err := h3Headers(p, reqs)
 	if err != nil {
-		return fmt.Errorf("http3.headers: %w", err)
+		errs = append(errs, fmt.Errorf("http3.headers: %w", err))
 	}
 
-	// Lists that are the HTTP/2 ones: no headers section.
-	if slices.Equal(h.PseudoHeaderOrder, p.HTTP2.PseudoHeaderOrder) && len(h.Drop) == 0 && h.AltUsed == nil && h.AltUsedNavigation == "" {
-		h = nil
+	if h != nil {
+		// Lists that are the HTTP/2 ones: no headers section.
+		if slices.Equal(h.PseudoHeaderOrder, p.HTTP2.PseudoHeaderOrder) && len(h.Drop) == 0 && h.AltUsed == nil && h.AltUsedNavigation == "" {
+			h = nil
+		}
+
+		p.HTTP3.Headers = h
 	}
 
-	p.HTTP3.Headers = h
 	if err := h2Urgencies(p, dir); err != nil {
-		return err
+		errs = append(errs, err)
 	}
 
-	p.HTTP3.High, p.HTTP3.Low, err = h3Priorities(p, reqs)
+	if p.HTTP3.High, p.HTTP3.Low, err = h3Priorities(p, reqs); err != nil {
+		errs = append(errs, err)
+	}
 
-	return err
+	return errors.Join(errs...)
 }
 
 // h3Drop are the headers every measured kind's list sends that no HTTP/3
@@ -224,7 +231,9 @@ func h3Headers(p *profile.Spec, reqs []h3Request) (*profile.H3Headers, error) {
 		}
 
 		if !matches {
-			errs = append(errs, fmt.Errorf("%s: alt-used sent by some requests of %s only", q.at, q.kind))
+			why := fmt.Sprintf("alt-used sent by some requests of %s only", q.kind)
+
+			errs = append(errs, fmt.Errorf("%s: %s\n  %s", q.at, why, gaprule.PinLine(q.at, why)))
 		}
 	}
 
@@ -550,7 +559,9 @@ func h3Priorities(p *profile.Spec, reqs []h3Request) (high, low map[string]strin
 			case ok && pinned:
 				errs = append(errs, fmt.Errorf("%s: h3PriorityGaps pins it, but its priority %q is its kind's: remove the pin", q.at, q.priority))
 			case !ok && !pinned && !gaps.LookupRules(q.source+" "+q.path) && !gaps.LookupRules(q.at):
-				errs = append(errs, fmt.Errorf("%s: priority %q is no HTTP/2 list's of %s", q.at, q.priority, q.kind))
+				why := fmt.Sprintf("priority %q is no HTTP/2 list's of %s", q.priority, q.kind)
+
+				errs = append(errs, fmt.Errorf("%s: %s\n  %s", q.at, why, gaprule.PinLine(q.at, why)))
 			}
 		}
 	}

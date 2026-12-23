@@ -40,7 +40,7 @@ func flight(s *captureSet, e *collector) (ackInitial, ackBefore, coalesce bool) 
 
 		if c.resumed {
 			if before && !s.gap(c, "resumedAckBeforeFinished") {
-				e.add(c, "a resumed handshake acknowledges before its Finished")
+				e.addPin(c, "resumedAckBeforeFinished", "a resumed handshake acknowledges before its Finished")
 			}
 
 			continue
@@ -75,7 +75,7 @@ func majority(s *captureSet, vs []bool, conns []*conn, feature string, e *collec
 	out := yes*2 > len(vs)
 	for i, v := range vs {
 		if v != out && !s.gap(conns[i], feature) {
-			e.add(conns[i], "%s is %v, %d of %d connections' %v", feature, v, max(yes, len(vs)-yes), len(vs), out)
+			e.addPin(conns[i], feature, "%s is %v, %d of %d connections' %v", feature, v, max(yes, len(vs)-yes), len(vs), out)
 		}
 	}
 
@@ -169,7 +169,7 @@ func tokens(s *captureSet, e *collector) bool {
 		case got && !earlier:
 			e.add(c, "a token, but no earlier connection to %s received one", c.c.Host)
 		case !got && earlier && !s.gap(c, "tokens"):
-			e.add(c, "no token, though an earlier connection to %s received one", c.c.Host)
+			e.addPin(c, "tokens", "no token, though an earlier connection to %s received one", c.c.Host)
 		}
 	}
 

@@ -95,71 +95,81 @@ func regenerate(data, captured []byte, dir string) ([]byte, []byte, error) {
 		return nil, nil, fmt.Errorf("capture: %w", err)
 	}
 
+	var errs []error
+
 	derived, err := derive(dir, p)
 	if err != nil {
-		return nil, nil, err
+		errs = append(errs, err)
 	}
 
-	if err := apply(&p.TLS, derived); err != nil {
-		return nil, nil, fmt.Errorf("profile: %w", err)
+	if derived != nil {
+		if err := apply(&p.TLS, derived); err != nil {
+			errs = append(errs, fmt.Errorf("profile: %w", err))
+		}
 	}
 
 	if err := checkX25519Reuse(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.x25519Reuse: %w", err)
+		errs = append(errs, fmt.Errorf("tls.x25519Reuse: %w", err))
 	}
 
 	if p.HTTP2 != nil {
 		if p.HTTP2.OpeningRecords, err = capture.OpeningRecords(dir, p); err != nil {
-			return nil, nil, fmt.Errorf("http2.openingRecords: %w", err)
+			errs = append(errs, fmt.Errorf("http2.openingRecords: %w", err))
 		}
 
 		if p.HTTP2.GoAwayReply, err = goAwayReply(dir, p); err != nil {
-			return nil, nil, fmt.Errorf("http2.goawayReply: %w", err)
+			errs = append(errs, fmt.Errorf("http2.goawayReply: %w", err))
 		}
 	}
 
 	if p.HTTP1 != nil {
 		if p.HTTP1.UploadRecords, err = capture.UploadRecords(dir, p); err != nil {
-			return nil, nil, fmt.Errorf("http1.uploadRecords: %w", err)
+			errs = append(errs, fmt.Errorf("http1.uploadRecords: %w", err))
 		}
 	}
 
 	if p.TLS.WebSocketH1, err = websocketHello(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.websocketH1: %w", err)
+		errs = append(errs, fmt.Errorf("tls.websocketH1: %w", err))
 	}
 
 	if p.TLS.QUIC, err = quicHello(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.quic: %w", err)
+		errs = append(errs, fmt.Errorf("tls.quic: %w", err))
 	}
 
 	if p.TLS.HelloRetry, err = helloRetry(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.helloRetry: %w", err)
+		errs = append(errs, fmt.Errorf("tls.helloRetry: %w", err))
 	}
 
 	if p.TLS.TrailingDotSNI, err = trailingDotSNI(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.trailingDotSni: %w", err)
+		errs = append(errs, fmt.Errorf("tls.trailingDotSni: %w", err))
 	}
 
 	if p.TLS.ClientAuth, err = clientAuth(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.clientAuth: %w", err)
+		errs = append(errs, fmt.Errorf("tls.clientAuth: %w", err))
 	}
 
 	if p.TLS.RealECH, err = realECH(dir, p); err != nil {
-		return nil, nil, fmt.Errorf("tls.realEch: %w", err)
+		errs = append(errs, fmt.Errorf("tls.realEch: %w", err))
 	}
 
 	if p.Proxy != nil {
 		if p.Proxy.HTTPS, err = proxyHTTPS(dir, p); err != nil {
-			return nil, nil, fmt.Errorf("proxy.https: %w", err)
+			errs = append(errs, fmt.Errorf("proxy.https: %w", err))
 		}
 
 		if p.Proxy.SOCKS4, err = proxySOCKS4(dir, p); err != nil {
-			return nil, nil, fmt.Errorf("proxy.socks4: %w", err)
+			errs = append(errs, fmt.Errorf("proxy.socks4: %w", err))
 		}
 	}
 
-	if err := apply(&c.TLS, derived); err != nil {
-		return nil, nil, fmt.Errorf("capture: %w", err)
+	if derived != nil {
+		if err := apply(&c.TLS, derived); err != nil {
+			errs = append(errs, fmt.Errorf("capture: %w", err))
+		}
+	}
+
+	if err := errors.Join(errs...); err != nil {
+		return nil, nil, err
 	}
 
 	if err := p.Validate(); err != nil {
@@ -233,6 +243,8 @@ func derive(dir string, p *profile.Spec) (*shape, error) {
 		return nil, err
 	}
 
+	var errs []error
+
 	for _, f := range pages {
 		loaded, err := capture.LoadPages(f.Path)
 		if err != nil {
@@ -242,7 +254,7 @@ func derive(dir string, p *profile.Spec) (*shape, error) {
 		for i, page := range loaded {
 			for j, conn := range page.Connections {
 				if err := sh.add(&conn); err != nil {
-					return nil, fmt.Errorf("%s: sample %d, connection %d: %w", f.Path, i+1, j+1, err)
+					errs = append(errs, fmt.Errorf("%s: sample %d, connection %d: %w", f.Path, i+1, j+1, err))
 				}
 			}
 		}
@@ -283,7 +295,7 @@ func derive(dir string, p *profile.Spec) (*shape, error) {
 
 	sh.resumedECHLengths = slices.Compact(sh.resumedECHLengths)
 
-	return sh, nil
+	return sh, errors.Join(errs...)
 }
 
 // add folds one page connection's ClientHello into the shape: its record

@@ -192,7 +192,7 @@ func (s *edgeSet) pageStreamsBlocked(p *edgePage, e *collector) (*profile.QUICSt
 	}
 
 	if counted != total && !s.gap(p.at, "streamsBlocked.count") {
-		edgeErr(e, p.at, "%d STREAMS_BLOCKED, %d of them sent by the bursts' waiting requests", total, counted)
+		edgeErrPin(e, p.at, "streamsBlocked.count", "%d STREAMS_BLOCKED, %d of them sent by the bursts' waiting requests", total, counted)
 
 		return nil, false
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
@@ -397,6 +398,14 @@ func roundTo(v float64, step int) int {
 // edgeErr adds an error about a sample.
 func edgeErr(e *collector, at, format string, args ...any) {
 	e.errs = append(e.errs, fmt.Errorf("%s: %s", at, fmt.Sprintf(format, args...)))
+}
+
+// edgeErrPin adds a refusal that a sampleGaps pin at at+": "+feature can
+// suppress, with a ready-to-paste pin line.
+func edgeErrPin(e *collector, at, feature, format string, args ...any) {
+	why := fmt.Sprintf(format, args...)
+
+	e.errs = append(e.errs, fmt.Errorf("%s: %s\n  %s", at, why, gaprule.PinLine(at+": "+feature, why)))
 }
 
 // deriveEdge fills in what only the edge captures show, or show too: q's

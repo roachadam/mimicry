@@ -3,7 +3,10 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -66,6 +69,75 @@ func TestNoiseGapRulesAllowZero(t *testing.T) {
 	set := gaprule.New(nil, sampleGapRules)
 	if errs := set.Violations([]string{"chrome-160-linux"}); len(errs) > 0 {
 		t.Fatalf("zero noise gaps produced violations: %v", errs)
+	}
+}
+
+// A run reports every refusal across rules and stages at once, each with a
+// ready-to-paste pin line.
+func TestRegenerateReportsAllRefusals(t *testing.T) {
+	const name = "chrome-157-linux"
+
+	_, data, err := testprofiles.Load(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	savedPins := maps.Clone(sampleGaps)
+	savedRules := sampleGapRules
+
+	t.Cleanup(func() {
+		sampleGaps = savedPins
+		sampleGapRules = savedRules
+	})
+
+	for k := range sampleGaps {
+		if strings.HasPrefix(k, name+".") {
+			delete(sampleGaps, k)
+		}
+	}
+
+	sampleGapRules = nil
+
+	_, err = regenerate(data, captures)
+	if err == nil {
+		t.Fatal("regenerating without the profile's pins succeeded")
+	}
+
+	msg := err.Error()
+
+	for _, want := range []string{
+		"quic:", "http3:", "h3 edge captures:",
+		"resumedAckBeforeFinished", "streamsWithFinished", "streamsBlocked.count",
+		`pin: "chrome-157-linux.`,
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error lacks %q:\n%s", want, msg)
+		}
+	}
+
+	pinRE := regexp.MustCompile(`(?m)^  pin: ("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$`)
+	pins := pinRE.FindAllStringSubmatch(msg, -1)
+
+	if len(pins) < 3 {
+		t.Fatalf("got %d pin lines, want at least 3 across the stages:\n%s", len(pins), msg)
+	}
+
+	for _, pin := range pins {
+		key, err := strconv.Unquote(pin[1])
+		if err != nil {
+			t.Fatalf("pin key %s: %v", pin[1], err)
+		}
+
+		why, err := strconv.Unquote(pin[2])
+		if err != nil {
+			t.Fatalf("pin reason %s: %v", pin[2], err)
+		}
+
+		sampleGaps[key] = why
+	}
+
+	if _, err := regenerate(data, captures); err != nil {
+		t.Errorf("regenerating after pasting all %d pins: %v", len(pins), err)
 	}
 }
 

@@ -70,7 +70,7 @@ func padding(s *captureSet, e *collector) (int, string) {
 			}
 
 			if d.Size != size && !s.gap(c, fmt.Sprintf("datagram %d: Initial in %d bytes", di+1, d.Size)) {
-				e.add(c, "datagram %d carries an Initial packet in %d bytes, not %d", di+1, d.Size, size)
+				e.addPin(c, fmt.Sprintf("datagram %d: Initial in %d bytes", di+1, d.Size), "datagram %d carries an Initial packet in %d bytes, not %d", di+1, d.Size, size)
 			}
 
 			trailing = trailing || d.Trailing > 0
@@ -616,8 +616,10 @@ func newConnectionIDs(s *captureSet, scid int, e *collector) int {
 			count = len(seqs)
 		}
 
-		if len(seqs) != count && (len(seqs) > count || !s.gap(c, "newConnectionIDs")) {
+		if len(seqs) > count {
 			e.add(c, "%d NEW_CONNECTION_IDs, another connection %d", len(seqs), count)
+		} else if len(seqs) < count && !s.gap(c, "newConnectionIDs") {
+			e.addPin(c, "newConnectionIDs", "%d NEW_CONNECTION_IDs, another connection %d", len(seqs), count)
 		}
 	}
 

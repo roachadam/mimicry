@@ -192,7 +192,9 @@ func (d *echDerivation) page(file string, sample int, page *capture.Page) error 
 		if ech != nil && !ech.Accepted {
 			if rejected != nil {
 				if _, pinned := d.gaps.Lookup(at); !pinned {
-					errs = append(errs, fmt.Errorf("%s: a second rejected offer before the browser connected again", at))
+					why := "a second rejected offer before the browser connected again"
+
+					errs = append(errs, fmt.Errorf("%s: %s\n  %s", at, why, gaprule.PinLine(at, why)))
 				}
 			}
 
