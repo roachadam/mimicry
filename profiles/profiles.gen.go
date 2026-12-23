@@ -11,11 +11,11 @@ func BraveMacOS() profile.Profile {
 	return load("brave-159-macos")
 }
 
-// BraveLinux returns the newest brave profile on linux, now brave-157-linux (brave 157 on linux).
+// BraveLinux returns the newest brave profile on linux, now brave-159-linux (brave 159 on linux).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func BraveLinux() profile.Profile {
-	return load("brave-157-linux")
+	return load("brave-159-linux")
 }
 
 // BraveWindows returns the newest brave profile on windows, now brave-159-windows (brave 159 on windows).
@@ -132,6 +132,11 @@ func Brave158MacOS() profile.Profile {
 // Brave158Windows returns the brave-158-windows profile (brave 158 on windows).
 func Brave158Windows() profile.Profile {
 	return load("brave-158-windows")
+}
+
+// Brave159Linux returns the brave-159-linux profile (brave 159 on linux).
+func Brave159Linux() profile.Profile {
+	return load("brave-159-linux")
 }
 
 // Brave159MacOS returns the brave-159-macos profile (brave 159 on macos).
@@ -285,6 +290,7 @@ var names = []string{
 	"brave-157-windows",
 	"brave-158-macos",
 	"brave-158-windows",
+	"brave-159-linux",
 	"brave-159-macos",
 	"brave-159-windows",
 	"chrome-155-macos",
@@ -322,6 +328,7 @@ var supported = []string{
 	"brave-157-windows",
 	"brave-158-macos",
 	"brave-158-windows",
+	"brave-159-linux",
 	"brave-159-macos",
 	"brave-159-windows",
 	"chrome-155-macos",
