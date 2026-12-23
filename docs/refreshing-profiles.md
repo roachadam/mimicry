@@ -11,9 +11,9 @@ command, run in `internal/harness/`:
 
 ```sh
 go run ./cmd/refresh -browser chrome,firefox -mode quick -mini <alias>   # both at once, on the second Mac
-go run ./cmd/refresh -browser safari -mode quick           # Safari 27, on the Mac you run it on
-go run ./cmd/refresh -browser safari-mini -mode full -mini <alias>       # Safari 26, on the second Mac
+go run ./cmd/refresh -browser safari-mini -mode quick -mini <alias>      # Safari, on the second Mac
 go run ./cmd/refresh -browser chrome -dry-run -mini <alias>           # the plan only
+go run ./cmd/refresh -browser chrome -version chrome=158 -mini <alias>   # another version than the newest stable
 go run ./cmd/refresh -browser chrome-windows,firefox-windows -windows <alias>   # Chrome, then Firefox, on a Windows machine
 go run ./cmd/refresh -browser edge -mini <alias>             # Edge, on the second Mac
 go run ./cmd/refresh -browser edge-windows -windows <alias>  # Edge, on the Windows machine
@@ -26,8 +26,10 @@ go run ./cmd/refresh -browser chrome-ios -listen <mac-ip>   # Chrome on an iPhon
 go run ./cmd/refresh -browser firefox-ios -listen <mac-ip>  # Firefox on an iPhone, served from this Mac
 ```
 
-The setup assumes two Macs: the one you work on, and a second Mac kept on
-macOS 26, reachable over ssh. Pass your ssh alias for it with `-mini` (no
+The setup assumes two Macs: the one you work on, which only runs the tool
+(and serves the iPhone), and a second Mac, reachable over ssh, that
+captures every macOS browser, Safari included, so it runs the macOS whose
+Safari is captured. Pass your ssh alias for it with `-mini` (no
 default; chrome, firefox, edge, brave and safari-mini need it). Chrome,
 Firefox, Edge and Brave on Windows need a Windows machine reachable over
 ssh: pass your ssh alias for it with `-windows` (no default). Chrome,
@@ -114,13 +116,55 @@ Tests split the same way. By default the e2e suite runs the newest profile
 per browser and platform; a full run (`moon run :test-full`) covers every
 supported one.
 
+## Which build is captured
+
+A refresh does not capture whatever Chrome, Edge, Brave or Firefox the
+machine has installed. Before the preflight, the capture tool fetches each
+one the run captures there from its vendor (`capture -install`,
+`internal/dist`, [decision 0071](decisions/0071-fetched-browser-builds.md)):
+the newest stable release, or the version `-version` names, for one
+target (`-version chrome-windows=158`) or every target of a browser
+(`-version firefox=161`), as a major (Chromium's for Brave) or an exact
+version (Brave's own, 1.101.63). The plan names the version it fetched,
+and the profile is named after it.
+
+| Browser | macOS | Windows | Linux |
+|---|---|---|---|
+| Chrome | Google's update server, by version prefix | Google's update server, by version prefix | Google's apt repository: the current stable only |
+| Edge | Microsoft's release feed: the current stable | the content service Edge's updater uses: recent versions; Microsoft's feed lists only the current stable, so an older build must be named as an exact version | (no profile) |
+| Brave | its GitHub releases | its GitHub releases (the zip) | its GitHub releases (the `.deb`) |
+| Firefox | Mozilla's archive, en-US | Mozilla's archive, en-US | Mozilla's archive, en-US |
+
+Each download is checked against the SHA-256 its vendor publishes over
+HTTPS, and the unpacked browser against its vendor's code signature
+(macOS: the Apple team ID; Windows: Authenticode) and its version. It
+runs from `mimicry-capture/browsers/<browser>-<version>/` in the capture
+user's home, unpacked as the vendor's installer lays it out but installed
+nowhere: the system's own browser is untouched. A fetched build cannot
+update itself, so no update splits a run: on macOS its bundle is
+read-only, Firefox elsewhere has its `DisableAppUpdate` policy, and the
+Chromium browsers elsewhere lack the updater service only their installer
+sets up. Later runs reuse a fetched version; delete old ones by hand.
+
+The newest Chrome is the newest Google's update server serves a new
+install. A new major is stable on chromiumdash for days before then (a
+staged rollout); until it is served, the refresh fetches the previous
+major's newest, and the release watch keeps the issue open. Chrome on
+Linux is only ever the current stable: Google's apt repository keeps no
+other.
+
+`-installed` captures the installed browsers instead, as refreshes did
+before; `-app browser=path` captures a build already on the machine
+(Chrome for Testing). Safari, and every browser on the iPhone, is always
+whatever the device runs.
+
 ## Where each browser runs
 
 | `-browser` | Machine | Notes |
 |---|---|---|
 | `chrome`, `firefox`, `edge`, `brave` | the second Mac (`-mini`) | at once in quick mode (`-serial` to not), one after the other in full mode; a first profile alone |
-| `safari` | the Mac you run it on | opens tabs in your own Safari window |
-| `safari-mini` | the second Mac | Safari 26, since that Mac stays on macOS 26 |
+| `safari` | the Mac you run it on | opens tabs in your own Safari window; refresh macOS Safari on the second Mac instead |
+| `safari-mini` | the second Mac | the Safari of the macOS it runs (27 since December 2026) |
 | `chrome-windows` | the Windows machine (`-windows`) | profiles `chrome-<major>-windows`, for `profiles.ChromeWindows()`; the first one captures the full set |
 | `firefox-windows` | the Windows machine (`-windows`) | profiles `firefox-<major>-windows`, for `profiles.FirefoxWindows()`; the first one captures the full set; after `chrome-windows` when both are named, never at once |
 | `edge-windows` | the Windows machine (`-windows`) | profiles `edge-<major>-windows`; the first one captures the full set; Windows' browsers take turns |
@@ -168,11 +212,12 @@ with `-serial`.
 
 ### The Windows machine
 
-It needs, once: OpenSSH Server (PowerShell as its shell is fine), the
-browsers (Chrome; Firefox from Mozilla's installer, with its updates turned
-off, below), Python with aioquic (`python -m pip install --user aioquic`,
-for the scenarios that need it), and an administrator account that is also
-logged in at the machine's screen (the console). Go is not needed. The
+It needs, once: OpenSSH Server (PowerShell as its shell is fine), 7-Zip
+(`winget install 7zip.7zip`), which unpacks the Chrome, Edge and Firefox
+installers the run fetches, Python with aioquic (`python -m pip install
+--user aioquic`, for the scenarios that need it), and an administrator
+account that is also logged in at the machine's screen (the console). Go
+is not needed, nor are the browsers (they are fetched, above). The
 preflight checks each of these, and that `certutil` and `schtasks` are on
 PATH.
 
@@ -209,24 +254,13 @@ and its `DnsOverHttpsMode` overrides the secure DNS the `ech` scenario
 sets, so lift such keys for the run (export them with `reg export` first)
 and import them again after.
 
-Firefox updates itself between launches, which splits a run (the tool then
-refuses it). Install the exact version from Mozilla's archive
-(`archive.mozilla.org/pub/firefox/releases/<version>/win64/en-US/`,
-checked against the release's `SHA256SUMS`) silently, with an INI file
-turning off the maintenance service and the default-browser agent
-(`"Firefox Setup <version>.exe" /S /INI=<file>`), then add an enterprise
-policy, `distribution\policies.json` in its install directory:
-
-```json
-{
-  "policies": {
-    "DisableAppUpdate": true
-  }
-}
-```
-
-To capture a new version, install it over the old one the same way; the
-policy stays.
+The fetched builds run from `%USERPROFILE%\mimicry-capture\browsers\`,
+unpacked from their installers as those lay them out (`chrome.exe` beside
+its version directory; Firefox's `core\`), without the installers' own
+steps: no updater service, maintenance service or default-browser agent.
+With `-installed`, Firefox updates itself between launches, which splits a
+run (the tool then refuses it): hold it at one version with
+`distribution\policies.json` (`DisableAppUpdate`) in its install directory.
 
 Profiles inherit captures only from the same browser and platform, so a
 browser's first refresh on Windows (`chrome-windows`, `firefox-windows`,
@@ -252,10 +286,13 @@ distribution (Ubuntu 24.04 and Fedora 45 sent identical first requests,
 [decision 0058](decisions/0058-linux-profiles.md)). Use those builds: a
 distribution's own Firefox or Chromium is another browser.
 
-The machine needs, once: Chrome from Google's package (`google-chrome-stable`)
-and Firefox from Mozilla (packages.mozilla.org's apt repository, or the
-tarball with `distribution/policies.json` turning updates off, as on
-Windows; never the snap, whose private `/tmp` the tool cannot reach); NSS's
+The run fetches those builds (above): Google's `.deb` and Brave's,
+unpacked with `dpkg-deb` (`dpkg`), and Mozilla's tarball, unpacked with
+`tar` and `xz` (`xz-utils`). With `-installed` the machine needs Chrome
+from Google's package (`google-chrome-stable`) and Firefox from Mozilla
+(packages.mozilla.org's apt repository, or the tarball with
+`distribution/policies.json` turning updates off; never the snap, whose
+private `/tmp` the tool cannot reach). It needs, once: NSS's
 `certutil` (`libnss3-tools`; Fedora `nss-tools`); Xvfb (`xvfb`; Fedora
 `xorg-x11-server-Xvfb`); python3 with aioquic 1.0 or later, for QUIC
 version 2 (`python3 -m pip install --user --break-system-packages
@@ -266,9 +303,9 @@ user that is not root, since Chrome refuses root without its sandbox
 The preflight finds the browsers, `certutil`, Xvfb (when the session has
 no display, and always in WSL), aioquic (when a planned scenario needs
 it), the user and the lowest port a user may bind (below); the plan
-refuses to run while one is missing. Firefox is whatever `firefox` is on
-`PATH`; the preflight cannot tell Mozilla's build from a snap or a
-distribution's.
+refuses to run while one is missing. With `-installed`, Firefox is
+whatever `firefox` is on `PATH`; the preflight cannot tell Mozilla's build
+from a snap or a distribution's.
 
 A scenario whose pages name https://'s default port (`urls`) needs the
 capture tool, running as that user, to listen on port 443, which Linux
@@ -378,7 +415,9 @@ redirects", even restarted): take them again as single-sample runs and join the 
 
 ## What a run does
 
-1. **Preflight.** On each machine it checks the installed browser version,
+1. **Preflight.** On each machine it first fetches the browsers the run
+   captures there ([Which build is captured](#which-build-is-captured)),
+   then checks each browser's version (the fetched build's),
    the console user, and whether the capture CA is trusted (on Windows,
    which trusts the CA only during a capture: administrator rights,
    `certutil` and `schtasks` instead). It also checks
@@ -395,11 +434,11 @@ redirects", even restarted): take them again as single-sample runs and join the 
    saved as `plan.json` in the staging directory.
 2. **Capture** into `internal/harness/.refresh/<stamp>/<browser>/captures/`
    (gitignored). Committed captures are not touched. The run is refused if
-   any capture names another profile or user agent, or if the installed
-   version changed afterwards: Chrome and Firefox update themselves, and an
-   update between two launches would split the run. A sample whose page
-   moved to another connection before finishing, or whose browser exited
-   before reaching the page, is taken again, up to twice.
+   any capture names another profile or user agent, or if the browser's
+   version changed afterwards: with `-installed`, Chrome and Firefox update
+   themselves, and an update between two launches would split the run. A
+   sample whose page moved to another connection before finishing, or whose
+   browser exited before reaching the page, is taken again, up to twice.
 3. **Derive.** The previous profile is copied and renamed. From the new
    captures it takes the ClientHello, the HTTP/2 preface, and the
    navigation's headers over HTTP/2 and HTTP/1.1. Headers the request fills
@@ -426,9 +465,10 @@ redirects", even restarted): take them again as single-sample runs and join the 
 in the repository changes before step 4. `-scenarios name:samples,...`
 replaces the mode's scenario set, to try the tool on one scenario, or, with
 `-capture-only`, to add one scenario to existing profiles.
-`-chrome-app` and `-firefox-app` run another build on every machine of the
-run (Chrome for Testing, an older Firefox; [capturing](capturing.md)), and
-the preflight reads that build's version, so the plan picks its profile.
+`-app browser=path` runs another build on every machine of the run
+instead of fetching one (Chrome for Testing; [capturing](capturing.md)),
+and the preflight reads that build's version, so the plan picks its
+profile.
 
 ## What stays manual
 
@@ -446,8 +486,9 @@ the preflight reads that build's version, so the plan picks its profile.
   SOCKS4, which takes every URL, so a refresh skips them unless that is
   set (preflight `socks4`), and then runs them alone; set it at the Mac's
   screen ([Capturing](capturing/proxy-scenarios.md#proxy-scenarios)).
-- New Safari versions come only with macOS updates. Updating the second Mac
-  past macOS 26 ends Safari 26's captures.
+- New Safari versions come only with macOS updates: update the second
+  Mac's macOS to capture one. It moved to macOS 27 in December 2026, which
+  ended Safari 26's captures; the `safari-26-*` profiles keep theirs.
 - Committing: the tool never touches git.
 
 What the tool runs underneath, and how to capture by hand:

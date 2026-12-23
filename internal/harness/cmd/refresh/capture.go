@@ -109,10 +109,12 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 
 	p.Started = time.Now()
 
-	for _, forced := range []bool{false, true} {
+	// A step's scenarios either all bind port 443 or none do, so the
+	// others capture at once with other plans' (schedule).
+	for _, step := range []struct{ forced, port443 bool }{{false, false}, {false, true}, {true, false}, {true, true}} {
 		var entries []string
 		for _, c := range p.Captures {
-			if c.LocalRoots == forced {
+			if c.LocalRoots == step.forced && defaultPort(c.Scenario) == step.port443 {
 				entries = append(entries, c.Scenario+":"+strconv.Itoa(c.Samples))
 			}
 		}
@@ -137,13 +139,13 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 			args = append(args, "-listen", r.Listen, "-ios-driver", string(browser.IOSDevicectl))
 		}
 
-		if forced {
+		if step.forced {
 			args = append(args, "-h3-local-roots")
 		}
 
 		log.Printf("%s: capturing on %s: %s", p.Target, m, strings.Join(entries, " "))
 
-		if m.wsl != "" && p.needsPort443() {
+		if m.wsl != "" && step.port443 {
 			// Lost when the WSL VM stops, so set before each step; only
 			// lowered, so a distribution letting users bind lower ports
 			// keeps that.
@@ -165,7 +167,17 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 			removePolicy = remove
 		}
 
-		err := m.stream(ctx, p.Target, logFile, m.bin("capture"), args...)
+		var err error
+
+		if step.port443 {
+			l := r.port443Lock(m.host)
+			l.Lock()
+
+			err = m.stream(ctx, p.Target, logFile, m.bin("capture"), args...)
+			l.Unlock()
+		} else {
+			err = m.stream(ctx, p.Target, logFile, m.bin("capture"), args...)
+		}
 
 		removePolicy()
 

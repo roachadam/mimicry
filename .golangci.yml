@@ -17,6 +17,7 @@ linters:
         stdlib-only:
           files:
             - ${config-path}/internal/checked/*.go
+            - ${config-path}/internal/harness/internal/dist/*.go
             - ${config-path}/internal/harness/internal/udprelay/*.go
             - ${config-path}/internal/pins/*.go
             - ${config-path}/internal/proxy/*.go
