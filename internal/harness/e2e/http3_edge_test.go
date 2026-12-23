@@ -541,15 +541,13 @@ var h3EdgeSchedulingGaps = func() map[string]string {
 	// burst at the limit (4, 10), then one after the last stream each
 	// raise opens (6, 8, 12, 14), sometimes one after the first of the
 	// pair too (5, 7, 11, 13). Which raises show that first one is
-	// timing: 159 Windows has it in 2 of 12 raises (7 and 13 in sample 2)
-	// and 158 Windows in 4 of 12, but no 159 sample has 11 after 10 and no
-	// 158 sample has 13 after 12. The replay's two waiting streams can
-	// open in separate packets as this process schedules the two
-	// MAX_STREAMS frames, and afterRaise always then sends the first one
-	// (11 after 10, 13 after 12), a form the burst's samples lack: this
-	// process's scheduling, not a profile rule (both captures derive the
-	// macOS rule).
-	const chromeWindowsBlocked = "the replay's two waiting streams can open in separate packets as this process schedules the two MAX_STREAMS frames, so quic.streamsBlocked's afterRaise always sends a STREAMS_BLOCKED after the first (e.g. bidi 11 after stream 10 in burst 2, or 13 after 12), where these Windows samples happened not to: Chrome sent that optional first frame in 2 of 12 raises in 159 Windows (7, 13 in sample 2) and 4 of 12 in 158 Windows, none of 3 samples for 11 after 10 (159) or 13 after 12 (158); the rule itself (every_request, always: alone 4 and 10, then after 6, 8, 12, 14) matches and both captures derive it"
+	// timing: 158 Windows has it in 4 of 12 raises, but no 158 sample has
+	// 13 after 12. The replay's two waiting streams can open in separate
+	// packets as this process schedules the two MAX_STREAMS frames, and
+	// afterRaise always then sends the first one (11 after 10, 13 after
+	// 12), a form the burst's samples lack: this process's scheduling,
+	// not a profile rule (both captures derive the macOS rule).
+	const chromeWindowsBlocked = "the replay's two waiting streams can open in separate packets as this process schedules the two MAX_STREAMS frames, so quic.streamsBlocked's afterRaise always sends a STREAMS_BLOCKED after the first (e.g. bidi 11 after stream 10 in burst 2, or 13 after 12), where these Windows samples happened not to: Chrome sent that optional first frame in 4 of 12 raises in 158 Windows, and none of its 3 samples has 13 after 12; the rule itself (every_request, always: alone 4 and 10, then after 6, 8, 12, 14) matches and both captures derive it"
 	for _, name := range []string{"chrome-158-windows"} {
 		gaps[name+"/h3-streams-blocked edge QUIC www.h3-a.test STREAMS_BLOCKED with streams, beyond the browser's"] = chromeWindowsBlocked
 	}

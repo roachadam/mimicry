@@ -65,12 +65,12 @@ func TestECHMatchesBrowser(t *testing.T) {
 				compared++
 
 				for i := range want {
-					if !innerOffersSession(&want[i]) && innerOffersSession(&mine[i]) &&
-						skip(fmt.Sprintf("sample %d connection %d: no session offered", si+1, i+1)) {
-						continue
-					}
+					ignoreSession := want[i].ECH != nil && want[i].ECH.Accepted &&
+						mine[i].ECH != nil && mine[i].ECH.Accepted &&
+						!innerOffersSession(&want[i]) && innerOffersSession(&mine[i]) &&
+						skip(fmt.Sprintf("sample %d connection %d: no session offered", si+1, i+1))
 
-					for _, d := range compareECHConnection(p, &want[i], &mine[i]) {
+					for _, d := range compareECHConnection(p, &want[i], &mine[i], ignoreSession) {
 						t.Errorf("sample %d, connection %d (%s): %s", si+1, i+1, want[i].Host, d)
 					}
 				}
@@ -183,15 +183,18 @@ func describeECH(conns []capture.Connection) string {
 }
 
 // compareECHConnection lists how mimicry's connection got differs from
-// the browser's want.
-func compareECHConnection(p *profile.Spec, want, got *capture.Connection) []string {
+// the browser's want. ignoreSession skips what a session offer changes on
+// a pinned early connection: its resumption offer and acceptance, the ECH
+// payload length, and the inner hello's pre_shared_key extension and
+// padding.
+func compareECHConnection(p *profile.Spec, want, got *capture.Connection, ignoreSession bool) []string {
 	var out []string
 
 	if want.Host != got.Host {
 		out = append(out, "host "+got.Host+", the browser's "+want.Host)
 	}
 
-	if want.Resumed != got.Resumed || want.Accepted != got.Accepted {
+	if !ignoreSession && (want.Resumed != got.Resumed || want.Accepted != got.Accepted) {
 		out = append(out, "a resumption offer or its acceptance differs from the browser's")
 	}
 
@@ -207,7 +210,14 @@ func compareECHConnection(p *profile.Spec, want, got *capture.Connection) []stri
 		out = append(out, "ECH config, suite, acceptance or retry differs from the browser's")
 	}
 
-	out = append(out, diffHellos(p.TLS.ExtensionOrder, want.Hello, got.Hello)...)
+	payloadPath := "tls.extensions[" + profile.ExtEncryptedClientHello.String() + "].ech.payloadLengths"
+	for _, d := range helloDiffs(p.TLS.ExtensionOrder, want.Hello, got.Hello) {
+		if ignoreSession && strings.HasPrefix(d.Path, payloadPath) {
+			continue
+		}
+
+		out = append(out, d.String())
+	}
 
 	if w.Inner == nil || g.Inner == nil {
 		if (w.Inner == nil) != (g.Inner == nil) {
@@ -218,7 +228,12 @@ func compareECHConnection(p *profile.Spec, want, got *capture.Connection) []stri
 	}
 
 	order := p.TLS.RealECH.Inner.ExtensionOrder
-	for _, d := range diffHellos(order, blankCopied(w.Inner), blankCopied(g.Inner)) {
+	wInner, gInner := blankCopied(w.Inner), blankCopied(g.Inner)
+	if ignoreSession {
+		wInner, gInner = withoutSession(wInner), withoutSession(gInner)
+	}
+
+	for _, d := range diffHellos(order, wInner, gInner) {
 		out = append(out, "inner: "+d)
 	}
 
@@ -231,11 +246,21 @@ func compareECHConnection(p *profile.Spec, want, got *capture.Connection) []stri
 		out = append(out, "ech_outer_extensions differ from the browser's")
 	}
 
-	if w.Padding != g.Padding {
+	if !ignoreSession && w.Padding != g.Padding {
 		out = append(out, "inner padding differs from the browser's")
 	}
 
 	return out
+}
+
+// withoutSession is h without its inner hello's pre_shared_key
+// extension, which a resumed inner hello adds last.
+func withoutSession(h *profile.TLS) *profile.TLS {
+	h.Extensions = slices.DeleteFunc(h.Extensions, func(e profile.Extension) bool {
+		return e.Type == profile.ExtPreSharedKey
+	})
+
+	return h
 }
 
 // blankCopied is an inner hello without ech_outer_extensions' body, the
@@ -257,6 +282,18 @@ func blankCopied(h *profile.TLS) *profile.TLS {
 // diffHellos diffs two hellos, their extension order compared as order
 // says.
 func diffHellos(order string, want, got *profile.TLS) []string {
+	diffs := helloDiffs(order, want, got)
+	out := make([]string, len(diffs))
+
+	for i, d := range diffs {
+		out[i] = d.String()
+	}
+
+	return out
+}
+
+// helloDiffs is diffHellos' differences, with their paths.
+func helloDiffs(order string, want, got *profile.TLS) []diff.Difference {
 	w, g := profile.Spec{
 		TLS: *want,
 	}, profile.Spec{
@@ -265,14 +302,7 @@ func diffHellos(order string, want, got *profile.TLS) []string {
 
 	w.TLS.ExtensionOrder, g.TLS.ExtensionOrder = order, order
 
-	diffs := diff.Compare(&w, &g)
-	out := make([]string, len(diffs))
-
-	for i, d := range diffs {
-		out[i] = d.String()
-	}
-
-	return out
+	return diff.Compare(&w, &g)
 }
 
 // blankGREASE is h without its GREASE ECH's per-connection choices, which

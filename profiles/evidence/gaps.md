@@ -55,9 +55,10 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **To close**: Not planned.
 - **Chrome's early ECH reconnection**
   - **Browsers**: Chrome 158 and later.
-  - **What differs**: Chrome sometimes opens a second ECH connection to a host within 50 ms of the
-    first, before that connection's session ticket is cached, and offers no session in its inner
-    hello. mimicry dials when the next request needs a connection, ticket in hand, and resumes.
+  - **What differs**: Chrome opens its second connection to www.ech.test 8-18 ms after the first,
+    with no session in its inner hello (158 macOS 1 of 3 samples, 158 Windows 2 of 3); every other
+    connection to it resumes, as do Edge's and Brave's. A behavior mimicry does not model: mimicry
+    dials when the next request needs a connection, 300 ms on, ticket in hand, and resumes.
     Pinned per sample in the e2e test's `h3Gaps` (`<profile>/ech sample N connection M: no session
     offered`).
   - **Detection**: Low.

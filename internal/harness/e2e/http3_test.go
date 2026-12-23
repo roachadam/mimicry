@@ -1116,7 +1116,7 @@ const iosBeacon = "the iPhone sent the beacon over HTTP/3, on a QUIC connection 
 const noSitePartition = "the top-level navigation to www.ch-b.test (and its page's fetch) went on a connection of its own in every sample, partitioned by top-level site; mimicry has no top-level-site partition and reuses the connection the third party's subresources from www.ch-a.test went on (EVIDENCE.md: No top-level-site partition; decision 0011)"
 
 // echEarlySpare is Chrome's ECH gap (h3Gaps), from Chrome 158 on.
-const echEarlySpare = "Chrome opened its second connection to www.ech.test 9-46 ms after its first, sometimes before the first's session ticket reached its cache, so its inner hello offered no session; other samples' early connection and every later one resume (a race, not a policy); mimicry dials at the next fetch, 300 ms on, with the ticket, so it resumes (profiles/evidence/gaps.md: Chrome's early ECH reconnection)"
+const echEarlySpare = "Chrome opened its second connection to www.ech.test 8-18 ms after its first with no session in its inner hello (158 macOS 1 of 3 samples, 158 Windows 2 of 3); every other connection to it resumes, Edge and Brave's included; mimicry dials at the next fetch, 300 ms on, with the ticket, so it resumes: a behavior mimicry does not model (profiles/evidence/gaps.md: Chrome's early ECH reconnection)"
 
 // noWidth is Chrome's Width gap on the client-hints page (h3Gaps), Edge's
 // too: its header list is otherwise the browser's (compareHintRequests).
