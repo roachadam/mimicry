@@ -458,9 +458,10 @@ func (b *Browser) Open(ctx context.Context, t Target, headless bool) (*Session, 
 	}
 
 	if b.warmup > 0 {
-		// Behind the capture's proxy, which refuses every host but the
-		// run's, Brave cannot download its filter lists: nothing to wait for.
-		if err := b.handOff(ctx, s, dir, b.URL(t), t.Proxy == nil); err != nil {
+		// Behind the capture's proxy, or resolving through its DNS (Resolve),
+		// both of which refuse every host but the run's, Brave cannot
+		// download its filter lists: nothing to wait for.
+		if err := b.handOff(ctx, s, dir, b.URL(t), t.Proxy == nil && !t.Resolve); err != nil {
 			_ = s.Close()
 			return nil, err
 		}
