@@ -591,6 +591,24 @@ var sampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, not c
 	"chrome-159-linux.h3-discovery.local-roots: sample 3, QUIC connection 5: tokens":                             "as sample 1, QUIC connection 2 (chrome-159-linux.h3-discovery.local-roots)",
 	"chrome-159-linux.h3-discovery.local-roots: sample 3, QUIC connection 3: priorityUpdate /h3/after-goaway.so": "as chrome-156-macos's: the server read this PRIORITY_UPDATE 1 ms after its request's HEADERS (another datagram): Chrome's packet flushing (timing)",
 	"chrome-159-linux.h3-page.local-roots: sample 2, QUIC connection 1: priorityUpdate /h3/image.so":             "as h3-discovery.local-roots: sample 3, QUIC connection 3",
+	// Edge 159 on Windows (2026-12-22, 159.0.4402.78, gpudesktop).
+	"edge-159-windows.h3-discovery.local-roots: sample 1, QUIC connection 4: secondInitialLength": "as edge-157-windows's: Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers stays shared_second_long; what decides is not on the wire",
+	"edge-159-windows.h3-discovery.local-roots: sample 1, QUIC connection 3: tokens":              "as chrome-155-macos's: presented its NEW_TOKEN token on only some reconnections whose host had given it one, which ones varying between samples (Chromium's token cache, not modelled)",
+	"edge-159-windows.h3-discovery.local-roots: sample 1, QUIC connection 5: tokens":              "as sample 1, QUIC connection 3",
+	"edge-159-windows.h3-discovery.local-roots: sample 2, QUIC connection 5: tokens":              "as sample 1, QUIC connection 3",
+	"edge-159-windows.h3-discovery.local-roots: sample 3, QUIC connection 3: tokens":              "as sample 1, QUIC connection 3",
+	// Brave 159 on Windows (2026-12-22, Brave 1.101.68, gpudesktop).
+	"brave-159-windows.h3-discovery.local-roots: sample 1, QUIC connection 3: tokens":                    "as chrome-155-macos's: presented its NEW_TOKEN token on only some reconnections whose host had given it one, which ones varying between samples (Chromium's token cache, not modelled)",
+	"brave-159-windows.h3-discovery.local-roots: sample 2, QUIC connection 3: tokens":                    "as sample 1, QUIC connection 3",
+	"edge-159-windows.h3-page.local-roots: sample 3, QUIC connection 1: priorityUpdate /h3/fetch-low.so": "as brave-157-windows's: the server read this PRIORITY_UPDATE 1 ms after its request's HEADERS (another datagram): Chromium's packet flushing (timing)",
+	"brave-159-windows.h3-page.local-roots: sample 1, QUIC connection 1: priorityUpdate /h3/xhr-post.so": "as brave-157-windows's: the server read this PRIORITY_UPDATE 1 ms after its request's HEADERS (another datagram): Chromium's packet flushing (timing)",
+	"brave-159-windows.h3-page.local-roots: sample 2, QUIC connection 1: priorityUpdate /h3/font.so":     "as sample 1, QUIC connection 1",
+	// Chrome 159 on Windows (2026-12-22, 159.0.8154.113, gpudesktop).
+	"chrome-159-windows.h3-page.local-roots: sample 2, QUIC connection 1: ackInitial":  "as chrome-157-linux's: quiche acknowledges an Initial only if one arrives before it drops its Initial keys (timing)",
+	"chrome-159-windows.h3-page.local-roots: sample 3, QUIC connection 2: ackInitial":  "as sample 2, QUIC connection 1",
+	"chrome-159-windows.h3-discovery.local-roots: sample 1, QUIC connection 5: tokens": "as chrome-155-macos's: presented its NEW_TOKEN token on only some reconnections whose host had given it one, which ones varying between samples (Chromium's token cache, not modelled)",
+	"chrome-159-windows.h3-discovery.local-roots: sample 3, QUIC connection 3: tokens": "as sample 1, QUIC connection 5",
+	"chrome-159-windows.h3-discovery.local-roots: sample 3, QUIC connection 5: tokens": "as sample 1, QUIC connection 5",
 }
 
 // conn is one captured QUIC connection.

@@ -25,6 +25,8 @@ const altUsed = "alt-used"
 var h3PriorityGaps = map[string]string{
 	"brave-158-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 1, /h3/markup-image2.so": "Brave raised the second page's only image to u=1, i (its kind's u=2, i) in samples 1 and 3; sample 2 sent its kind's: Chromium boosts an image found in the viewport at layout, a timing-dependent priority the profile does not model (as brave-157-windows's markup-image2, 2 of 3 samples)",
 	"brave-158-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 3, QUIC connection 1, /h3/markup-image2.so": "as sample 1",
+	"brave-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 1, /h3/markup-image2.so": "Brave raised the second page's only image to u=1, i (its kind's is lower) in samples 2 and 3, sample 1 sent its kind's: Chromium boosts an image found in the viewport at layout, a layout-driven priority the profile does not model (as firefox-158-macos's markup-image2)",
+	"brave-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 3, QUIC connection 1, /h3/markup-image2.so": "as sample 2",
 	"firefox-158-macos /h3/markup-image2.so": "Firefox gave the second page's only image u=4, i (its kind's u=5, i): a layout-driven image priority, a known gap over HTTP/2 too (redirects2)",
 	"firefox-159-macos.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 1, /h3/markup-image2.so":   "as firefox-158-macos's: u=4, i where its kind's is u=5, i; in samples 1 and 2 (firefox-158-macos: all three), sample 3 sent its kind's",
 	"firefox-159-macos.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 1, /h3/markup-image2.so":   "as sample 1",

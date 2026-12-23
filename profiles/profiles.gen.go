@@ -18,11 +18,11 @@ func BraveLinux() profile.Profile {
 	return load("brave-157-linux")
 }
 
-// BraveWindows returns the newest brave profile on windows, now brave-158-windows (brave 158 on windows).
+// BraveWindows returns the newest brave profile on windows, now brave-159-windows (brave 159 on windows).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func BraveWindows() profile.Profile {
-	return load("brave-158-windows")
+	return load("brave-159-windows")
 }
 
 // ChromeMacOS returns the newest chrome profile on macos, now chrome-159-macos (chrome 159 on macos).
@@ -46,11 +46,11 @@ func ChromeLinux() profile.Profile {
 	return load("chrome-159-linux")
 }
 
-// ChromeWindows returns the newest chrome profile on windows, now chrome-158-windows (chrome 158 on windows).
+// ChromeWindows returns the newest chrome profile on windows, now chrome-159-windows (chrome 159 on windows).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func ChromeWindows() profile.Profile {
-	return load("chrome-158-windows")
+	return load("chrome-159-windows")
 }
 
 // EdgeMacOS returns the newest edge profile on macos, now edge-159-macos (edge 159 on macos).
@@ -60,11 +60,11 @@ func EdgeMacOS() profile.Profile {
 	return load("edge-159-macos")
 }
 
-// EdgeWindows returns the newest edge profile on windows, now edge-158-windows (edge 158 on windows).
+// EdgeWindows returns the newest edge profile on windows, now edge-159-windows (edge 159 on windows).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func EdgeWindows() profile.Profile {
-	return load("edge-158-windows")
+	return load("edge-159-windows")
 }
 
 // FirefoxMacOS returns the newest firefox profile on macos, now firefox-159-macos (firefox 159 on macos).
@@ -139,6 +139,11 @@ func Brave159MacOS() profile.Profile {
 	return load("brave-159-macos")
 }
 
+// Brave159Windows returns the brave-159-windows profile (brave 159 on windows).
+func Brave159Windows() profile.Profile {
+	return load("brave-159-windows")
+}
+
 // Chrome155MacOS returns the chrome-155-macos profile (chrome 155 on macos).
 func Chrome155MacOS() profile.Profile {
 	return load("chrome-155-macos")
@@ -189,6 +194,11 @@ func Chrome159MacOS() profile.Profile {
 	return load("chrome-159-macos")
 }
 
+// Chrome159Windows returns the chrome-159-windows profile (chrome 159 on windows).
+func Chrome159Windows() profile.Profile {
+	return load("chrome-159-windows")
+}
+
 // Edge157MacOS returns the edge-157-macos profile (edge 157 on macos).
 func Edge157MacOS() profile.Profile {
 	return load("edge-157-macos")
@@ -212,6 +222,11 @@ func Edge158Windows() profile.Profile {
 // Edge159MacOS returns the edge-159-macos profile (edge 159 on macos).
 func Edge159MacOS() profile.Profile {
 	return load("edge-159-macos")
+}
+
+// Edge159Windows returns the edge-159-windows profile (edge 159 on windows).
+func Edge159Windows() profile.Profile {
+	return load("edge-159-windows")
 }
 
 // Firefox158MacOS returns the firefox-158-macos profile (firefox 158 on macos).
@@ -271,6 +286,7 @@ var names = []string{
 	"brave-158-macos",
 	"brave-158-windows",
 	"brave-159-macos",
+	"brave-159-windows",
 	"chrome-155-macos",
 	"chrome-156-macos",
 	"chrome-156-windows",
@@ -281,11 +297,13 @@ var names = []string{
 	"chrome-158-windows",
 	"chrome-159-linux",
 	"chrome-159-macos",
+	"chrome-159-windows",
 	"edge-157-macos",
 	"edge-157-windows",
 	"edge-158-macos",
 	"edge-158-windows",
 	"edge-159-macos",
+	"edge-159-windows",
 	"firefox-158-macos",
 	"firefox-158-windows",
 	"firefox-159-ios",
@@ -305,6 +323,7 @@ var supported = []string{
 	"brave-158-macos",
 	"brave-158-windows",
 	"brave-159-macos",
+	"brave-159-windows",
 	"chrome-155-macos",
 	"chrome-156-macos",
 	"chrome-156-windows",
@@ -315,11 +334,13 @@ var supported = []string{
 	"chrome-158-windows",
 	"chrome-159-linux",
 	"chrome-159-macos",
+	"chrome-159-windows",
 	"edge-157-macos",
 	"edge-157-windows",
 	"edge-158-macos",
 	"edge-158-windows",
 	"edge-159-macos",
+	"edge-159-windows",
 	"firefox-158-macos",
 	"firefox-158-windows",
 	"firefox-159-ios",
