@@ -152,6 +152,7 @@ func run() error {
 		var mini, windows, linux, iphone bool
 
 		seen := map[string]bool{}
+		seenProfile := map[string]string{}
 
 		for _, t := range cfg.targets {
 			if seen[t] {
@@ -164,6 +165,13 @@ func run() error {
 			if !ok {
 				return fmt.Errorf("-browser %q: one of %s", t, strings.Join(slices.Sorted(maps.Keys(targets)), ", "))
 			}
+
+			key := tg.browser + "/" + tg.platform()
+			if prev := seenProfile[key]; prev != "" {
+				return fmt.Errorf("-browser names %s and %s, which both target %s-%s profiles", prev, t, tg.browser, tg.platform())
+			}
+
+			seenProfile[key] = t
 
 			mini = mini || tg.remote == remoteMini
 			windows = windows || tg.remote == remoteWindows
@@ -625,11 +633,13 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 	for _, o := range outcomes {
 		if len(o.errs) == 0 {
 			status := "PASS"
-			if o.rep.realcheck != nil {
+			switch {
+			case o.rep.tests != nil && o.rep.realcheck != nil:
+				status = "PASS (tests); realcheck ran: see compare.md"
+			case o.rep.tests != nil:
+				status = "PASS (tests)"
+			case o.rep.realcheck != nil:
 				status = "PASS; realcheck ran: see compare.md"
-				if o.rep.tests != nil {
-					status = "PASS (tests); realcheck ran: see compare.md"
-				}
 			}
 
 			fmt.Fprintf(&b, "  %s: %s\n", o.p.Target, status)
@@ -671,7 +681,14 @@ var allTargets = []string{
 // "all", otherwise the comma-separated names.
 func expandBrowsers(s string) []string {
 	if s == "all" {
-		return slices.Clone(allTargets)
+		out := slices.Clone(allTargets)
+		if slices.Contains(out, "safari-mini") {
+			out = slices.DeleteFunc(out, func(name string) bool {
+				return name == "safari"
+			})
+		}
+
+		return out
 	}
 
 	return strings.Split(s, ",")

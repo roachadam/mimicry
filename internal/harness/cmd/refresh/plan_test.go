@@ -346,10 +346,14 @@ func TestExpandBrowsersAll(t *testing.T) {
 		}
 	}
 
-	for _, want := range []string{"chrome", "firefox", "edge", "brave", "chrome-windows", "firefox-windows", "edge-windows", "brave-windows", "chrome-linux", "firefox-linux", "brave-linux", "safari", "safari-mini"} {
+	for _, want := range []string{"chrome", "firefox", "edge", "brave", "chrome-windows", "firefox-windows", "edge-windows", "brave-windows", "chrome-linux", "firefox-linux", "brave-linux", "safari-mini"} {
 		if !seen[want] {
 			t.Errorf("missing %s", want)
 		}
+	}
+
+	if seen["safari"] {
+		t.Error("all includes safari alongside safari-mini, which map to the same profile")
 	}
 
 	if gotSingle := expandBrowsers("chrome,brave-windows"); !slices.Equal(gotSingle, []string{"chrome", "brave-windows"}) {
