@@ -39,11 +39,11 @@ func ChromeIOS() profile.Profile {
 	return load("chrome-157-ios")
 }
 
-// ChromeLinux returns the newest chrome profile on linux, now chrome-157-linux (chrome 157 on linux).
+// ChromeLinux returns the newest chrome profile on linux, now chrome-159-linux (chrome 159 on linux).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func ChromeLinux() profile.Profile {
-	return load("chrome-157-linux")
+	return load("chrome-159-linux")
 }
 
 // ChromeWindows returns the newest chrome profile on windows, now chrome-158-windows (chrome 158 on windows).
@@ -179,6 +179,11 @@ func Chrome158Windows() profile.Profile {
 	return load("chrome-158-windows")
 }
 
+// Chrome159Linux returns the chrome-159-linux profile (chrome 159 on linux).
+func Chrome159Linux() profile.Profile {
+	return load("chrome-159-linux")
+}
+
 // Chrome159MacOS returns the chrome-159-macos profile (chrome 159 on macos).
 func Chrome159MacOS() profile.Profile {
 	return load("chrome-159-macos")
@@ -274,6 +279,7 @@ var names = []string{
 	"chrome-157-macos",
 	"chrome-158-macos",
 	"chrome-158-windows",
+	"chrome-159-linux",
 	"chrome-159-macos",
 	"edge-157-macos",
 	"edge-157-windows",
@@ -307,6 +313,7 @@ var supported = []string{
 	"chrome-157-macos",
 	"chrome-158-macos",
 	"chrome-158-windows",
+	"chrome-159-linux",
 	"chrome-159-macos",
 	"edge-157-macos",
 	"edge-157-windows",
