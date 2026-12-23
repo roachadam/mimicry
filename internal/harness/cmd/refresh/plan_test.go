@@ -277,6 +277,7 @@ func TestSchedule(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := &refreshRun{Mode: tc.mode, Serial: tc.serial, Plans: tc.plans}
 			got := r.schedule()
+
 			if len(got) != len(tc.want) {
 				t.Fatalf("%d machines, want %d", len(got), len(tc.want))
 			}
