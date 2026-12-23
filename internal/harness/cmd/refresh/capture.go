@@ -31,6 +31,10 @@ func (r *refreshRun) stagedCaptures(p *plan) string {
 // capture runs every plan's captures on its machine, machines at once,
 // and checks what they wrote.
 func (r *refreshRun) capture(ctx context.Context) error {
+	if err := r.prepareWindows(ctx); err != nil {
+		return err
+	}
+
 	var (
 		mu   sync.Mutex
 		errs []error
@@ -68,6 +72,37 @@ func (r *refreshRun) capture(ctx context.Context) error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// prepareWindows sets aside each Windows PC's browser policy keys and
+// trusts the capture CA once there for the whole run, so its browsers can
+// capture at once instead of each adding and removing the CA around its
+// own run (capture -ca-installed); cleanWindows restores the policies and
+// removes the CA with capture -cleanup.
+func (r *refreshRun) prepareWindows(ctx context.Context) error {
+	done := map[string]bool{}
+
+	for _, p := range r.Plans {
+		m := r.machine(p)
+		if !m.windows || done[m.host] {
+			continue
+		}
+
+		done[m.host] = true
+
+		if err := m.setAsidePolicies(ctx); err != nil {
+			return err
+		}
+
+		log.Printf("%s: trusting the capture CA once for the run", m)
+
+		logFile := filepath.Join(r.Dir, "prepare-"+m.host+".log")
+		if err := m.stream(ctx, "prepare "+p.Target, logFile, m.bin("capture"), m.captureArgs("-trust-ca")...); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // capturePlan runs p's captures: one capture tool run for the unforced
@@ -131,8 +166,9 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 			"-scenarios", strings.Join(entries, ","),
 		)
 		if m.windows {
-			// The browser's throwaway profiles in the working directory.
-			args = append(args, "-browser-data", "browser-data")
+			// The browser's throwaway profiles in the working directory;
+			// the capture CA is already trusted (prepareWindows).
+			args = append(args, "-browser-data", "browser-data", "-ca-installed")
 		}
 
 		if m.iphone {

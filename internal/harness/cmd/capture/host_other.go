@@ -21,8 +21,13 @@ import (
 
 // prepareHost readies the machine for a run and returns what undoes it:
 // here nothing, since the capture CA is trusted once by hand.
-func prepareHost(context.Context, *server.CA) (func(), error) {
+func prepareHost(context.Context, *server.CA, bool) (func(), error) {
 	return func() {}, nil
+}
+
+// installCA does nothing here: the capture CA is trusted once by hand.
+func installCA(context.Context, *server.CA) error {
+	return nil
 }
 
 // cleanUp is -cleanup: here it removes what a killed run left of its

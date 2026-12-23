@@ -612,24 +612,109 @@ func (m *machine) fetchWindows(ctx context.Context, remote, local string) error 
 	return nil
 }
 
+// policyKeys are the Windows registry policy keys whose capture-breaking
+// values refresh sets aside before capturing and restores in cleanWindows,
+// even after an interrupt. backup is the file under policy-backup in m.dir
+// each key is exported to. Only the offending values (DnsOverHttpsMode and
+// DNT, ConfigureDoNotTrack) are removed: the rest of Edge's policies, such
+// as HideFirstRunExperience, are what keep its fresh profile from stopping
+// at a first-run dialog.
+var policyKeys = []struct{ name, backup string }{
+	{`HKLM\SOFTWARE\Policies\Google\Chrome`, "chrome-hklm.reg"},
+	{`HKLM\SOFTWARE\Policies\Microsoft\Edge`, "edge-hklm.reg"},
+	{`HKCU\SOFTWARE\Policies\Microsoft\Edge`, "edge-hkcu.reg"},
+}
+
+// policyValues are the policy values that break captures: DoH instead of
+// the browsers' own host mapping, and Do Not Track changing the requests.
+var policyValues = []string{"DnsOverHttpsMode", "DnsOverHttpsTemplates", "ConfigureDoNotTrack"}
+
+// policyBackup is where setAsidePolicies exports the keys, in m.dir.
+const policyBackup = "policy-backup"
+
+// setAsidePolicies exports the Windows policy keys holding capture-breaking
+// values to policy-backup in m.dir and removes those values; cleanWindows
+// restores the exported keys.
+func (m *machine) setAsidePolicies(ctx context.Context) error {
+	if !m.windows {
+		return nil
+	}
+
+	var script strings.Builder
+	script.WriteString(m.psDir())
+	script.WriteString("$backup = Join-Path $d " + psQuote(policyBackup) + "\n")
+	script.WriteString("New-Item -ItemType Directory -Force -Path $backup | Out-Null\n")
+	script.WriteString("$values = @(" + strings.Join(func() []string {
+		quoted := make([]string, len(policyValues))
+		for i, v := range policyValues {
+			quoted[i] = psQuote(v)
+		}
+
+		return quoted
+	}(), ", ") + ")\n")
+	script.WriteString("$keys = @(\n")
+
+	for _, k := range policyKeys {
+		fmt.Fprintf(&script, "  @{ Name = %s; Backup = %s }\n", psQuote(k.name), psQuote(k.backup))
+	}
+
+	script.WriteString(`)
+foreach ($k in $keys) {
+  $path = 'Registry::' + $k.Name
+  if (-not (Test-Path -LiteralPath $path)) { continue }
+  $props = (Get-ItemProperty -LiteralPath $path).PSObject.Properties.Name
+  $removed = @($values | Where-Object { $props -contains $_ })
+  if ($removed.Count -eq 0) { continue }
+  $out = Join-Path $backup $k.Backup
+  & reg.exe export $k.Name $out /y | Out-Null
+  if ($LASTEXITCODE -ne 0) { "reg export $($k.Name) failed: $LASTEXITCODE"; exit 1 }
+  foreach ($v in $removed) { Remove-ItemProperty -LiteralPath $path -Name $v -ErrorAction Stop }
+  "set aside $($k.Name): $($removed -join ', ') (saved in ` + policyBackup + `\$($k.Backup))"
+}
+`)
+
+	out, err := powershell(ctx, m.host, script.String()).CombinedOutput()
+	if s := strings.TrimSpace(string(out)); s != "" {
+		for line := range strings.SplitSeq(s, "\n") {
+			log.Printf("%s: %s", m, strings.TrimSpace(line))
+		}
+	}
+
+	if err != nil {
+		return fmt.Errorf("setting aside the browser policy keys on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
 // cleanWindows stops what the run left running in m.dir on a Windows
-// host, runs capture -cleanup (the capture CA out of the LocalMachine Root
-// store, leftover mimicry-capture-* scheduled tasks deleted: never left
-// behind, even after a killed capture) and, unless keep, removes m.dir,
-// logging to logFile.
+// host, restores the browser policy keys setAsidePolicies saved, runs
+// capture -cleanup (the capture CA out of the LocalMachine Root store,
+// leftover mimicry-capture-* scheduled tasks deleted: never left behind,
+// even after a killed capture) and, unless keep, removes m.dir, logging to
+// logFile.
 func (m *machine) cleanWindows(ctx context.Context, logFile string, keep bool) error {
 	script := m.psDir() + `if (-not (Test-Path -LiteralPath $d)) { "nothing in $d"; exit 0 }
 $ErrorActionPreference = 'Continue'
+$restoreFailed = $false
+$backup = Join-Path $d ` + psQuote(policyBackup) + `
+if (Test-Path -LiteralPath $backup) {
+  Get-ChildItem -LiteralPath $backup -Filter '*.reg' | Sort-Object Name | ForEach-Object {
+    & reg.exe import $_.FullName 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) { "restoring browser policies from $($_.Name) failed: $LASTEXITCODE"; $restoreFailed = $true }
+    else { "restored browser policies from $($_.Name)" }
+  }
+}
 ` + psStopUnder + `Set-Location -LiteralPath $d
 if (Test-Path -LiteralPath '.\capture.exe') {
   "capture -cleanup: the capture CA out of the LocalMachine Root store, leftover scheduled tasks deleted"
   & '.\capture.exe' -cleanup -browser-data 'browser-data' 2>&1 | ForEach-Object { "$_" }
-  if ($LASTEXITCODE -ne 0) { "capture -cleanup failed: $LASTEXITCODE"; exit 1 }
+  if ($LASTEXITCODE -ne 0) { "capture -cleanup failed: $LASTEXITCODE"; $restoreFailed = $true }
 }
 Set-Location -LiteralPath $env:USERPROFILE
 `
 	if keep {
-		script += `"kept $d (-keep)"` + "\nexit 0"
+		script += `"kept $d (-keep)"` + "\n"
 	} else {
 		script += `for ($i = 0; $i -lt 5 -and (Test-Path -LiteralPath $d); $i++) {
   if ($i -gt 0) { Start-Sleep -Seconds 2 }
@@ -639,8 +724,10 @@ if (Test-Path -LiteralPath $d) { "could not remove $d"; exit 1 }
 "removed $d"
 $parent = Split-Path -Parent $d
 if (-not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force }
-exit 0`
+`
 	}
+
+	script += "if ($restoreFailed) { exit 1 }\nexit 0"
 
 	return m.streamCmd(ctx, m.host+" cleanup", logFile, "cleanup", powershell(ctx, m.host, script))
 }

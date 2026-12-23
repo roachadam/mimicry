@@ -24,8 +24,14 @@ import (
 // Each browser trusts the capture CA in its own profile for the run
 // (browser.Target.CAFile); without a display, the browsers' windows go on
 // Xvfb (browser.EnsureDisplay).
-func prepareHost(ctx context.Context, _ *server.CA) (func(), error) {
+func prepareHost(ctx context.Context, _ *server.CA, _ bool) (func(), error) {
 	return browser.EnsureDisplay(ctx)
+}
+
+// installCA does nothing on Linux: each browser trusts the capture CA in
+// its own throwaway profile for the run.
+func installCA(context.Context, *server.CA) error {
+	return nil
 }
 
 // cleanUp is -cleanup. A run here changes nothing outside its browsers'

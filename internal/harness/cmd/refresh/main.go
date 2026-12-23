@@ -97,7 +97,7 @@ func run() error {
 	flag.StringVar(&cfg.mode, "mode", modeQuick, "quick (the fingerprint layer; the rest inherited from the previous version) or full (every scenario and replay)")
 	flag.StringVar(&cfg.mini, "mini", "", "your ssh alias for the second Mac (chrome, firefox, edge, brave, safari-mini)")
 	flag.StringVar(&cfg.windows, "windows", "", "your ssh alias for the Windows PC (chrome-windows, firefox-windows, edge-windows, brave-windows; required for them)")
-	flag.StringVar(&cfg.linux, "linux", "", "your ssh alias for the Linux machine, or with -wsl for the Windows PC whose WSL distribution it is (chrome-linux, firefox-linux, brave-linux; required for them)")
+	flag.StringVar(&cfg.linux, "linux", "", "your ssh alias for the Linux machine (comma-separated aliases for one container per alias, e.g. linuxcap,linuxcap2,linuxcap3, which capture at once), or with -wsl for the Windows PC whose WSL distribution it is (chrome-linux, firefox-linux, brave-linux; required for them)")
 	flag.StringVar(&cfg.wsl, "wsl", "", "the WSL distribution on -linux's Windows PC the Linux browsers run in (wsl -l), instead of a Linux machine of its own")
 	flag.StringVar(&cfg.wslUser, "wsl-user", "", "the user in -wsl's distribution the browsers run as (default: the distribution's default user; Chrome refuses root)")
 	flag.StringVar(&cfg.listen, "listen", "", "this Mac's IPv4 address on the iPhone's Wi-Fi network (safari-ios, chrome-ios, firefox-ios; required for them)")
@@ -161,6 +161,8 @@ func run() error {
 			iphone = iphone || tg.platform() == platformIOS
 		}
 
+		linuxHosts := splitAliases(cfg.linux)
+
 		switch {
 		case mini && cfg.mini == "":
 			return errors.New("-browser chrome, firefox, edge, brave and safari-mini need -mini <your ssh alias for the second Mac>")
@@ -172,12 +174,14 @@ func run() error {
 			return errors.New("-browser chrome-windows, firefox-windows, edge-windows and brave-windows need -windows <your ssh alias for the Windows PC>")
 		case windows && mini && cfg.windows == cfg.mini:
 			return fmt.Errorf("-windows and -mini are both %q: the Windows PC and the second Mac are two machines", cfg.mini)
-		case linux && cfg.linux == "":
-			return errors.New("-browser chrome-linux, firefox-linux and brave-linux need -linux <your ssh alias for the Linux machine, or the Windows PC with -wsl>")
-		case linux && mini && cfg.linux == cfg.mini:
-			return fmt.Errorf("-linux and -mini are both %q: the Linux machine and the second Mac are two machines", cfg.mini)
-		case linux && cfg.wsl == "" && cfg.linux == cfg.windows:
-			return fmt.Errorf("-linux and -windows are both %q: name its WSL distribution with -wsl", cfg.linux)
+		case linux && len(linuxHosts) == 0:
+			return errors.New("-browser chrome-linux, firefox-linux and brave-linux need -linux <your ssh alias for the Linux machine, comma-separated for one container per alias, or the Windows PC with -wsl>")
+		case linux && cfg.wsl != "" && len(linuxHosts) > 1:
+			return errors.New("-linux's aliases are one container per alias; with -wsl there is one Windows PC's WSL distribution, so name one alias")
+		case linux && mini && slices.Contains(linuxHosts, cfg.mini):
+			return fmt.Errorf("-linux and -mini both name %q: the Linux machine and the second Mac are two machines", cfg.mini)
+		case linux && cfg.wsl == "" && slices.Contains(linuxHosts, cfg.windows):
+			return fmt.Errorf("-linux and -windows both name %q: name its WSL distribution with -wsl", cfg.windows)
 		case cfg.wslUser != "" && cfg.wsl == "":
 			return fmt.Errorf("-wsl-user %q needs -wsl: on a Linux machine of its own the browsers run as -linux's ssh user", cfg.wslUser)
 		case !wslName.MatchString(cfg.wsl) || !wslName.MatchString(cfg.wslUser):
@@ -325,6 +329,20 @@ func (r *refreshRun) cleanMacs(ctx context.Context) {
 // wslName is what -wsl and -wsl-user may be (or empty): they go into the
 // command line of the Windows PC's ssh shell unquoted (wslLine).
 var wslName = regexp.MustCompile(`^[A-Za-z0-9._-]*$`)
+
+// splitAliases splits a comma-separated list of ssh aliases, dropping
+// empty entries.
+func splitAliases(s string) []string {
+	var out []string
+
+	for a := range strings.SplitSeq(s, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+
+	return out
+}
 
 // confirm asks on standard output and reads the answer from in.
 func confirm(in *os.File) bool {

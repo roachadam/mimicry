@@ -105,8 +105,10 @@ func (h windowsHost) problems() []string {
 
 // prepareHost fails fast if this PC cannot capture, then trusts the capture
 // CA in the machine's Root store. The returned function removes it; the run
-// calls it however it ends, short of being killed (then -cleanup).
-func prepareHost(ctx context.Context, ca *server.CA) (func(), error) {
+// calls it however it ends, short of being killed (then -cleanup). With
+// caInstalled the CA is already trusted (cmd/refresh trusts it once for its
+// parallel captures, and removes it with -cleanup), so neither happens here.
+func prepareHost(ctx context.Context, ca *server.CA, caInstalled bool) (func(), error) {
 	h, err := checkHost(ctx)
 	if err != nil {
 		return nil, err
@@ -116,18 +118,16 @@ func prepareHost(ctx context.Context, ca *server.CA) (func(), error) {
 		return nil, fmt.Errorf("this PC cannot capture yet:\n  - %s", strings.Join(p, "\n  - "))
 	}
 
-	path, err := filepath.Abs(ca.CertPath)
+	if caInstalled {
+		log.Printf("the capture CA is already trusted in the machine's Root store (-ca-installed); leaving it there for the run")
+
+		return func() {}, nil
+	}
+
+	thumb, err := addCA(ctx, h.certutil, ca)
 	if err != nil {
 		return nil, err
 	}
-
-	thumb := fmt.Sprintf("%X", sha1.Sum(ca.Cert.Raw)) //nolint:gosec // the store's name for the certificate
-
-	if out, err := exec.CommandContext(ctx, h.certutil, "-addstore", "Root", path).CombinedOutput(); err != nil { //nolint:gosec // the CA is ours
-		return nil, fmt.Errorf("trusting the capture CA: certutil -addstore Root %s: %w: %s", path, err, strings.TrimSpace(string(out)))
-	}
-
-	log.Printf("trusted the capture CA %s (SHA-1 %s) in the machine's Root store for this run; it is removed when the run ends", path, thumb)
 
 	return func() {
 		if err := untrust(context.Background(), h.certutil, thumb); err != nil {
@@ -138,6 +138,43 @@ func prepareHost(ctx context.Context, ca *server.CA) (func(), error) {
 
 		log.Printf("removed the capture CA (SHA-1 %s) from the machine's Root store", thumb)
 	}, nil
+}
+
+// installCA checks this PC and trusts the capture CA in the machine's Root
+// store, leaving it there: -trust-ca, for cmd/refresh to trust it once before
+// its parallel captures; capture -cleanup removes it afterwards.
+func installCA(ctx context.Context, ca *server.CA) error {
+	h, err := checkHost(ctx)
+	if err != nil {
+		return err
+	}
+
+	if p := h.problems(); len(p) > 0 {
+		return fmt.Errorf("this PC cannot capture yet:\n  - %s", strings.Join(p, "\n  - "))
+	}
+
+	_, err = addCA(ctx, h.certutil, ca)
+
+	return err
+}
+
+// addCA trusts ca in the machine's Root store and returns its SHA-1
+// thumbprint.
+func addCA(ctx context.Context, certutil string, ca *server.CA) (string, error) {
+	path, err := filepath.Abs(ca.CertPath)
+	if err != nil {
+		return "", err
+	}
+
+	thumb := fmt.Sprintf("%X", sha1.Sum(ca.Cert.Raw)) //nolint:gosec // the store's name for the certificate
+
+	if out, err := exec.CommandContext(ctx, certutil, "-addstore", "Root", path).CombinedOutput(); err != nil { //nolint:gosec // the CA is ours
+		return "", fmt.Errorf("trusting the capture CA: certutil -addstore Root %s: %w: %s", path, err, strings.TrimSpace(string(out)))
+	}
+
+	log.Printf("trusted the capture CA %s (SHA-1 %s) in the machine's Root store", path, thumb)
+
+	return thumb, nil
 }
 
 // untrust removes the certificate with SHA-1 thumbprint thumb from the
