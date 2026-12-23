@@ -207,6 +207,13 @@ func TestSchedule(t *testing.T) {
 	mac := func() []*plan {
 		return []*plan{mk("chrome", platformMacOS, ""), mk("firefox", platformMacOS, ""), mk("edge", platformMacOS, "")}
 	}
+	mkCert := func() *plan {
+		p := mk("chrome", platformWindows, "pc")
+
+		p.Captures = []planned{{Scenario: "client-cert-ec"}}
+
+		return p
+	}
 
 	lengths := func(steps [][]*plan) []int {
 		out := make([]int, len(steps))
@@ -256,18 +263,10 @@ func TestSchedule(t *testing.T) {
 			want:  map[string][]int{"pc": {4}},
 		},
 		{
-			name: "quick windows client certs alone",
-			mode: modeQuick,
-			plans: []*plan{
-				func() *plan {
-					p := mk("chrome", platformWindows, "pc")
-					p.Captures = []planned{{Scenario: "client-cert-ec"}}
-					return p
-				}(),
-				mk("edge", platformWindows, "pc"),
-				mk("brave", platformWindows, "pc"),
-			},
-			want: map[string][]int{"pc": {1, 2}},
+			name:  "quick windows client certs alone",
+			mode:  modeQuick,
+			plans: []*plan{mkCert(), mk("edge", platformWindows, "pc"), mk("brave", platformWindows, "pc")},
+			want:  map[string][]int{"pc": {1, 2}},
 		},
 		{
 			name:  "quick linux containers at once",
