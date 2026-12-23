@@ -112,7 +112,7 @@ func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error
 	}
 
 	if goos == "windows" && w.major != 0 {
-		return nil, fmt.Errorf("Microsoft's Edge feed on Windows lists only the current stable (%s): name an older build as an exact version (-version edge-windows=%d.0.x.y)", strings.Join(versions, ", "), w.major)
+		return nil, fmt.Errorf("the Edge feed on Windows lists only Microsoft's current stable (%s): name an older build as an exact version (-version edge-windows=%d.0.x.y)", strings.Join(versions, ", "), w.major)
 	}
 
 	return nil, fmt.Errorf("only %s in Microsoft's Edge feed", strings.Join(versions, ", "))

@@ -314,7 +314,7 @@ func (c *Client) getPage(ctx context.Context, url string, v any) (string, error)
 
 // nextLink is the URL of a Link header's rel="next" entry, "" if none.
 func nextLink(header string) string {
-	for _, part := range strings.Split(header, ",") {
+	for part := range strings.SplitSeq(header, ",") {
 		if !strings.Contains(part, `rel="next"`) {
 			continue
 		}

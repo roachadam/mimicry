@@ -111,6 +111,7 @@ func (c *Client) brave(ctx context.Context, goos string, w want) (*Release, erro
 		}
 
 		var releases []braveRelease
+
 		next, err := c.getPage(ctx, url, &releases)
 		if err != nil {
 			return nil, err

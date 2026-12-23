@@ -259,6 +259,7 @@ func TestBravePagination(t *testing.T) {
 		}
 
 		w.Header().Set("Link", `<`+srv.URL+`/brave?per_page=100&page=2>; rel="next", <`+srv.URL+`/brave?per_page=100&page=2>; rel="last"`)
+
 		_, _ = io.WriteString(w, `[{"tag_name":"v1.101.68","name":"Release v1.101.68 (Chromium 159.0.8154.59)","assets":[
 		 {"name":"brave-v1.101.68-win32-x64.zip","browser_download_url":"https://github.com/z1.zip","digest":"sha256:EE55"}]}]`)
 	})
@@ -344,7 +345,7 @@ func TestInstallRejectsWrongSHA256(t *testing.T) {
 	}
 
 	if len(entries) != 0 {
-		var names []string
+		names := make([]string, 0, len(entries))
 		for _, e := range entries {
 			names = append(names, e.Name())
 		}
