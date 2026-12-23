@@ -528,12 +528,28 @@ var h3EdgeSchedulingGaps = func() map[string]string {
 	// (compareBurstWaits), and each request still goes on the QUIC
 	// connection (its "sent").
 	const burstOrder = "the replay makes the burst's six requests together, so which of them waits for the server's stream limit is this process's scheduling (the waits themselves, sorted, are compared: compareBurstWaits); the browser made them in order and gave them streams in that order"
-	for _, name := range []string{"chrome-156-macos", "chrome-157-linux", "edge-157-macos", "edge-157-windows", "brave-157-macos", "brave-157-windows", "brave-157-linux", "firefox-158-macos", "firefox-158-windows", "firefox-159-linux", "safari-27-macos"} {
+	for _, name := range []string{"chrome-156-macos", "chrome-157-linux", "chrome-158-windows", "edge-157-macos", "edge-157-windows", "brave-157-macos", "brave-157-windows", "brave-157-linux", "firefox-158-macos", "firefox-158-windows", "firefox-159-linux", "safari-27-macos"} {
 		for _, burst := range []string{"a", "b"} {
 			for i := 1; i <= 6; i++ {
 				gaps[fmt.Sprintf("%s/h3-streams-blocked edge request /h3/%s%d.so delay ms", name, burst, i)] = burstOrder
 			}
 		}
+	}
+
+	// Chrome on Windows sends the same STREAMS_BLOCKED rule as Chrome on
+	// macOS (quic.streamsBlocked every_request, always): four alone per
+	// burst at the limit (4, 10), then one after the last stream each
+	// raise opens (6, 8, 12, 14), sometimes one after the first of the
+	// pair too (5, 7, 11, 13). Which raises show that first one is
+	// timing: 158 Windows has it in 4 of 12 raises, but no 158 sample has
+	// 13 after 12. The replay's two waiting streams can open in separate
+	// packets as this process schedules the two MAX_STREAMS frames, and
+	// afterRaise always then sends the first one (11 after 10, 13 after
+	// 12), a form the burst's samples lack: this process's scheduling,
+	// not a profile rule (both captures derive the macOS rule).
+	const chromeWindowsBlocked = "the replay's two waiting streams can open in separate packets as this process schedules the two MAX_STREAMS frames, so quic.streamsBlocked's afterRaise always sends a STREAMS_BLOCKED after the first (e.g. bidi 11 after stream 10 in burst 2, or 13 after 12), where these Windows samples happened not to: Chrome sent that optional first frame in 4 of 12 raises in 158 Windows, and none of its 3 samples has 13 after 12; the rule itself (every_request, always: alone 4 and 10, then after 6, 8, 12, 14) matches and both captures derive it"
+	for _, name := range []string{"chrome-158-windows"} {
+		gaps[name+"/h3-streams-blocked edge QUIC www.h3-a.test STREAMS_BLOCKED with streams, beyond the browser's"] = chromeWindowsBlocked
 	}
 
 	// Brave on Windows, where the replay's same-millisecond pairs and
