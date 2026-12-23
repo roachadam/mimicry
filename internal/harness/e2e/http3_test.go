@@ -21,6 +21,7 @@ import (
 	"github.com/roachadam/mimicry/internal/h3"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/diff"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/qpack"
@@ -1014,146 +1015,10 @@ func mapEach[S, T any](in []S, f func(S) T) []T {
 // labels it): the feature is not compared. A listed gap that no longer
 // appears fails.
 var h3Gaps = map[string]string{
-	"firefox-158-macos/h3-page HTTP/3 /h3/font.so header list":                                                                                   firefoxFont,
-	"firefox-158-macos/h3-page HTTP/3 /h3/font.so field lines":                                                                                   "as its header list",
-	"firefox-158-windows/h3-page HTTP/3 /h3/font.so header list":                                                                                 firefoxFont,
-	"firefox-158-windows/h3-page HTTP/3 /h3/font.so field lines":                                                                                 "as its header list",
-	"firefox-159-macos/h3-page HTTP/3 /h3/font.so header list":                                                                                   firefoxFont,
-	"firefox-159-macos/h3-page HTTP/3 /h3/font.so field lines":                                                                                   "as its header list",
-	"firefox-159-windows/h3-page HTTP/3 /h3/font.so header list":                                                                                 firefoxFont,
-	"firefox-159-windows/h3-page HTTP/3 /h3/font.so field lines":                                                                                 "as its header list",
-	"firefox-159-linux/h3-page HTTP/3 /h3/font.so header list":                                                                                   firefoxFont,
-	"firefox-159-linux/h3-page HTTP/3 /h3/font.so field lines":                                                                                   "as its header list",
 	"firefox-159-windows/h3-discovery transport /h3/after-goaway.so":                                                                             "in 2 of 3 samples Firefox's burst of side connections (h3gen's sampleGaps) left no TCP race after the server's close and this fetch went on a fresh QUIC connection; in the third, as in all of firefox-158-windows's, on the raced TCP connection (#3, behind the unused opening connection); mimicry races as the profile says, on TCP #2",
-	"firefox-158-macos/h3-discovery HTTP/3 /h3/markup-image2.so header list":                                                                     "Firefox gave the second page's only image u=4, i (its kind's u=5, i): a layout-driven image priority, pinned in kindsgen's h3PriorityGaps too",
-	"firefox-158-macos/h3-discovery HTTP/3 /h3/markup-image2.so field lines":                                                                     "as its header list",
-	"firefox-159-linux/h3-discovery HTTP/3 /h3/markup-image2.so header list":                                                                     "as firefox-158-macos's: Firefox 159 on Linux gave the second page's only image u=4, i in 3 of 3 samples (its kind's u=5, i): a layout-driven image priority, pinned in kindsgen's h3PriorityGaps too",
-	"firefox-159-linux/h3-discovery HTTP/3 /h3/markup-image2.so field lines":                                                                     "as its header list",
 	"safari-27-macos/h3-page TCP www.h3-a.test #2 goaway":                                                                                        "not the page's traffic: a second TCP connection repeating GET /h3/kinds.so with another user agent (Mac OS X 10_11_1), no referer and sec-fetch-site none, another system client (report http3-2026-10-25, section 4)",
 	"firefox-159-ios/rules h3-page sample 1 connection 1 (www.h3-a.test): padding: datagram 3 carries an Initial packet in 1038 bytes, not 1200": "the iPhone's Initial probe (iosProbes): the server's first flight reached Firefox over Wi-Fi too late, so 35 ms in it resent its ClientHello as a 1038-byte unpadded datagram and a 1200-byte one; every other Initial of its h3-discovery and h3-page samples is 1200 bytes (h3gen's sampleGaps pins the same datagram)",
-	// Edge's second Initial in 1 byte (h3gen's sampleGaps, secondInitialLength).
-	"edge-157-macos/rules h3-discovery.local-roots sample 1 connection 3 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":               "Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; Edge put it in 2 bytes in 115 of 123 connections, token or not, so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"edge-158-macos/rules h3-discovery.local-roots sample 2 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":               "as edge-157-macos's: Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"edge-158-macos/rules h3-page.local-roots sample 1 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":        "Edge's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
-	"edge-158-macos/rules h3-page.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":        "as sample 1 connection 2",
-	"brave-158-macos/rules h3-discovery.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":  "as brave-157-macos's: Brave's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
-	"brave-158-windows/rules h3-discovery.local-roots sample 1 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":            "as brave-157-windows's: Brave sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"edge-158-windows/rules h3-discovery.local-roots sample 3 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":             "as edge-157-windows's: Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"edge-157-windows/rules h3-discovery.local-roots sample 2 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2":             "as edge-157-macos's: Edge on Windows sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; it put it in 2 bytes in 114 of 123 connections, token or not (1 byte in 9, all with a token), so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"chrome-159-macos/rules h3-discovery.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1": "as brave-157-macos's: Chrome's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
-	"edge-159-macos/rules h3-discovery.local-roots sample 3 connection 1 (www.h3-a.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":   "as chrome-159-macos's: Edge's late ACK of the server's Initial, numbered after the Handshake and 1-RTT packets it leads in their datagram (h3gen's sampleGaps pins the same connection as coalescedOrder)",
-	"edge-159-macos/rules h3-page.local-roots sample 1 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":        "as h3-discovery.local-roots sample 3 connection 1",
-	"brave-159-macos/rules h3-discovery.local-roots sample 3 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2":              "as brave-157-macos's: Brave sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"edge-159-windows/rules h3-discovery.local-roots sample 1 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":             "as edge-157-windows's: Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	// Brave's, as Edge's (h3gen's sampleGaps, secondInitialLength and
-	// coalescedOrder).
-	"brave-157-macos/rules h3-discovery.local-roots sample 2 connection 3 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":             "as edge-157-macos's: Brave sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte; it put it in 2 bytes in 143 of 150 connections, token or not (all 7 one-byte ones with a token), so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"brave-157-macos/rules h3-discovery.local-roots sample 2 connection 1 (www.h3-a.test): packet numbers: Handshake 3 after 5, not one rising counter from 1": "the late ACK of the server's Initial went as Initial packet 5 at the head of the datagram with Handshake packet 3 and 1-RTT packet 4: numbered when built, after them; the one connection of the 21 that acknowledged an Initial (h3gen's sampleGaps pins it as coalescedOrder and ackInitial)",
-	"brave-157-windows/rules h3-discovery.local-roots sample 1 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2":           "as brave-157-macos's: Brave on Windows sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte; it put it in 2 bytes in 138 of 150 connections, token or not (all 12 one-byte ones with a token), so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-	"brave-157-linux/rules h3-discovery.local-roots sample 1 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2":             "as brave-157-macos's: Brave on Linux sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte; it put it in 2 bytes in 148 of 156 connections, token or not (all 8 one-byte ones with a token), so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
 	// Safari's kinds over HTTP/3 are measured for fetch() only.
-	"safari-27-ios/h3-page transport /h3/beacon.so":                                     iosBeacon,
-	"safari-27-ios/h3-page QUIC www.h3-a.test QUIC #1 starts with its TCP connection":   iosBeacon,
-	"safari-27-ios/h3-page QUIC www.h3-a.test connections":                              iosBeacon,
-	"chrome-157-ios/h3-page transport /h3/beacon.so":                                    iosBeacon,
-	"chrome-157-ios/h3-page QUIC www.h3-a.test QUIC #1 starts with its TCP connection":  iosBeacon,
-	"chrome-157-ios/h3-page QUIC www.h3-a.test connections":                             iosBeacon,
-	"firefox-159-ios/h3-page transport /h3/beacon.so":                                   iosBeacon,
-	"firefox-159-ios/h3-page QUIC www.h3-a.test QUIC #1 starts with its TCP connection": iosBeacon,
-	"firefox-159-ios/h3-page QUIC www.h3-a.test connections":                            iosBeacon,
-	// The client-hints page (TestClientHintsMatchesBrowser).
-	"chrome-156-macos/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"chrome-156-macos/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"chrome-156-windows/client-hints transport /h3/b.nav #1":                   noSitePartition,
-	"chrome-156-windows/client-hints transport /h3/b.fetch #1":                 noSitePartition,
-	"chrome-157-linux/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"chrome-157-linux/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"chrome-159-windows/client-hints transport /h3/b.nav #1":                   noSitePartition,
-	"chrome-159-windows/client-hints transport /h3/b.fetch #1":                 noSitePartition,
-	"chrome-159-windows/ech sample 1 connection 2: no session offered":         echEarlySpare,
-	"chrome-159-windows/ech sample 2 connection 2: no session offered":         echEarlySpare,
-	"brave-159-windows/client-hints transport /h3/b.nav #1":                    noSitePartition,
-	"brave-159-windows/client-hints transport /h3/b.fetch #1":                  noSitePartition,
-	"edge-159-windows/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"edge-159-windows/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"brave-159-linux/client-hints transport /h3/b.nav #1":                      noSitePartition,
-	"brave-159-linux/client-hints transport /h3/b.fetch #1":                    noSitePartition,
-	"brave-159-linux/h3-discovery transport /h3/markup-script.so":              braveLinuxLateMarkup,
-	"brave-159-linux/h3-discovery transport /h3/markup-image.so":               braveLinuxLateMarkup,
-	"brave-159-linux/h3-discovery HTTP/3 requests":                             "markup-script and markup-image lead the browser's list: as their transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-script.so PRIORITY_UPDATE": "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-script.so end":             "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-script.so field lines":     "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-script.so frames":          "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-script.so header list":     "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-script.so section prefix":  "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-image.so PRIORITY_UPDATE":  "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-image.so end":              "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-image.so field lines":      "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-image.so frames":           "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-image.so header list":      "as its transport",
-	"brave-159-linux/h3-discovery HTTP/3 /h3/markup-image.so section prefix":   "as its transport",
-	"chrome-159-linux/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"chrome-159-linux/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"chrome-159-linux/ech sample 2 connection 2: no session offered":           echEarlySpare,
-	"chrome-159-linux/ech sample 3 connection 2: no session offered":           echEarlySpare,
-	"chrome-157-macos/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"chrome-157-macos/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"edge-157-macos/client-hints transport /h3/b.nav #1":                       noSitePartition,
-	"edge-157-macos/client-hints transport /h3/b.fetch #1":                     noSitePartition,
-	"chrome-158-macos/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"chrome-158-macos/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"edge-158-macos/client-hints transport /h3/b.nav #1":                       noSitePartition,
-	"edge-158-macos/client-hints transport /h3/b.fetch #1":                     noSitePartition,
-	"chrome-158-macos/ech sample 1 connection 2: no session offered":           echEarlySpare,
-	"brave-158-macos/client-hints transport /h3/b.nav #1":                      noSitePartition,
-	"brave-158-macos/client-hints transport /h3/b.fetch #1":                    noSitePartition,
-	"brave-158-windows/client-hints transport /h3/b.nav #1":                    noSitePartition,
-	"brave-158-windows/client-hints transport /h3/b.fetch #1":                  noSitePartition,
-	"chrome-158-windows/client-hints transport /h3/b.nav #1":                   noSitePartition,
-	"chrome-158-windows/client-hints transport /h3/b.fetch #1":                 noSitePartition,
-	"edge-158-windows/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"edge-158-windows/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"chrome-158-windows/ech sample 2 connection 2: no session offered":         echEarlySpare,
-	"chrome-158-windows/ech sample 3 connection 2: no session offered":         echEarlySpare,
-	"chrome-159-macos/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"chrome-159-macos/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"edge-159-macos/client-hints transport /h3/b.nav #1":                       noSitePartition,
-	"edge-159-macos/client-hints transport /h3/b.fetch #1":                     noSitePartition,
-	"brave-159-macos/client-hints transport /h3/b.nav #1":                      noSitePartition,
-	"brave-159-macos/client-hints transport /h3/b.fetch #1":                    noSitePartition,
-	"chrome-159-macos/ech sample 1 connection 2: no session offered":           echEarlySpare,
-	"chrome-159-macos/ech sample 2 connection 2: no session offered":           echEarlySpare,
-	"chrome-159-macos/ech sample 3 connection 2: no session offered":           echEarlySpare,
-	"edge-157-windows/client-hints transport /h3/b.nav #1":                     noSitePartition,
-	"edge-157-windows/client-hints transport /h3/b.fetch #1":                   noSitePartition,
-	"brave-157-macos/client-hints transport /h3/b.nav #1":                      noSitePartition,
-	"brave-157-macos/client-hints transport /h3/b.fetch #1":                    noSitePartition,
-	"brave-157-windows/client-hints transport /h3/b.nav #1":                    noSitePartition,
-	"brave-157-windows/client-hints transport /h3/b.fetch #1":                  noSitePartition,
-	"brave-157-linux/client-hints transport /h3/b.nav #1":                      noSitePartition,
-	"brave-157-linux/client-hints transport /h3/b.fetch #1":                    noSitePartition,
-	"firefox-159-macos/client-hints transport /h3/b.nav #1":                    noSitePartition,
-	"firefox-159-macos/client-hints transport /h3/b.fetch #1":                  noSitePartition,
-	"firefox-159-linux/client-hints transport /h3/b.nav #1":                    noSitePartition,
-	"firefox-159-linux/client-hints transport /h3/b.fetch #1":                  noSitePartition,
-	"safari-27-macos/client-hints transport /h3/b.nav #1":                      noSitePartition,
-	"safari-27-macos/client-hints transport /h3/b.fetch #1":                    noSitePartition,
-	"chrome-156-macos/client-hints header list /h3/next.width-img #1":          noWidth,
-	"chrome-156-windows/client-hints header list /h3/next.width-img #1":        noWidth,
-	"chrome-157-linux/client-hints header list /h3/next.width-img #1":          noWidth,
-	"chrome-159-linux/client-hints header list /h3/next.width-img #1":          noWidth,
-	"edge-159-windows/client-hints header list /h3/next.width-img #1":          noWidth,
-	"chrome-159-windows/client-hints header list /h3/next.width-img #1":        noWidth,
-	"chrome-157-macos/client-hints header list /h3/next.width-img #1":          noWidth,
-	"edge-157-macos/client-hints header list /h3/next.width-img #1":            noWidth,
-	"chrome-158-macos/client-hints header list /h3/next.width-img #1":          noWidth,
-	"edge-158-macos/client-hints header list /h3/next.width-img #1":            noWidth,
-	"chrome-158-windows/client-hints header list /h3/next.width-img #1":        noWidth,
-	"edge-158-windows/client-hints header list /h3/next.width-img #1":          noWidth,
-	"chrome-159-macos/client-hints header list /h3/next.width-img #1":          noWidth,
-	"edge-159-macos/client-hints header list /h3/next.width-img #1":            noWidth,
-	"edge-157-windows/client-hints header list /h3/next.width-img #1":          noWidth,
 }
 
 // iosBeacon is the iPhone's beacon gap (h3Gaps).
@@ -1182,32 +1047,45 @@ const firefoxFont = "FontFace loads are no request kind of mimicry's (the kinds 
 
 // gapsFor returns the check compareFeatures skips known gaps with, and a
 // function that fails the test for each of the profile's gaps not seen.
+// Version-independent rules (h3GapRules) apply too, bounded per profile.
 func gapsFor(t *testing.T, name string) (skip func(key string) bool, unused func()) {
 	t.Helper()
 
 	var mu sync.Mutex
 
 	seen := map[string]bool{}
+	rules := gaprule.New(nil, slices.Concat(h3GapRules, h3ExtendedGapRules))
 
 	skip = func(key string) bool {
 		k := name + " " + key
-		if _, ok := h3Gaps[k]; !ok {
-			return false
+		if why, ok := h3Gaps[k]; ok {
+			mu.Lock()
+
+			seen[k] = true
+			mu.Unlock()
+			t.Logf("known gap: %s: %s", key, why)
+
+			return true
 		}
 
-		mu.Lock()
+		if why, ok := rules.Lookup(k); ok {
+			t.Logf("known gap (rule): %s: %s", key, why)
 
-		seen[k] = true
-		mu.Unlock()
-		t.Logf("known gap: %s: %s", key, h3Gaps[k])
+			return true
+		}
 
-		return true
+		return false
 	}
 	unused = func() {
 		for k := range h3Gaps {
 			if strings.HasPrefix(k, name+" ") && !seen[k] {
 				t.Errorf("listed gap %q no longer appears", k)
 			}
+		}
+
+		source, _, _ := strings.Cut(name, "/")
+		for _, err := range rules.ViolationsFor(name, []string{source}) {
+			t.Error(err)
 		}
 	}
 

@@ -447,14 +447,29 @@ func packetNumbers(s *captureSet, e *collector) string {
 // 2 bytes always, unless s pins the connection's "secondInitialLength".
 // With s, a pinned "coalescedOrder" lets a packet go before lower-numbered
 // ones (Chromium's late ACK of the server's Initial, numbered after the
-// Handshake and 1-RTT packets it leads in their datagram).
+// Handshake and 1-RTT packets it leads in their datagram). The
+// version-independent rules apply only to the alwaysLong rule: trying the
+// shared rule first must not let a rule suppress the connections whose
+// longer number made shared_second_long the profile's rule.
 func sharedNumbers(c *conn, alwaysLong bool, s *captureSet) error {
 	next := uint64(1)
 	initials := 0
 
+	gap := func(feature string) bool {
+		if s == nil {
+			return false
+		}
+
+		if feature == "secondInitialLength" && !alwaysLong {
+			return s.pinnedExact(c.at + ": " + feature)
+		}
+
+		return s.gap(c, feature)
+	}
+
 	for _, pk := range c.packets() {
 		if pk.p.PN < next {
-			if s == nil || !s.gap(c, "coalescedOrder") {
+			if !gap("coalescedOrder") {
 				return fmt.Errorf("%s packet %d after %d", pk.p.Type, pk.p.PN, next-1)
 			}
 
@@ -477,7 +492,7 @@ func sharedNumbers(c *conn, alwaysLong bool, s *captureSet) error {
 				want = 2
 			}
 
-			if pk.p.PNLength != want && (s == nil || !s.gap(c, "secondInitialLength")) {
+			if pk.p.PNLength != want && !gap("secondInitialLength") {
 				return fmt.Errorf("second Initial's packet number in %d bytes, not %d", pk.p.PNLength, want)
 			}
 		}

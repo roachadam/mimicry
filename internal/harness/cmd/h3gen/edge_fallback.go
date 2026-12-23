@@ -257,7 +257,7 @@ func (s *edgeSet) fallback(q *profile.QUIC, d *profile.Discovery, e *collector) 
 
 		out.Mode = profile.FallbackRace
 
-		if _, ok := sampleGaps[ev.at+": tcpDelayMs "+ev.label]; ok {
+		if s.set.hasPin(ev.at + ": tcpDelayMs " + ev.label) {
 			pinned = append(pinned, ev)
 			continue
 		}

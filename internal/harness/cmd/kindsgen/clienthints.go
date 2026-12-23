@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/headerorder"
 	"github.com/roachadam/mimicry/profile"
@@ -25,17 +26,39 @@ const hintsNavigation = "/h3/next.nav"
 // and why: the estimate itself moved during the run. The values must
 // still be Chrome's steps within the pinned range, and a pin no value
 // needs is an error.
-var downlinkGaps = map[string]downlinkGap{
-	"chrome-159-linux": {
-		lo:  1.3,
-		hi:  1.75,
-		why: "as chrome-157-linux's, the same range: 1.3 to 1.75 Mbps across the samples, Chrome's network quality estimate moving within a sample (its per-host multiplier is fixed); the centre (1.55) is the profile's estimate",
+var downlinkGaps = map[string]downlinkGap{}
+
+// downlinkGapRules are the recurring downlinkGaps pins, by profile family
+// and platform: Chrome on Linux's network quality estimate moves within a
+// sample (its per-host multiplier is fixed).
+var downlinkGapRules = []struct {
+	profile string
+	gap     downlinkGap
+}{
+	{
+		profile: "chrome-*-linux",
+		gap: downlinkGap{
+			lo:  1.3,
+			hi:  1.75,
+			why: "1.3 to 1.75 Mbps, and www.ch-a.test got both in sample 2: Chrome's per-host multiplier is fixed (0.9 + (hash % 21) * 0.01, content/browser/client_hints/client_hints.cc), so its network quality estimate rose by 30% or more within the sample; the centre (1.55) is still the profile's estimate",
+		},
 	},
-	"chrome-157-linux": {
-		lo:  1.3,
-		hi:  1.75,
-		why: "1.3 to 1.75 Mbps, and www.ch-a.test got both in sample 2: Chrome's per-host multiplier is fixed (0.9 + (hash % 21) * 0.01, content/browser/client_hints/client_hints.cc), so its network quality estimate rose by 30% or more within the sample; the centre (1.55) is still the profile's estimate",
-	},
+}
+
+// downlinkGapFor returns the downlink pin applying to a capture source,
+// exact or by profile family and platform.
+func downlinkGapFor(source string) (downlinkGap, bool) {
+	if g, ok := downlinkGaps[source]; ok {
+		return g, true
+	}
+
+	for _, r := range downlinkGapRules {
+		if gaprule.Match(r.profile, source) {
+			return r.gap, true
+		}
+	}
+
+	return downlinkGap{}, false
 }
 
 // downlinkGap is the range of downlink values (Mbps) a moving estimate
@@ -575,7 +598,7 @@ func checkHints(p *profile.Spec, sent []sentRequest) error {
 		}
 	}
 
-	if _, moved := downlinkGaps[capture.Source(p, server.ClientHints.Name)]; moved && !strayed {
+	if _, moved := downlinkGapFor(capture.Source(p, server.ClientHints.Name)); moved && !strayed {
 		errs = append(errs, errors.New("downlinkGaps pins this profile, but every downlink is within 10% of its estimate: remove the pin"))
 	}
 
@@ -662,7 +685,7 @@ func checkHintValue(p *profile.Spec, name, value string) error {
 			return fmt.Errorf("downlink %q is not a multiple of 0.05 Mbps up to 10", value)
 		}
 
-		gap, moved := downlinkGaps[capture.Source(p, server.ClientHints.Name)]
+		gap, moved := downlinkGapFor(capture.Source(p, server.ClientHints.Name))
 
 		switch {
 		case moved && (mbps < gap.lo-1e-9 || mbps > gap.hi+1e-9):
