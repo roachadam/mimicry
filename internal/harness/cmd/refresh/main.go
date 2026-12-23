@@ -150,7 +150,16 @@ func run() error {
 		cfg.targets = expandBrowsers(*browsers)
 
 		var mini, windows, linux, iphone bool
+
+		seen := map[string]bool{}
+
 		for _, t := range cfg.targets {
+			if seen[t] {
+				return fmt.Errorf("-browser lists %s twice", t)
+			}
+
+			seen[t] = true
+
 			tg, ok := targets[t]
 			if !ok {
 				return fmt.Errorf("-browser %q: one of %s", t, strings.Join(slices.Sorted(maps.Keys(targets)), ", "))
@@ -404,23 +413,70 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 	wg.Wait()
 
 	if !cfg.deriveOnly {
-		// Install: shared profiles/data and go generate, one at a time.
+		// Install: copy each target's profile and captures atomically, then
+		// regenerate profiles/profiles.gen.go once. A failed target rolls
+		// back only its own changes; a failed generate restores all of
+		// them, and nothing is verified against an inconsistent tree.
+		tx, err := newInstallTxn(r.Dir)
+		if err != nil {
+			return err
+		}
+
+		var installed []*outcome
+
 		for _, o := range outcomes {
 			if o.derived == "" {
 				continue
 			}
 
-			if err := r.install(ctx, o.p, o.derived, o.rep); err != nil {
+			cp := tx.checkpoint()
+			if err := r.install(o.p, o.derived, o.rep, tx); err != nil {
+				if rerr := tx.rollback(cp); rerr != nil {
+					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
+				}
+
 				o.fail(err)
 				log.Printf("%s: %v", o.p.Target, err)
 
 				continue
 			}
 
-			o.rep.installed = true
+			installed = append(installed, o)
 		}
 
-		r.verify(ctx, cfg, outcomes)
+		if len(installed) > 0 {
+			if err := r.generateProfiles(ctx, tx); err != nil {
+				if rerr := tx.rollback(0); rerr != nil {
+					log.Printf("rolling back installs: %v", rerr)
+				}
+
+				for _, o := range installed {
+					o.fail(err)
+					log.Printf("%s: %v", o.p.Target, err)
+				}
+
+				installed = nil
+			} else {
+				if err := tx.commit(); err != nil {
+					log.Printf("removing install backup: %v", err)
+				}
+
+				for _, o := range installed {
+					o.rep.installed = true
+					log.Printf("%s: installed %s", o.p.Target, o.p.Name)
+
+					for _, name := range o.rep.deprecated {
+						log.Printf("%s: deprecated %s (more than %d supported %s versions)", o.p.Target, name, supported, o.p.Browser)
+					}
+				}
+			}
+		} else if err := tx.commit(); err != nil {
+			log.Printf("removing install backup: %v", err)
+		}
+
+		if len(installed) > 0 {
+			r.verify(ctx, cfg, outcomes)
+		}
 	}
 
 	for _, o := range outcomes {
@@ -568,7 +624,15 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 
 	for _, o := range outcomes {
 		if len(o.errs) == 0 {
-			fmt.Fprintf(&b, "  %s: PASS\n", o.p.Target)
+			status := "PASS"
+			if o.rep.realcheck != nil {
+				status = "PASS; realcheck ran: see compare.md"
+				if o.rep.tests != nil {
+					status = "PASS (tests); realcheck ran: see compare.md"
+				}
+			}
+
+			fmt.Fprintf(&b, "  %s: %s\n", o.p.Target, status)
 
 			continue
 		}
