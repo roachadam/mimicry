@@ -458,7 +458,10 @@ func (b *Browser) Open(ctx context.Context, t Target, headless bool) (*Session, 
 	}
 
 	if b.warmup > 0 {
-		if err := b.handOff(ctx, s, dir, b.URL(t)); err != nil {
+		// Behind the capture's proxy, or resolving through its DNS (Resolve),
+		// both of which refuse every host but the run's, Brave cannot
+		// download its filter lists: nothing to wait for.
+		if err := b.handOff(ctx, s, dir, b.URL(t), t.Proxy == nil && !t.Resolve); err != nil {
 			_ = s.Close()
 			return nil, err
 		}
@@ -528,7 +531,7 @@ func (b *Browser) exited(s *Session) error {
 
 // handOff waits out the warm-up, then passes url to the running instance by
 // invoking the browser again on the same profile directory.
-func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string) error {
+func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string, shields bool) error {
 	select {
 	case <-time.After(b.warmup):
 	case <-s.done:
@@ -537,7 +540,67 @@ func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string) erro
 		return ctx.Err()
 	}
 
+	// A fresh Brave profile downloads its Shields filter lists as components
+	// after launch, and until the engines have loaded them cross-site
+	// sendBeacon goes out (decision 0067): the download takes a second or two
+	// on some networks and machines, and longer than the warm-up on others,
+	// so wait for the engines rather than for the clock.
+	if b.Name == "brave" && shields {
+		if err := b.waitShields(ctx, s, dir); err != nil {
+			return err
+		}
+	}
+
 	return b.handTo(ctx, dir, url)
+}
+
+// shieldsCaches are the files Brave's Shields writes under a profile's
+// Default/adblock_cache once its two filter engines have loaded: the default
+// engine (Brave Default Adblock Filters) and the additional one (Brave First
+// Party Adblock Filters). AdBlockService writes each after the engine has
+// loaded its filter set, so a file's presence means the rules are in force.
+var shieldsCaches = []string{"engine0.dat", "engine1.dat"}
+
+// shieldsWaitTimeout is how long waitShields waits for a fresh profile's
+// Shield filter lists to load and block cross-site beacons.
+const shieldsWaitTimeout = 30 * time.Second
+
+// waitShields waits until Brave's Shields filter engines have loaded their
+// filter sets for the profile dir, or the browser exits, the context ends,
+// or shieldsWaitTimeout passes.
+func (b *Browser) waitShields(ctx context.Context, s *Session, dir string) error {
+	timeout := time.NewTimer(shieldsWaitTimeout)
+	defer timeout.Stop()
+
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+
+	for !adblockEnginesLoaded(dir) {
+		select {
+		case <-s.done:
+			return b.exited(s)
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timeout.C:
+			return fmt.Errorf("%s: Shields filter lists did not load within %s of the warm-up (no %v in %s)", b.Name, shieldsWaitTimeout, shieldsCaches, filepath.Join(dir, "Default", "adblock_cache"))
+		case <-tick.C:
+		}
+	}
+
+	return nil
+}
+
+// adblockEnginesLoaded reports whether every Shields engine cache in
+// shieldsCaches exists under dir and is not empty.
+func adblockEnginesLoaded(dir string) bool {
+	for _, name := range shieldsCaches {
+		fi, err := os.Stat(filepath.Join(dir, "Default", "adblock_cache", name))
+		if err != nil || fi.Size() == 0 {
+			return false
+		}
+	}
+
+	return true
 }
 
 // Close stops the browser, killing it if it has not exited within five
