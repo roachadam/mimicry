@@ -1037,6 +1037,8 @@ var h3Gaps = map[string]string{
 	"edge-158-macos/rules h3-page.local-roots sample 1 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":       "Edge's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
 	"edge-158-macos/rules h3-page.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1":       "as sample 1 connection 2",
 	"brave-158-macos/rules h3-discovery.local-roots sample 2 connection 2 (www.h3-b.test): packet numbers: Handshake 3 after 5, not one rising counter from 1": "as brave-157-macos's: Brave's late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
+	"brave-158-windows/rules h3-discovery.local-roots sample 1 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":           "as brave-157-windows's: Brave sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long (h3gen's sampleGaps pins the same connection as secondInitialLength)",
+	"edge-158-windows/rules h3-discovery.local-roots sample 3 connection 4 (www.h3-a.test): packet numbers: the second Initial's in 1 bytes, not 2":            "as edge-157-windows's: Edge sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2, so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
 	"edge-157-windows/rules h3-discovery.local-roots sample 2 connection 5 (www.h3-b.test): packet numbers: the second Initial's in 1 bytes, not 2":            "as edge-157-macos's: Edge on Windows sent this resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte, as Chrome does with a token; it put it in 2 bytes in 114 of 123 connections, token or not (1 byte in 9, all with a token), so quic.packetNumbers is shared_second_long; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
 	// Brave's, as Edge's (h3gen's sampleGaps, secondInitialLength and
 	// coalescedOrder).
@@ -1072,6 +1074,14 @@ var h3Gaps = map[string]string{
 	"chrome-158-macos/ech sample 1 connection 2: no session offered":    echEarlySpare,
 	"brave-158-macos/client-hints transport /h3/b.nav #1":               noSitePartition,
 	"brave-158-macos/client-hints transport /h3/b.fetch #1":             noSitePartition,
+	"brave-158-windows/client-hints transport /h3/b.nav #1":             noSitePartition,
+	"brave-158-windows/client-hints transport /h3/b.fetch #1":           noSitePartition,
+	"chrome-158-windows/client-hints transport /h3/b.nav #1":            noSitePartition,
+	"chrome-158-windows/client-hints transport /h3/b.fetch #1":          noSitePartition,
+	"edge-158-windows/client-hints transport /h3/b.nav #1":              noSitePartition,
+	"edge-158-windows/client-hints transport /h3/b.fetch #1":            noSitePartition,
+	"chrome-158-windows/ech sample 2 connection 2: no session offered":  echEarlySpare,
+	"chrome-158-windows/ech sample 3 connection 2: no session offered":  echEarlySpare,
 	"edge-157-windows/client-hints transport /h3/b.nav #1":              noSitePartition,
 	"edge-157-windows/client-hints transport /h3/b.fetch #1":            noSitePartition,
 	"brave-157-macos/client-hints transport /h3/b.nav #1":               noSitePartition,
@@ -1093,6 +1103,8 @@ var h3Gaps = map[string]string{
 	"edge-157-macos/client-hints header list /h3/next.width-img #1":     noWidth,
 	"chrome-158-macos/client-hints header list /h3/next.width-img #1":   noWidth,
 	"edge-158-macos/client-hints header list /h3/next.width-img #1":     noWidth,
+	"chrome-158-windows/client-hints header list /h3/next.width-img #1": noWidth,
+	"edge-158-windows/client-hints header list /h3/next.width-img #1":   noWidth,
 	"edge-157-windows/client-hints header list /h3/next.width-img #1":   noWidth,
 }
 
