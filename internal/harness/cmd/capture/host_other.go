@@ -131,3 +131,9 @@ func describeExecutable(context.Context, *browser.Browser, *preflightBrowser) er
 func preflightPlatform(context.Context, *preflightReport) error {
 	return nil
 }
+
+// restorePoliciesOnly is -restore-policies: nothing to restore here, the
+// browsers trust or read the capture CA in their own profiles.
+func restorePoliciesOnly() error {
+	return nil
+}

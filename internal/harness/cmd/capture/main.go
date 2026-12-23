@@ -109,6 +109,7 @@ func run() error {
 	flag.StringVar(&browser.DataDir, "browser-data", "", "directory for the browsers' throwaway profile directories (default: the system's temporary directory); on Windows both the browser, on the console user's desktop, and this tool use it")
 
 	cleanup := flag.Bool("cleanup", false, "remove what a killed run left and exit: on Windows every capture CA in the machine's Root store, the tool's scheduled tasks, browser processes under -browser-data, and the client identities and their policy entries; on macOS the client identities' keychains (in the search list or not), their policy entries and leftover launchd jobs; everywhere the identities' temporary PKCS#12 files; on Linux it names a client-certificate policy file left for root to remove")
+	restorePolicies := flag.Bool("restore-policies", false, "on Windows: restore absent browser policy values from policy-backup manifests here and in sibling refresh-* directories (never overwriting values set since), then exit")
 	caInstalled := flag.Bool("ca-installed", false, "on Windows: the capture CA is already trusted in the machine's Root store (cmd/refresh trusts it once for its parallel captures); neither add nor remove it in this run")
 	trustCA := flag.Bool("trust-ca", false, "on Windows: trust the capture CA from -ca-dir in the machine's Root store and exit; cmd/refresh does this once before parallel captures and removes it with -cleanup")
 
@@ -124,6 +125,10 @@ func run() error {
 
 	if *cleanup {
 		return cleanUp(browser.DataDir)
+	}
+
+	if *restorePolicies {
+		return restorePoliciesOnly()
 	}
 
 	addr, lan, err := listenAddr(*listenIP)

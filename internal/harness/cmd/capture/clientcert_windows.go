@@ -35,7 +35,8 @@ func clientCertRefusal(*browser.Browser) string {
 // policies after any there.
 func installClientCert(ctx context.Context, b *browser.Browser, p12 string, hosts []string) (func(context.Context) error, error) {
 	// The passphrase goes in a file beside p12, never in the script, which
-	// an error message could show.
+	// an error message could show. addedPath records the thumbprints this
+	// import added even if it fails part way, so cleanup stays scoped.
 	pass := p12 + ".passphrase"
 	if err := os.WriteFile(pass, []byte(clientcert.Password), 0o600); err != nil {
 		return nil, err
@@ -45,12 +46,22 @@ func installClientCert(ctx context.Context, b *browser.Browser, p12 string, host
 		_ = os.Remove(pass)
 	}()
 
+	addedPath := p12 + ".added"
+
+	defer func() {
+		_ = os.Remove(addedPath)
+	}()
+
 	script := `$stores = @('Cert:\CurrentUser\My', 'Cert:\CurrentUser\CA')
 $ca = ` + browser.PSQuote("CN="+clientcert.CACommonName) + `
 $before = @($stores | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue } | Where-Object { $_.Issuer -eq $ca -or $_.Subject -eq $ca } | ForEach-Object { $_.Thumbprint })
 $p = ConvertTo-SecureString -String (Get-Content -Raw -LiteralPath ` + browser.PSQuote(pass) + `) -AsPlainText -Force
-Import-PfxCertificate -FilePath ` + browser.PSQuote(p12) + ` -CertStoreLocation Cert:\CurrentUser\My -Password $p | Out-Null
+$importErr = ''
+try { Import-PfxCertificate -FilePath ` + browser.PSQuote(p12) + ` -CertStoreLocation Cert:\CurrentUser\My -Password $p | Out-Null }
+catch { $importErr = $_.Exception.Message }
 $added = @($stores | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue } | Where-Object { $_.Issuer -eq $ca -or $_.Subject -eq $ca } | ForEach-Object { $_.Thumbprint } | Where-Object { $before -notcontains $_ })
+Set-Content -LiteralPath ` + browser.PSQuote(addedPath) + ` -Value ($added -join ',') -Encoding ASCII
+if ($importErr) { [Console]::Out.WriteLine("IMPORT-ERROR: " + $importErr); exit 0 }
 `
 
 	if key, ok := autoSelectKeys[b.Name]; ok && capture.Chromium(b.Name) {
@@ -71,20 +82,26 @@ foreach ($e in @(` + strings.Join(quoted, ", ") + `)) {
 `
 	}
 
-	script += "\n($added -join ',')\n"
-
 	out, err := browser.PowerShell(ctx, script)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("importing the client identity: %w", err), removeClientCerts(context.WithoutCancel(ctx)))
-	}
 
-	thumbs := strings.FieldsFunc(out, func(r rune) bool {
+	added, _ := os.ReadFile(addedPath)
+	thumbs := strings.FieldsFunc(string(added), func(r rune) bool {
 		return r == ',' || r == '\n' || r == '\r' || r == ' '
 	})
 
-	return func(ctx context.Context) error {
+	cleanup := func(ctx context.Context) error {
 		return removeClientCertsFor(ctx, thumbs)
-	}, nil
+	}
+
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("importing the client identity: %w", err), cleanup(context.WithoutCancel(ctx)))
+	}
+
+	if msg, ok := strings.CutPrefix(strings.TrimSpace(out), "IMPORT-ERROR: "); ok {
+		return nil, errors.Join(fmt.Errorf("importing the client identity: %s", msg), cleanup(context.WithoutCancel(ctx)))
+	}
+
+	return cleanup, nil
 }
 
 // removeClientCerts removes every identity a run's client CA issued, and

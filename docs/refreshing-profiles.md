@@ -248,20 +248,25 @@ PC's browsers capture together in quick mode.
 
 Browser policies apply to the captured browser too, throwaway profile or
 not, so the browsers must run on their defaults. Refresh sets aside the
-known capture-breaking values automatically: before capturing it exports
-the Chrome, Edge and Brave policy keys (`HKLM` and `HKCU`
-`SOFTWARE\Policies\Google\Chrome`, `Microsoft\Edge`,
-`BraveSoftware\Brave`) to `policy-backup` in the run directory and removes
-`DnsOverHttpsMode`, `DnsOverHttpsTemplates` and `ConfigureDoNotTrack`
-from them (other values, such as Edge's `HideFirstRunExperience`, stay),
-restores the exported keys in cleanup, and a later run restores any
-backup left un-restored by a hard-killed run. Check other policies under
-`HKLM\SOFTWARE\Policies` and `HKCU\SOFTWARE\Policies` before a run:
-telemetry switches change nothing on the wire, but others do. Edge's
-`ConfigureDoNotTrack` made it send `dnt: 1` on every request but its first
-few (decision 0059), and its `DnsOverHttpsMode` overrides the secure DNS
-the `ech` scenario sets; if cleanup cannot restore them, the backup stays
-in `policy-backup` for `reg import` by hand.
+known capture-breaking values automatically: before capturing it records
+exactly the values it removes (`DnsOverHttpsMode`, `DnsOverHttpsTemplates`
+and `ConfigureDoNotTrack`) with their key, name, type and data in
+`policy-backup\manifest.json` under the run directory, keeps a full-key
+`reg export` beside it only as a forensic copy (never imported
+automatically), and removes those values from the Chrome, Edge and Brave
+keys (`HKLM` and `HKCU` `SOFTWARE\Policies\Google\Chrome`,
+`Microsoft\Edge`, `BraveSoftware\Brave`); other values, such as Edge's
+`HideFirstRunExperience`, stay. Cleanup writes each manifest value back
+only if it is still absent (a value set since is left alone) and marks the
+manifest restored, and a later run restores manifests left by a
+hard-killed run, oldest first, skipping runs still active. Check other
+policies under `HKLM\SOFTWARE\Policies` and `HKCU\SOFTWARE\Policies`
+before a run: telemetry switches change nothing on the wire, but others
+do. Edge's `ConfigureDoNotTrack` made it send `dnt: 1` on every request
+but its first few (decision 0059), and its `DnsOverHttpsMode` overrides the
+secure DNS the `ech` scenario sets; if cleanup cannot restore them, the
+manifest stays in `policy-backup` for `capture -restore-policies` or by
+hand.
 
 The fetched builds run from `%USERPROFILE%\mimicry-capture\browsers\`,
 unpacked from their installers as those lay them out (`chrome.exe` beside

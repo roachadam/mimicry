@@ -146,3 +146,9 @@ func preflightPlatform(_ context.Context, r *preflightReport) error {
 
 	return nil
 }
+
+// restorePoliciesOnly is -restore-policies: nothing to restore here, the
+// browsers trust or read the capture CA in their own profiles.
+func restorePoliciesOnly() error {
+	return nil
+}

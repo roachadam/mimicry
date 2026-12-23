@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/browser"
@@ -238,25 +239,23 @@ func cleanUp(dataDir string) error {
 	return errors.Join(err, removeClientCerts(ctx))
 }
 
-// restorePolicyBackups imports the un-restored browser policy .reg exports
-// left under this run's directory or its refresh-* siblings by a killed
-// refresh run, marking each imported one .restored so it is never imported
-// twice.
+// restorePolicyBackups restores absent browser policy values from
+// policy-backup manifests under this run directory and its refresh-*
+// siblings, oldest first, skipping active runs. Each manifest is renamed
+// .restored; the forensic .reg exports are never imported.
 func restorePolicyBackups(ctx context.Context) ([]string, error) {
 	var (
-		done []string
-		errs []error
-		seen = map[string]bool{}
+		manifests []string
+		seen      = map[string]bool{}
 	)
 
 	for _, pattern := range []string{
-		filepath.Join("policy-backup", "*.reg"),
-		filepath.Join("..", "refresh-*", "policy-backup", "*.reg"),
+		filepath.Join("policy-backup", "manifest.json"),
+		filepath.Join("..", "refresh-*", "policy-backup", "manifest.json"),
 	} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
-			errs = append(errs, err)
-			continue
+			return nil, err
 		}
 
 		for _, f := range files {
@@ -271,22 +270,118 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 
 			seen[abs] = true
 
-			if out, err := exec.CommandContext(ctx, "reg.exe", "import", abs).CombinedOutput(); err != nil { //nolint:gosec // our own backup file
-				errs = append(errs, fmt.Errorf("restoring browser policies from %s: %w: %s", abs, err, strings.TrimSpace(string(out))))
+			runDir := filepath.Dir(filepath.Dir(abs))
+			if _, err := os.Stat(filepath.Join(runDir, activeMarker)); err == nil {
 				continue
 			}
 
-			if err := os.Rename(abs, abs+".restored"); err != nil {
-				errs = append(errs, fmt.Errorf("marking restored browser policies %s: %w", abs, err))
-				continue
-			}
-
-			done = append(done, "restored browser policies from "+abs)
+			manifests = append(manifests, abs)
 		}
 	}
 
-	return done, errors.Join(errs...)
+	sort.Slice(manifests, func(i, j int) bool {
+		di := filepath.Base(filepath.Dir(filepath.Dir(manifests[i])))
+		dj := filepath.Base(filepath.Dir(filepath.Dir(manifests[j])))
+
+		return di < dj
+	})
+
+	if len(manifests) == 0 {
+		return nil, nil
+	}
+
+	quoted := make([]string, len(manifests))
+	for i, m := range manifests {
+		quoted[i] = browser.PSQuote(m)
+	}
+
+	script := "$restoreFailed = $false\n" + psRestoreManifestFunc + `
+foreach ($m in @(` + strings.Join(quoted, ", ") + `)) {
+  if (Test-Path -LiteralPath $m) { Restore-Manifest $m }
 }
+if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
+`
+
+	out, err := browser.PowerShell(ctx, script)
+	if err != nil {
+		return nil, fmt.Errorf("restoring browser policies: %w", err)
+	}
+
+	var (
+		done  []string
+		faild bool
+	)
+
+	for line := range strings.SplitSeq(out, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		if line == "RESTORE-FAILED" {
+			faild = true
+
+			continue
+		}
+
+		done = append(done, line)
+	}
+
+	if faild {
+		return done, fmt.Errorf("restoring browser policies failed: %s", out)
+	}
+
+	return done, nil
+}
+
+// restorePoliciesOnly is -restore-policies: restore absent browser policy
+// values from manifests here and in sibling refresh-* directories.
+func restorePoliciesOnly() error {
+	done, err := restorePolicyBackups(context.Background())
+	for _, d := range done {
+		log.Print(d)
+	}
+
+	return err
+}
+
+// activeMarker is the file an active refresh run writes in its working
+// directory; recovery skips directories that still have it.
+const activeMarker = ".active-run"
+
+// psRestoreManifestFunc writes back every manifest entry whose value is
+// absent, leaving values the user set since alone, and renames the manifest
+// .restored. It sets $script:restoreFailed on failure.
+const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) {
+  $failed = $false
+  try { $m = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json }
+  catch { [Console]::Out.WriteLine("reading $manifestPath failed: $($_.Exception.Message)"); $script:restoreFailed = $true; return }
+  foreach ($e in @($m.entries)) {
+    $hive = if ($e.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $sub = $e.key.Substring(5)
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+    $key = $base.OpenSubKey($sub, $true)
+    if ($null -eq $key) { $key = $base.CreateSubKey($sub) }
+    if ($null -eq $key) { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: cannot open key"); $failed = $true; continue }
+    if ($key.GetValueNames() -contains $e.name) { $key.Close(); $base.Close(); continue }
+    $kind = [Microsoft.Win32.RegistryValueKind]$e.kind
+    $data = $e.data
+    switch ($e.kind) {
+      'DWord' { $data = [int]$e.data }
+      'QWord' { $data = [long]$e.data }
+      'String' { $data = [string]$e.data }
+      'ExpandString' { $data = [string]$e.data }
+      'MultiString' { $data = [string[]]@($e.data) }
+    }
+    try { $key.SetValue($e.name, $data, $kind) }
+    catch { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)"); $failed = $true }
+    $key.Close()
+    $base.Close()
+  }
+  if ($failed) { $script:restoreFailed = $true; return }
+  Move-Item -LiteralPath $manifestPath -Destination ($manifestPath + '.restored') -Force
+  [Console]::Out.WriteLine("restored browser policies from $manifestPath")
+}`
 
 // startDNSStub starts nothing on Windows: only Safari needs the stub, and
 // Chrome, Edge, Brave and Firefox map the capture hosts themselves. Serving a

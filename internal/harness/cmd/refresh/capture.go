@@ -99,6 +99,10 @@ func (r *refreshRun) prepareWindows(ctx context.Context) error {
 			return err
 		}
 
+		if err := m.markActive(ctx); err != nil {
+			return err
+		}
+
 		if err := m.setAsidePolicies(ctx); err != nil {
 			return err
 		}

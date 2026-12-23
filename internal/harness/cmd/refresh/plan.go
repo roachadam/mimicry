@@ -390,7 +390,7 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 			return err
 		}
 
-		if m.windows {
+		if m.windows && !cfg.dryRun {
 			if err := m.recoverPolicies(ctx); err != nil {
 				return err
 			}
@@ -801,7 +801,7 @@ func (r *refreshRun) checkWindows(p *plan, rep *preflightReport) {
 
 	p.Manual = append(p.Manual,
 		fmt.Sprintf("%s logged in at %s's screen and the PC left alone: capture opens a visible %s on that desktop through a one-shot scheduled task (never headless), so an ssh session's own desktop is never used", rep.User, m, p.Browser),
-		fmt.Sprintf("refresh sets aside %s's capture-breaking Chrome, Edge and Brave policy values (DnsOverHttpsMode, DnsOverHttpsTemplates, ConfigureDoNotTrack; the HKLM and HKCU keys under SOFTWARE\\Policies\\{Google\\Chrome,Microsoft\\Edge,BraveSoftware\\Brave} are exported to policy-backup in its working directory and restored by cleanup even after an interrupt, and a later run restores any left un-restored), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
+		fmt.Sprintf("refresh sets aside %s's capture-breaking Chrome, Edge and Brave policy values (DnsOverHttpsMode, DnsOverHttpsTemplates, ConfigureDoNotTrack; it records exactly those values in policy-backup\\manifest.json and keeps a forensic reg export, never imported automatically; cleanup writes back only values still absent, and a later run restores manifests left by a hard-killed run), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
 		fmt.Sprintf("%s: no hosts file or DNS change on %s", hosts, m))
 }
 
