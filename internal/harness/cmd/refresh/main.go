@@ -44,6 +44,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -92,7 +93,7 @@ func run() error {
 		versions: map[string]string{},
 	}
 
-	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen)")
+	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen), or all (every desktop target at once: Chrome, Edge, Brave and Firefox on -mini, -windows and -linux, plus Safari on the mini; safari is dropped from all when safari-mini is present, since both map to the same profile)")
 
 	flag.StringVar(&cfg.mode, "mode", modeQuick, "quick (the fingerprint layer; the rest inherited from the previous version) or full (every scenario and replay)")
 	flag.StringVar(&cfg.mini, "mini", "", "your ssh alias for the second Mac (chrome, firefox, edge, brave, safari-mini)")
@@ -146,14 +147,31 @@ func run() error {
 	}
 
 	if *browsers != "" {
-		cfg.targets = strings.Split(*browsers, ",")
+		cfg.targets = expandBrowsers(*browsers)
 
 		var mini, windows, linux, iphone bool
+
+		seen := map[string]bool{}
+		seenProfile := map[string]string{}
+
 		for _, t := range cfg.targets {
+			if seen[t] {
+				return fmt.Errorf("-browser lists %s twice", t)
+			}
+
+			seen[t] = true
+
 			tg, ok := targets[t]
 			if !ok {
 				return fmt.Errorf("-browser %q: one of %s", t, strings.Join(slices.Sorted(maps.Keys(targets)), ", "))
 			}
+
+			key := tg.browser + "/" + tg.platform()
+			if prev := seenProfile[key]; prev != "" {
+				return fmt.Errorf("-browser names %s and %s, which both target %s-%s profiles", prev, t, tg.browser, tg.platform())
+			}
+
+			seenProfile[key] = t
 
 			mini = mini || tg.remote == remoteMini
 			windows = windows || tg.remote == remoteWindows
@@ -366,17 +384,280 @@ func lanIPv4(s string) bool {
 	return err == nil && a.Is4() && !a.IsLoopback() && !a.IsUnspecified()
 }
 
-// finish derives, installs, verifies and reports each staged profile, one
-// at a time: they share profiles/data and go generate.
+// finish derives, installs, verifies and reports each staged profile:
+// derive runs every target at once (each in its own staging directory),
+// install runs one target at a time because they share profiles/data and
+// go generate, tests run every installed target at once (go test's own
+// package parallelism), and realcheck takes one machine's screen at a
+// time. One summary at the end says whether each target passed or why it
+// did not.
 func (r *refreshRun) finish(ctx context.Context, cfg config) error {
-	var failed []string
-	for _, p := range r.Plans {
-		if err := r.finishPlan(ctx, cfg, p); err != nil {
-			log.Printf("%s: %v", p.Target, err)
-
-			failed = append(failed, p.Target)
+	outcomes := make([]*outcome, len(r.Plans))
+	for i, p := range r.Plans {
+		outcomes[i] = &outcome{
+			p:   p,
+			rep: &report{plan: p, run: r},
 		}
 	}
+
+	// Derive: generators write only into each target's own staging
+	// directory, so every target derives at once.
+	var wg sync.WaitGroup
+	for _, o := range outcomes {
+		wg.Go(func() {
+			d, err := r.derive(ctx, o.p, o.rep)
+			if err != nil {
+				o.fail(err)
+				log.Printf("%s: %v", o.p.Target, err)
+
+				return
+			}
+
+			o.derived = d
+			o.rep.derived = d
+		})
+	}
+
+	wg.Wait()
+
+	if !cfg.deriveOnly {
+		// Install: copy each target's profile and captures atomically, then
+		// regenerate profiles/profiles.gen.go once. A failed target rolls
+		// back only its own changes; a failed generate restores all of
+		// them, and nothing is verified against an inconsistent tree.
+		tx, err := newInstallTxn(r.Dir)
+		if err != nil {
+			return err
+		}
+
+		var installed []*outcome
+
+		for _, o := range outcomes {
+			if o.derived == "" {
+				continue
+			}
+
+			cp := tx.checkpoint()
+			if err := r.install(o.p, o.derived, o.rep, tx); err != nil {
+				if rerr := tx.rollback(cp); rerr != nil {
+					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
+				}
+
+				o.fail(err)
+				log.Printf("%s: %v", o.p.Target, err)
+
+				continue
+			}
+
+			installed = append(installed, o)
+		}
+
+		if len(installed) > 0 {
+			if err := r.generateProfiles(ctx, tx); err != nil {
+				if rerr := tx.rollback(0); rerr != nil {
+					log.Printf("rolling back installs: %v", rerr)
+				}
+
+				for _, o := range installed {
+					o.fail(err)
+					log.Printf("%s: %v", o.p.Target, err)
+				}
+
+				installed = nil
+			} else {
+				if err := tx.commit(); err != nil {
+					log.Printf("removing install backup: %v", err)
+				}
+
+				for _, o := range installed {
+					o.rep.installed = true
+					log.Printf("%s: installed %s", o.p.Target, o.p.Name)
+
+					for _, name := range o.rep.deprecated {
+						log.Printf("%s: deprecated %s (more than %d supported %s versions)", o.p.Target, name, supported, o.p.Browser)
+					}
+				}
+			}
+		} else if err := tx.commit(); err != nil {
+			log.Printf("removing install backup: %v", err)
+		}
+
+		if len(installed) > 0 {
+			r.verify(ctx, cfg, outcomes)
+		}
+	}
+
+	for _, o := range outcomes {
+		if o.derived == "" {
+			continue
+		}
+
+		path, err := o.rep.write()
+		if err != nil {
+			o.fail(err)
+			log.Printf("%s: %v", o.p.Target, err)
+
+			continue
+		}
+
+		log.Printf("%s: report in %s", o.p.Target, path)
+	}
+
+	return r.summary(outcomes)
+}
+
+// outcome is one target's progress through finish.
+type outcome struct {
+	p       *plan
+	rep     *report
+	derived string
+	errs    []error
+}
+
+func (o *outcome) fail(err error) {
+	o.errs = append(o.errs, err)
+}
+
+// verify runs tests for every installed target at once and realcheck on
+// each machine's screen in turn. The realcheck binary is built once per
+// GOOS and copied once per machine while that machine's first target takes
+// its turn.
+func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome) {
+	var (
+		prepMu  sync.Mutex
+		bins    = map[string]string{}
+		puted   = map[string]bool{}
+		prepErr = map[string]error{}
+
+		rcMu    sync.Mutex
+		rcLocks = map[string]*sync.Mutex{}
+	)
+
+	realcheckBin := func(m *machine) error {
+		prepMu.Lock()
+		defer prepMu.Unlock()
+
+		if err := prepErr[m.String()]; err != nil {
+			return err
+		}
+
+		goos := m.goos()
+		bin, ok := bins[goos]
+
+		if !ok {
+			var err error
+			if bin, err = build(ctx, r.Dir, "realcheck", goos); err != nil {
+				prepErr[m.String()] = err
+				return err
+			}
+
+			bins[goos] = bin
+		}
+
+		if !puted[m.String()] {
+			if err := m.put(ctx, bin); err != nil {
+				prepErr[m.String()] = err
+				return err
+			}
+
+			puted[m.String()] = true
+		}
+
+		return nil
+	}
+	screenLock := func(host string) *sync.Mutex {
+		rcMu.Lock()
+		defer rcMu.Unlock()
+
+		if rcLocks[host] == nil {
+			rcLocks[host] = new(sync.Mutex)
+		}
+
+		return rcLocks[host]
+	}
+
+	var wg sync.WaitGroup
+	for _, o := range outcomes {
+		if !o.rep.installed {
+			continue
+		}
+
+		wg.Go(func() {
+			if cfg.verify {
+				o.rep.tests = r.runTests(ctx, o.p)
+				if o.rep.tests.err != nil {
+					o.fail(fmt.Errorf("tests failed: %w", o.rep.tests.err))
+					log.Printf("%s: tests failed: %v", o.p.Target, o.rep.tests.err)
+				}
+			}
+
+			// realcheck drives the browsers on this Mac, not the iPhone's.
+			if cfg.realcheck && o.p.Platform != platformIOS {
+				m := r.machine(o.p)
+
+				if err := realcheckBin(m); err != nil {
+					o.rep.realcheck = &result{err: err}
+					o.fail(fmt.Errorf("realcheck: %w", err))
+					log.Printf("%s: realcheck: %v", o.p.Target, err)
+
+					return
+				}
+
+				l := screenLock(m.host)
+				l.Lock()
+
+				o.rep.realcheck = r.runRealcheck(ctx, o.p)
+				l.Unlock()
+
+				if o.rep.realcheck.err != nil {
+					o.fail(fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
+					log.Printf("%s: realcheck failed: %v", o.p.Target, o.rep.realcheck.err)
+				}
+			}
+		})
+	}
+
+	wg.Wait()
+}
+
+// summary prints and writes summary.txt: each target's pass, or the
+// refusals, install or test failures it hit.
+func (r *refreshRun) summary(outcomes []*outcome) error {
+	var (
+		b      strings.Builder
+		failed []string
+	)
+
+	fmt.Fprintf(&b, "Refresh summary (staging %s):\n", r.Dir)
+
+	for _, o := range outcomes {
+		if len(o.errs) == 0 {
+			status := "PASS"
+			switch {
+			case o.rep.tests != nil && o.rep.realcheck != nil:
+				status = "PASS (tests); realcheck ran: see compare.md"
+			case o.rep.tests != nil:
+				status = "PASS (tests)"
+			case o.rep.realcheck != nil:
+				status = "PASS; realcheck ran: see compare.md"
+			}
+
+			fmt.Fprintf(&b, "  %s: %s\n", o.p.Target, status)
+
+			continue
+		}
+
+		failed = append(failed, o.p.Target)
+		fmt.Fprintf(&b, "  %s: FAIL: %s\n", o.p.Target, strings.ReplaceAll(errors.Join(o.errs...).Error(), "\n", "\n      "))
+	}
+
+	path := filepath.Join(r.Dir, "summary.txt")
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		return err
+	}
+
+	fmt.Print(b.String())
+	log.Printf("summary in %s", path)
 
 	if len(failed) > 0 {
 		return fmt.Errorf("failed: %s (staged in %s; fix and run -resume %s)", strings.Join(failed, ", "), r.Dir, r.Dir)
@@ -385,44 +666,32 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 	return nil
 }
 
-func (r *refreshRun) finishPlan(ctx context.Context, cfg config, p *plan) error {
-	rep := &report{
-		plan: p,
-		run:  r,
-	}
+// allTargets is -browser all: every browser on every desktop platform at
+// once (Chrome, Edge, Brave and Firefox on the mini, the Windows PC and
+// Linux, plus Safari on the mini; expandBrowsers drops safari when
+// safari-mini is present, since both map to the same profile). The
+// iPhone's browsers need -listen and someone holding the phone, so -browser
+// names them.
+var allTargets = []string{
+	"chrome", "firefox", "edge", "brave",
+	"chrome-windows", "firefox-windows", "edge-windows", "brave-windows",
+	"chrome-linux", "firefox-linux", "brave-linux",
+	"safari", "safari-mini",
+}
 
-	derived, err := r.derive(ctx, p, rep)
-	if err != nil {
-		return err
-	}
-
-	rep.derived = derived
-	if !cfg.deriveOnly {
-		if err := r.install(ctx, p, derived, rep); err != nil {
-			return err
+// expandBrowsers is -browser's value as target names: allTargets for
+// "all", otherwise the comma-separated names.
+func expandBrowsers(s string) []string {
+	if s == "all" {
+		out := slices.Clone(allTargets)
+		if slices.Contains(out, "safari-mini") {
+			out = slices.DeleteFunc(out, func(name string) bool {
+				return name == "safari"
+			})
 		}
 
-		rep.installed = true
-		if cfg.verify {
-			rep.tests = r.runTests(ctx, p)
-		}
-
-		// realcheck drives the browsers on this Mac, not the iPhone's.
-		if cfg.realcheck && p.Platform != platformIOS {
-			rep.realcheck = r.runRealcheck(ctx, p)
-		}
+		return out
 	}
 
-	path, err := rep.write()
-	if err != nil {
-		return err
-	}
-
-	log.Printf("%s: report in %s", p.Target, path)
-
-	if rep.tests != nil && rep.tests.err != nil {
-		return fmt.Errorf("tests failed: %w", rep.tests.err)
-	}
-
-	return nil
+	return strings.Split(s, ",")
 }

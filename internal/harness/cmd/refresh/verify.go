@@ -120,8 +120,8 @@ var ipv4 = regexp.MustCompile(`\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b`)
 
 // runRealcheck runs cmd/realcheck where p's browser runs: the browser and
 // the new profile against the echo endpoints and the protected sites. It
-// takes over that machine's screen for a few minutes. Built after install,
-// so the profile is built in.
+// takes over that machine's screen for a few minutes. finish builds the
+// binary once per GOOS and copies it once per machine before calling it.
 func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 	m := r.machine(p)
 	local := filepath.Join(r.Dir, p.Target, "realcheck")
@@ -140,17 +140,6 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 	defer func() {
 		res.duration = time.Since(start)
 	}()
-
-	bin, err := build(ctx, r.Dir, "realcheck", m.goos())
-	if err != nil {
-		res.err = err
-		return res
-	}
-
-	if err := m.put(ctx, bin); err != nil {
-		res.err = err
-		return res
-	}
 
 	log.Printf("%s: realcheck on %s (takes over its screen for a few minutes)", p.Target, m)
 

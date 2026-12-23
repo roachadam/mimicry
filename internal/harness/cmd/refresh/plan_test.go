@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -316,5 +318,127 @@ func TestSplitAliases(t *testing.T) {
 		if got := splitAliases(tc.in); !slices.Equal(got, tc.want) {
 			t.Errorf("splitAliases(%q) = %v, want %v", tc.in, got, tc.want)
 		}
+	}
+}
+
+// -browser all names every desktop target and no iPhone target; every name
+// is a known target and appears once.
+func TestExpandBrowsersAll(t *testing.T) {
+	got := expandBrowsers("all")
+
+	seen := map[string]bool{}
+	for _, name := range got {
+		if seen[name] {
+			t.Errorf("%s appears twice", name)
+		}
+
+		seen[name] = true
+
+		tg, ok := targets[name]
+		if !ok {
+			t.Errorf("%s is not a known target", name)
+
+			continue
+		}
+
+		if tg.platform() == platformIOS {
+			t.Errorf("%s is an iPhone target", name)
+		}
+	}
+
+	for _, want := range []string{"chrome", "firefox", "edge", "brave", "chrome-windows", "firefox-windows", "edge-windows", "brave-windows", "chrome-linux", "firefox-linux", "brave-linux", "safari-mini"} {
+		if !seen[want] {
+			t.Errorf("missing %s", want)
+		}
+	}
+
+	if seen["safari"] {
+		t.Error("all includes safari alongside safari-mini, which map to the same profile")
+	}
+
+	if gotSingle := expandBrowsers("chrome,brave-windows"); !slices.Equal(gotSingle, []string{"chrome", "brave-windows"}) {
+		t.Errorf("expandBrowsers(chrome,brave-windows) = %v", gotSingle)
+	}
+}
+
+// A target's install records what it changes before doing so: rolling it
+// back restores overwritten and removed files and deletes the ones it
+// created, leaving earlier targets' changes alone.
+func TestInstallTxnRollback(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "profile.json")
+	removed := filepath.Join(dir, "old.json")
+	added := filepath.Join(dir, "new.json")
+	other := filepath.Join(dir, "other.json")
+
+	for path, content := range map[string]string{
+		target:  "old profile",
+		removed: "old capture",
+		other:   "other target",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tx, err := newInstallTxn(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		_ = tx.commit()
+	}()
+
+	src := filepath.Join(dir, "src.json")
+	if err := os.WriteFile(src, []byte("new profile"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cp := tx.checkpoint()
+
+	if err := tx.copy(src, target); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tx.copy(src, added); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tx.remove(removed); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tx.copy(src, other); err != nil {
+		t.Fatal(err)
+	}
+
+	otherCP := tx.checkpoint()
+
+	if err := tx.copy(src, added); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tx.rollback(cp); err != nil {
+		t.Fatal(err)
+	}
+
+	if otherCP == 0 {
+		t.Fatal("checkpoint did not advance")
+	}
+
+	for path, want := range map[string]string{
+		target:  "old profile",
+		removed: "old capture",
+		other:   "other target",
+	} {
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != want {
+			t.Errorf("%s = %q, %v; want %q", path, got, err, want)
+		}
+	}
+
+	if _, err := os.Stat(added); !os.IsNotExist(err) {
+		t.Errorf("created file still exists: %v", err)
 	}
 }
