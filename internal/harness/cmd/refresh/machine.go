@@ -642,16 +642,15 @@ func (m *machine) setAsidePolicies(ctx context.Context) error {
 
 	var script strings.Builder
 	script.WriteString(m.psDir())
-	script.WriteString("$backup = Join-Path $d " + psQuote(policyBackup) + "\n")
+	fmt.Fprintf(&script, "$backup = Join-Path $d %s\n", psQuote(policyBackup))
 	script.WriteString("New-Item -ItemType Directory -Force -Path $backup | Out-Null\n")
-	script.WriteString("$values = @(" + strings.Join(func() []string {
-		quoted := make([]string, len(policyValues))
-		for i, v := range policyValues {
-			quoted[i] = psQuote(v)
-		}
 
-		return quoted
-	}(), ", ") + ")\n")
+	quoted := make([]string, len(policyValues))
+	for i, v := range policyValues {
+		quoted[i] = psQuote(v)
+	}
+
+	fmt.Fprintf(&script, "$values = @(%s)\n", strings.Join(quoted, ", "))
 	script.WriteString("$keys = @(\n")
 
 	for _, k := range policyKeys {
