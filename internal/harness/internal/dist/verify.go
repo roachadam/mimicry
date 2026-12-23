@@ -2,6 +2,8 @@ package dist
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/base64"
 	"fmt"
 	"io/fs"
 	"os"
@@ -21,13 +23,13 @@ var macTeams = map[string]string{
 	Firefox: "43AQ936H96",
 }
 
-// windowsSigners are what the subject of each vendor's Authenticode
-// signing certificate holds: its organization.
+// windowsSigners are the Organization in each vendor's Authenticode
+// signing certificate's subject.
 var windowsSigners = map[string]string{
-	Chrome:  "O=Google LLC",
-	Edge:    "O=Microsoft Corporation",
+	Chrome:  "Google LLC",
+	Edge:    "Microsoft Corporation",
 	Brave:   "Brave Software, Inc.",
-	Firefox: "O=Mozilla Corporation",
+	Firefox: "Mozilla Corporation",
 }
 
 // teamIdentifier is the signing team in codesign -d's description.
@@ -76,7 +78,9 @@ func verify(ctx context.Context, r *Release, app string) error {
 	case "windows":
 		lit := "'" + strings.ReplaceAll(app, "'", "''") + "'"
 		script := "$s = Get-AuthenticodeSignature -LiteralPath " + lit + "\n" +
-			"$s.Status.ToString()\n$s.SignerCertificate.Subject\n(Get-Item -LiteralPath " + lit + ").VersionInfo.ProductVersion"
+			"$s.Status.ToString()\n" +
+			"if ($s.SignerCertificate) { [Convert]::ToBase64String($s.SignerCertificate.RawData) } else { '' }\n" +
+			"(Get-Item -LiteralPath " + lit + ").VersionInfo.ProductVersion"
 
 		out, err := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script).Output() //nolint:gosec // the path is quoted as a PowerShell literal
 		if err != nil {
@@ -84,8 +88,12 @@ func verify(ctx context.Context, r *Release, app string) error {
 		}
 
 		lines := strings.Split(strings.ReplaceAll(strings.TrimSpace(string(out)), "\r", ""), "\n")
-		if len(lines) != 3 || lines[0] != "Valid" || !strings.Contains(lines[1], windowsSigners[r.Browser]) {
+		if len(lines) != 3 || lines[0] != "Valid" {
 			return fmt.Errorf("an Authenticode signature %q, want Valid by %s", lines, windowsSigners[r.Browser])
+		}
+
+		if err := checkWindowsSigner(lines[1], windowsSigners[r.Browser]); err != nil {
+			return fmt.Errorf("an Authenticode signature %q, want Valid by %s: %w", lines, windowsSigners[r.Browser], err)
 		}
 
 		version = lines[2]
@@ -103,6 +111,26 @@ func verify(ctx context.Context, r *Release, app string) error {
 	// (159.1.101.63); the others their version alone.
 	if !strings.Contains(version, r.Version) {
 		return fmt.Errorf("reports version %q, not %s", strings.TrimSpace(version), r.Version)
+	}
+
+	return nil
+}
+
+// checkWindowsSigner requires the base64 DER signer certificate's subject
+// to name want as its only organization.
+func checkWindowsSigner(b64, want string) error {
+	der, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
+	if err != nil {
+		return fmt.Errorf("signer certificate: %w", err)
+	}
+
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return fmt.Errorf("signer certificate: %w", err)
+	}
+
+	if len(cert.Subject.Organization) != 1 || cert.Subject.Organization[0] != want {
+		return fmt.Errorf("signed by %q, not %s", cert.Subject.Organization, want)
 	}
 
 	return nil

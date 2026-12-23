@@ -301,7 +301,7 @@ func unpackDeb(ctx context.Context, r *Release, file, dst string) (string, error
 		return "", fmt.Errorf("%s: %w", launcher, errNotFound)
 	}
 
-	if err := os.Remove(filepath.Join(filepath.Dir(found), "chrome-sandbox")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := dropSandbox(filepath.Dir(found)); err != nil {
 		return "", err
 	}
 
@@ -310,6 +310,16 @@ func unpackDeb(ctx context.Context, r *Release, file, dst string) (string, error
 	}
 
 	return filepath.Join(r.Browser, filepath.Base(found)), nil
+}
+
+// dropSandbox removes chrome-sandbox from the launcher's directory, if it
+// is there.
+func dropSandbox(dir string) error {
+	if err := os.Remove(filepath.Join(dir, "chrome-sandbox")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	return nil
 }
 
 // findName finds the file (dirs: directory) named name under root,

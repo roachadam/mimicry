@@ -235,6 +235,13 @@ const maxMetadata = 32 << 20
 
 // fetch makes the request and returns its body, which must come with 200.
 func (c *Client) fetch(ctx context.Context, req *http.Request) ([]byte, error) {
+	body, _, err := c.fetchHeader(ctx, req)
+
+	return body, err
+}
+
+// fetchHeader is fetch, also returning the response's header.
+func (c *Client) fetchHeader(ctx context.Context, req *http.Request) ([]byte, http.Header, error) {
 	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
 	defer cancel()
 
@@ -242,7 +249,7 @@ func (c *Client) fetch(ctx context.Context, req *http.Request) ([]byte, error) {
 
 	resp, err := c.HTTP.Do(req.WithContext(ctx))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	defer func() {
@@ -251,14 +258,14 @@ func (c *Client) fetch(ctx context.Context, req *http.Request) ([]byte, error) {
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMetadata))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", req.URL, err)
+		return nil, nil, fmt.Errorf("%s: %w", req.URL, err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", req.URL, resp.Status)
+		return nil, nil, fmt.Errorf("%s: %s", req.URL, resp.Status)
 	}
 
-	return body, nil
+	return body, resp.Header, nil
 }
 
 // get fetches url.
@@ -283,4 +290,40 @@ func (c *Client) getJSON(ctx context.Context, url string, v any) error {
 	}
 
 	return nil
+}
+
+// getPage fetches url and decodes it into v, returning the next page's
+// URL from the Link header, "" if there is none.
+func (c *Client) getPage(ctx context.Context, url string, v any) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+
+	body, header, err := c.fetchHeader(ctx, req)
+	if err != nil {
+		return "", err
+	}
+
+	if err := json.Unmarshal(body, v); err != nil {
+		return "", fmt.Errorf("%s: %w", url, err)
+	}
+
+	return nextLink(header.Get("Link")), nil
+}
+
+// nextLink is the URL of a Link header's rel="next" entry, "" if none.
+func nextLink(header string) string {
+	for _, part := range strings.Split(header, ",") {
+		if !strings.Contains(part, `rel="next"`) {
+			continue
+		}
+
+		start, end := strings.IndexByte(part, '<'), strings.IndexByte(part, '>')
+		if start >= 0 && end > start {
+			return part[start+1 : end]
+		}
+	}
+
+	return ""
 }

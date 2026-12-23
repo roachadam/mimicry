@@ -51,29 +51,17 @@ func (c *Client) brave(ctx context.Context, goos string, w want) (*Release, erro
 		return nil, ErrUnsupported
 	}
 
-	var releases []braveRelease
-
-	if w.exact != "" {
-		var r braveRelease
-		if err := c.getJSON(ctx, c.braveReleases+"/tags/v"+w.exact, &r); err != nil {
-			return nil, fmt.Errorf("brave %s: %w", w.exact, err)
-		}
-
-		releases = []braveRelease{r}
-	} else if err := c.getJSON(ctx, c.braveReleases+"?per_page=100", &releases); err != nil {
-		return nil, err
-	}
-
-	for _, r := range releases {
+	// find is r as a release, if it is a stable one matching w.
+	find := func(r braveRelease) (*Release, bool, error) {
 		m := braveName.FindStringSubmatch(r.Name)
 		if r.Draft || r.Prerelease || m == nil {
-			continue
+			return nil, false, nil
 		}
 
 		version, chromium := strings.TrimPrefix(r.TagName, "v"), m[1]
 
 		if w.exact != "" && version != w.exact || w.major != 0 && majorOf(chromium) != w.major {
-			continue
+			return nil, false, nil
 		}
 
 		name, kind := braveAsset(goos, version)
@@ -84,7 +72,7 @@ func (c *Client) brave(ctx context.Context, goos string, w want) (*Release, erro
 
 			sum, ok := strings.CutPrefix(a.Digest, "sha256:")
 			if !ok {
-				return nil, fmt.Errorf("no SHA-256 on GitHub for Brave %s's %s", version, name)
+				return nil, true, fmt.Errorf("no SHA-256 on GitHub for Brave %s's %s", version, name)
 			}
 
 			return &Release{
@@ -95,15 +83,57 @@ func (c *Client) brave(ctx context.Context, goos string, w want) (*Release, erro
 				URL:      a.URL,
 				SHA256:   strings.ToLower(sum),
 				Kind:     kind,
-			}, nil
+			}, true, nil
 		}
 
-		return nil, fmt.Errorf("no %s in Brave %s's release", name, version)
+		return nil, true, fmt.Errorf("no %s in Brave %s's release", name, version)
 	}
 
 	if w.exact != "" {
+		var r braveRelease
+		if err := c.getJSON(ctx, c.braveReleases+"/tags/v"+w.exact, &r); err != nil {
+			return nil, fmt.Errorf("brave %s: %w", w.exact, err)
+		}
+
+		if rel, matched, err := find(r); matched {
+			return rel, err
+		}
+
 		return nil, fmt.Errorf("brave %s is not a stable release", w.exact)
 	}
 
-	return nil, fmt.Errorf("none of Brave's %d newest GitHub releases is a stable one that matches", len(releases))
+	url := c.braveReleases + "?per_page=100"
+	total := 0
+
+	for range braveMaxPages {
+		if url == "" {
+			break
+		}
+
+		var releases []braveRelease
+		next, err := c.getPage(ctx, url, &releases)
+		if err != nil {
+			return nil, err
+		}
+
+		total += len(releases)
+
+		for _, r := range releases {
+			if rel, matched, err := find(r); matched {
+				return rel, err
+			}
+		}
+
+		if len(releases) == 0 {
+			break
+		}
+
+		url = next
+	}
+
+	return nil, fmt.Errorf("none of Brave's %d newest GitHub releases is a stable one that matches", total)
 }
+
+// braveMaxPages bounds how many pages of Brave's releases a major search
+// reads: 100 each, so 500 releases.
+const braveMaxPages = 5

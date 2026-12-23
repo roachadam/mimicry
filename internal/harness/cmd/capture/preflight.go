@@ -96,6 +96,16 @@ func printPreflight(caDir, iosDevice string) error {
 		return err
 	}
 
+	// -app names a build: a missing path is that flag's error, not a
+	// browser that is not installed.
+	for _, name := range []string{"chrome", "edge", "brave", "firefox"} {
+		if app, ok := browser.Apps[name]; ok {
+			if _, err := os.Stat(app); err != nil {
+				return fmt.Errorf("-app %s=%s: %w", name, app, err)
+			}
+		}
+	}
+
 	for _, b := range browser.Find() {
 		pb := preflightBrowser{
 			Name: b.Name,

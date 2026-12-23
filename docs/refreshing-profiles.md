@@ -131,7 +131,7 @@ and the profile is named after it.
 | Browser | macOS | Windows | Linux |
 |---|---|---|---|
 | Chrome | Google's update server, by version prefix | Google's update server, by version prefix | Google's apt repository: the current stable only |
-| Edge | Microsoft's release feed: the current stable | the content service Edge's updater uses: recent versions | (no profile) |
+| Edge | Microsoft's release feed: the current stable | the content service Edge's updater uses: recent versions; Microsoft's feed lists only the current stable, so an older build must be named as an exact version | (no profile) |
 | Brave | its GitHub releases | its GitHub releases (the zip) | its GitHub releases (the `.deb`) |
 | Firefox | Mozilla's archive, en-US | Mozilla's archive, en-US | Mozilla's archive, en-US |
 

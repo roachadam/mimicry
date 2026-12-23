@@ -2,13 +2,22 @@ package dist
 
 import (
 	"archive/zip"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
 	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // vendor serves the vendors' endpoints from fixtures: Google's update
@@ -234,5 +243,133 @@ func TestUnpackZipRefusesEscape(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(dir, "outside.exe")); err == nil {
 		t.Error("wrote outside the directory")
+	}
+}
+
+func TestBravePagination(t *testing.T) {
+	var srv *httptest.Server
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /brave", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") == "2" {
+			_, _ = io.WriteString(w, `[{"tag_name":"v1.99.57","name":"Release v1.99.57 (Chromium 157.0.8103.39)","assets":[
+			 {"name":"brave-v1.99.57-win32-x64.zip","browser_download_url":"https://github.com/z3.zip","digest":"sha256:DD44"}]}]`)
+
+			return
+		}
+
+		w.Header().Set("Link", `<`+srv.URL+`/brave?per_page=100&page=2>; rel="next", <`+srv.URL+`/brave?per_page=100&page=2>; rel="last"`)
+		_, _ = io.WriteString(w, `[{"tag_name":"v1.101.68","name":"Release v1.101.68 (Chromium 159.0.8154.59)","assets":[
+		 {"name":"brave-v1.101.68-win32-x64.zip","browser_download_url":"https://github.com/z1.zip","digest":"sha256:EE55"}]}]`)
+	})
+
+	srv = httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	c := &Client{HTTP: srv.Client(), braveReleases: srv.URL + "/brave"}
+
+	r, err := c.Resolve(t.Context(), Brave, "windows", "157")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if r.Version != "1.99.57" || r.Major() != "157" || r.SHA256 != "dd44" {
+		t.Errorf("got %+v, major %s", r, r.Major())
+	}
+}
+
+func TestWindowsSignerOrganization(t *testing.T) {
+	signer := func(orgs ...string) string {
+		t.Helper()
+
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		tmpl := &x509.Certificate{
+			SerialNumber: big.NewInt(1),
+			Subject:      pkix.Name{CommonName: "Test Signer", Organization: orgs},
+			NotBefore:    time.Now().Add(-time.Hour),
+			NotAfter:     time.Now().Add(time.Hour),
+		}
+
+		der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return base64.StdEncoding.EncodeToString(der)
+	}
+
+	if err := checkWindowsSigner(signer("Google LLC"), "Google LLC"); err != nil {
+		t.Errorf("exact organization: %v", err)
+	}
+
+	for _, org := range []string{"Evil Google LLC", "Google LLC (Evil)", "Evil Inc"} {
+		if err := checkWindowsSigner(signer(org), "Google LLC"); err == nil {
+			t.Errorf("accepted organization %q", org)
+		}
+	}
+
+	if err := checkWindowsSigner(signer("Evil Inc", "Google LLC"), "Google LLC"); err == nil {
+		t.Error("accepted a second organization alongside the vendor's")
+	}
+
+	if err := checkWindowsSigner("not base64", "Google LLC"); err == nil {
+		t.Error("accepted invalid base64")
+	}
+}
+
+func TestInstallRejectsWrongSHA256(t *testing.T) {
+	c := vendor(t, nil, map[string]string{"/apt/b": "payload"})
+
+	root := t.TempDir()
+	r := &Release{
+		Browser: Chrome,
+		OS:      runtime.GOOS,
+		Version: "159.0.8154.59",
+		URL:     c.chromeApt + "b",
+		SHA256:  strings.Repeat("0", 64),
+		Kind:    "deb",
+	}
+
+	if _, err := c.Install(t.Context(), r, root, func(string, ...any) {}); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+		t.Fatalf("got %v, want a SHA-256 mismatch", err)
+	}
+
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(entries) != 0 {
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+
+		t.Errorf("left behind %v", names)
+	}
+}
+
+func TestDropSandbox(t *testing.T) {
+	dir := t.TempDir()
+	sandbox := filepath.Join(dir, "chrome-sandbox")
+
+	if err := os.WriteFile(sandbox, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := dropSandbox(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(sandbox); !os.IsNotExist(err) {
+		t.Errorf("chrome-sandbox still present: %v", err)
+	}
+
+	if err := dropSandbox(dir); err != nil {
+		t.Errorf("absent chrome-sandbox: %v", err)
 	}
 }
