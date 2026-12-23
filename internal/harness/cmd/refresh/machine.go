@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf16"
@@ -679,39 +678,19 @@ const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) 
 }`
 
 // policySibling is a sibling run directory holding an un-restored policy
-// manifest, and its active-run marker if present.
+// manifest, and whether a capture.exe process is running under it on the
+// Windows PC right now.
 type policySibling struct {
 	Dir    string `json:"dir"`
-	Marker string `json:"marker"`
-}
-
-// markerAlive reports whether an active-run marker names a process of this
-// machine that is still running. A marker from another machine (or one
-// that cannot be parsed) is assumed active.
-func markerAlive(marker string) bool {
-	host, pidStr, ok := strings.Cut(strings.TrimSpace(marker), ":")
-	if !ok || host == "" || pidStr == "" {
-		return true
-	}
-
-	local, err := os.Hostname()
-	if err != nil || host != local {
-		return true
-	}
-
-	pid, err := strconv.Atoi(pidStr)
-	if err != nil {
-		return true
-	}
-
-	return exec.CommandContext(context.Background(), "kill", "-0", strconv.Itoa(pid)).Run() == nil //nolint:gosec // our own process ID from the marker
+	Active bool   `json:"active"`
 }
 
 // recoverPolicies restores un-restored policy manifests left in sibling
 // refresh-* directories by an earlier run that was hard-killed, SIGHUPed or
 // crashed before cleanWindows could restore them. It processes manifests
-// oldest first, skips directories with a live active-run marker, and never
-// overwrites a value the user set since.
+// oldest first, skips directories with a capture.exe process still running
+// there, removes the directories' active-run markers once restored, and
+// never overwrites a value the user set since.
 func (m *machine) recoverPolicies(ctx context.Context) error {
 	if !m.windows {
 		return nil
@@ -720,14 +699,19 @@ func (m *machine) recoverPolicies(ctx context.Context) error {
 	query := m.psDir() + `$ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $d
 $out = @()
+$captures = @()
+foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name='capture.exe'" -ErrorAction SilentlyContinue)) {
+  if ($proc.ExecutablePath) { $captures += $proc.ExecutablePath }
+}
 if (Test-Path -LiteralPath $root) {
   foreach ($dir in @(Get-ChildItem -LiteralPath $root -Directory -Filter 'refresh-*' | Sort-Object Name)) {
     $manifest = Join-Path $dir.FullName ` + psQuote(policyBackup+`\manifest.json`) + `
     if (-not (Test-Path -LiteralPath $manifest)) { continue }
-    $markerPath = Join-Path $dir.FullName ` + psQuote(activeMarker) + `
-    $marker = ''
-    if (Test-Path -LiteralPath $markerPath) { $marker = (Get-Content -Raw -LiteralPath $markerPath).Trim() }
-    $out += @{ dir = $dir.Name; marker = $marker }
+    $active = $false
+    foreach ($exe in $captures) {
+      if ($exe.StartsWith($dir.FullName + '\', [System.StringComparison]::OrdinalIgnoreCase)) { $active = $true; break }
+    }
+    $out += @{ dir = $dir.Name; active = $active }
   }
 }
 ConvertTo-Json -InputObject @($out) -Compress`
@@ -756,7 +740,7 @@ ConvertTo-Json -InputObject @($out) -Compress`
 	var dirs []string
 
 	for _, s := range siblings {
-		if s.Marker != "" && markerAlive(s.Marker) {
+		if s.Active {
 			log.Printf("%s: skipping active run %s's policy manifest", m, s.Dir)
 
 			continue
@@ -783,8 +767,11 @@ ConvertTo-Json -InputObject @($out) -Compress`
 	}
 
 	fmt.Fprintf(&script, "foreach ($dir in @(%s)) {\n", strings.Join(quoted, ", "))
-	fmt.Fprintf(&script, "  $manifest = Join-Path (Join-Path $root $dir) %s\n", psQuote(policyBackup+`\manifest.json`))
-	script.WriteString("  if (Test-Path -LiteralPath $manifest) { Restore-Manifest $manifest }\n}\nif ($restoreFailed) { exit 1 }\n")
+	fmt.Fprintf(&script, "  $runDir = Join-Path $root $dir\n")
+	fmt.Fprintf(&script, "  $manifest = Join-Path $runDir %s\n", psQuote(policyBackup+`\manifest.json`))
+	script.WriteString("  if (Test-Path -LiteralPath $manifest) { Restore-Manifest $manifest }\n")
+	fmt.Fprintf(&script, "  if (-not (Test-Path -LiteralPath $manifest)) { Remove-Item -LiteralPath (Join-Path $runDir %s) -Force -ErrorAction SilentlyContinue }\n", psQuote(activeMarker))
+	script.WriteString("}\nif ($restoreFailed) { exit 1 }\n")
 
 	out, err = powershell(ctx, m.host, script.String()).CombinedOutput()
 	if s := strings.TrimSpace(string(out)); s != "" {
@@ -800,23 +787,17 @@ ConvertTo-Json -InputObject @($out) -Compress`
 	return nil
 }
 
-// markActive writes m.dir's active-run marker with this process's hostname
-// and PID, so a later run skips this directory while it is still active and
-// recovers it once this process is gone.
+// markActive writes m.dir's active-run marker. Liveness is decided on the
+// Windows PC by a running capture.exe under the directory (recoverPolicies,
+// restorePolicyBackups), not by this process's hostname or PID.
 func (m *machine) markActive(ctx context.Context) error {
 	if !m.windows {
 		return nil
 	}
 
-	host, err := os.Hostname()
-	if err != nil {
-		host = "unknown"
-	}
-
 	script := m.psDir() +
 		"New-Item -ItemType Directory -Force -Path $d | Out-Null\n" +
-		fmt.Sprintf("Set-Content -LiteralPath (Join-Path $d %s) -Value %s -Encoding ASCII\n",
-			psQuote(activeMarker), psQuote(fmt.Sprintf("%s:%d", host, os.Getpid())))
+		fmt.Sprintf("Set-Content -LiteralPath (Join-Path $d %s) -Value '' -Encoding ASCII\n", psQuote(activeMarker))
 
 	if out, err := powershell(ctx, m.host, script).CombinedOutput(); err != nil {
 		return fmt.Errorf("marking the run active on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
@@ -913,7 +894,6 @@ func (m *machine) cleanWindows(ctx context.Context, logFile string, keep bool) e
 	script := m.psDir() + `if (-not (Test-Path -LiteralPath $d)) { "nothing in $d"; exit 0 }
 $ErrorActionPreference = 'Continue'
 $restoreFailed = $false
-Remove-Item -LiteralPath (Join-Path $d ` + psQuote(activeMarker) + `) -Force -ErrorAction SilentlyContinue
 ` + psRestoreManifestFunc + `
 $manifest = Join-Path (Join-Path $d ` + psQuote(policyBackup) + `) 'manifest.json'
 if (Test-Path -LiteralPath $manifest) { Restore-Manifest $manifest }
@@ -925,6 +905,7 @@ if (Test-Path -LiteralPath '.\capture.exe') {
 }
 Set-Location -LiteralPath $env:USERPROFILE
 if ($restoreFailed) { "kept ${d}: restore or cleanup failed"; exit 1 }
+Remove-Item -LiteralPath (Join-Path $d ` + psQuote(activeMarker) + `) -Force -ErrorAction SilentlyContinue
 `
 	if keep {
 		script += `"kept $d (-keep)"` + "\n"

@@ -239,14 +239,52 @@ func cleanUp(dataDir string) error {
 	return errors.Join(err, removeClientCerts(ctx))
 }
 
+// activeCaptureDirs are the directories of capture.exe processes running on
+// this PC right now, lowercased for path comparison.
+func activeCaptureDirs(ctx context.Context) (map[string]bool, error) {
+	out, err := browser.PowerShell(ctx, `foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='capture.exe'" -ErrorAction SilentlyContinue)) {
+  if ($p.ExecutablePath) { [Console]::Out.WriteLine($p.ExecutablePath) }
+}`)
+	if err != nil {
+		return nil, err
+	}
+
+	dirs := map[string]bool{}
+
+	for line := range strings.SplitSeq(out, "\n") {
+		p := strings.TrimSpace(line)
+		if p == "" {
+			continue
+		}
+
+		dirs[strings.ToLower(filepath.Clean(filepath.Dir(p)))] = true
+	}
+
+	return dirs, nil
+}
+
 // restorePolicyBackups restores absent browser policy values from
 // policy-backup manifests under this run directory and its refresh-*
-// siblings, oldest first, skipping active runs. Each manifest is renamed
-// .restored; the forensic .reg exports are never imported.
+// siblings, oldest first. A sibling is skipped while a capture.exe process
+// is running under it; the current directory ignores the active marker so
+// `capture -restore-policies` works after a hard kill. Each manifest is
+// renamed .restored and its run's active marker removed; forensic .reg
+// exports are never imported.
 func restorePolicyBackups(ctx context.Context) ([]string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
+
+	current, err := filepath.Abs(filepath.Join(cwd, "policy-backup", "manifest.json"))
+	if err != nil {
+		return nil, err
+	}
+
 	var (
 		manifests []string
 		seen      = map[string]bool{}
+		siblings  = false
 	)
 
 	for _, pattern := range []string{
@@ -269,14 +307,42 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 			}
 
 			seen[abs] = true
+			manifests = append(manifests, abs)
 
-			runDir := filepath.Dir(filepath.Dir(abs))
-			if _, err := os.Stat(filepath.Join(runDir, activeMarker)); err == nil {
+			if !strings.EqualFold(abs, current) {
+				siblings = true
+			}
+		}
+	}
+
+	if len(manifests) == 0 {
+		return nil, nil
+	}
+
+	var active map[string]bool
+
+	if siblings {
+		if active, err = activeCaptureDirs(ctx); err != nil {
+			return nil, fmt.Errorf("listing running captures: %w", err)
+		}
+	}
+
+	filtered := make([]string, 0, len(manifests))
+
+	for _, m := range manifests {
+		if !strings.EqualFold(m, current) {
+			runDir := strings.ToLower(filepath.Clean(filepath.Dir(filepath.Dir(m))))
+			if active[runDir] {
 				continue
 			}
-
-			manifests = append(manifests, abs)
 		}
+
+		filtered = append(filtered, m)
+	}
+
+	manifests = filtered
+	if len(manifests) == 0 {
+		return nil, nil
 	}
 
 	sort.Slice(manifests, func(i, j int) bool {
@@ -286,10 +352,6 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 		return di < dj
 	})
 
-	if len(manifests) == 0 {
-		return nil, nil
-	}
-
 	quoted := make([]string, len(manifests))
 	for i, m := range manifests {
 		quoted[i] = browser.PSQuote(m)
@@ -297,7 +359,13 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 
 	script := "$restoreFailed = $false\n" + psRestoreManifestFunc + `
 foreach ($m in @(` + strings.Join(quoted, ", ") + `)) {
-  if (Test-Path -LiteralPath $m) { Restore-Manifest $m }
+  if (Test-Path -LiteralPath $m) {
+    Restore-Manifest $m
+    if (-not (Test-Path -LiteralPath $m)) {
+      $runDir = Split-Path -Parent (Split-Path -Parent $m)
+      Remove-Item -LiteralPath (Join-Path $runDir ` + browser.PSQuote(activeMarker) + `) -Force -ErrorAction SilentlyContinue
+    }
+  }
 }
 if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
 `
@@ -346,7 +414,8 @@ func restorePoliciesOnly() error {
 }
 
 // activeMarker is the file an active refresh run writes in its working
-// directory; recovery skips directories that still have it.
+// directory; recovery checks for a capture.exe process under that directory
+// before skipping it, and removes the marker once the manifest is restored.
 const activeMarker = ".active-run"
 
 // psRestoreManifestFunc writes back every manifest entry whose value is
