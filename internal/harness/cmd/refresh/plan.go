@@ -390,6 +390,12 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 			return err
 		}
 
+		if m.windows {
+			if err := m.recoverPolicies(ctx); err != nil {
+				return err
+			}
+		}
+
 		if err := r.fetch(ctx, m, p); err != nil {
 			return err
 		}
@@ -795,7 +801,7 @@ func (r *refreshRun) checkWindows(p *plan, rep *preflightReport) {
 
 	p.Manual = append(p.Manual,
 		fmt.Sprintf("%s logged in at %s's screen and the PC left alone: capture opens a visible %s on that desktop through a one-shot scheduled task (never headless), so an ssh session's own desktop is never used", rep.User, m, p.Browser),
-		fmt.Sprintf("refresh sets aside %s's capture-breaking Chrome and Edge policy values (DnsOverHttpsMode, DnsOverHttpsTemplates, ConfigureDoNotTrack; the keys HKLM\\SOFTWARE\\Policies\\Google\\Chrome, HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge and HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge are exported to policy-backup in its working directory and restored by cleanup even after an interrupt), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
+		fmt.Sprintf("refresh sets aside %s's capture-breaking Chrome, Edge and Brave policy values (DnsOverHttpsMode, DnsOverHttpsTemplates, ConfigureDoNotTrack; the HKLM and HKCU keys under SOFTWARE\\Policies\\{Google\\Chrome,Microsoft\\Edge,BraveSoftware\\Brave} are exported to policy-backup in its working directory and restored by cleanup even after an interrupt, and a later run restores any left un-restored), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
 		fmt.Sprintf("%s: no hosts file or DNS change on %s", hosts, m))
 }
 
@@ -1387,8 +1393,15 @@ func (r *refreshRun) schedule() map[string][][]*plan {
 
 // together reports whether p captures at once with others of its kind on
 // its machine in quick mode (schedule): Chrome, Edge, Brave or Firefox,
-// refreshing a profile it already has there.
+// refreshing a profile it already has there. A Windows plan capturing a
+// client-certificate scenario runs alone: its identity and AutoSelect
+// policy entries live in the shared user certificate store and policies,
+// which parallel capture processes would race.
 func together(p *plan) bool {
+	if p.Platform == platformWindows && p.clientCerts() {
+		return false
+	}
+
 	return p.Browser != "safari" && !p.NewPlatform && p.Platform != platformIOS
 }
 

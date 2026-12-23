@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/netip"
+	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
@@ -194,10 +195,17 @@ func untrust(ctx context.Context, certutil, thumb string) error {
 func cleanUp(dataDir string) error {
 	ctx := context.Background()
 
+	restored, rerr := restorePolicyBackups(ctx)
+	for _, d := range restored {
+		log.Print(d)
+	}
+
 	done, err := browser.Cleanup(ctx, dataDir)
 	for _, d := range done {
 		log.Print(d)
 	}
+
+	err = errors.Join(err, rerr)
 
 	dirs, derr := removeClientCertDirs()
 	for _, d := range dirs {
@@ -228,6 +236,56 @@ func cleanUp(dataDir string) error {
 	}
 
 	return errors.Join(err, removeClientCerts(ctx))
+}
+
+// restorePolicyBackups imports the un-restored browser policy .reg exports
+// left under this run's directory or its refresh-* siblings by a killed
+// refresh run, marking each imported one .restored so it is never imported
+// twice.
+func restorePolicyBackups(ctx context.Context) ([]string, error) {
+	var (
+		done []string
+		errs []error
+		seen = map[string]bool{}
+	)
+
+	for _, pattern := range []string{
+		filepath.Join("policy-backup", "*.reg"),
+		filepath.Join("..", "refresh-*", "policy-backup", "*.reg"),
+	} {
+		files, err := filepath.Glob(pattern)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+
+		for _, f := range files {
+			abs, err := filepath.Abs(f)
+			if err != nil {
+				abs = f
+			}
+
+			if seen[abs] {
+				continue
+			}
+
+			seen[abs] = true
+
+			if out, err := exec.CommandContext(ctx, "reg.exe", "import", abs).CombinedOutput(); err != nil { //nolint:gosec // our own backup file
+				errs = append(errs, fmt.Errorf("restoring browser policies from %s: %w: %s", abs, err, strings.TrimSpace(string(out))))
+				continue
+			}
+
+			if err := os.Rename(abs, abs+".restored"); err != nil {
+				errs = append(errs, fmt.Errorf("marking restored browser policies %s: %w", abs, err))
+				continue
+			}
+
+			done = append(done, "restored browser policies from "+abs)
+		}
+	}
+
+	return done, errors.Join(errs...)
 }
 
 // startDNSStub starts nothing on Windows: only Safari needs the stub, and

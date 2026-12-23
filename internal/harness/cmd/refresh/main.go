@@ -193,7 +193,7 @@ func run() error {
 		return errors.New("run refresh in internal/harness/")
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	if cfg.resume != "" {
@@ -294,7 +294,7 @@ func (r *refreshRun) cleanWindows(ctx context.Context) {
 
 		if err := m.cleanWindows(ctx, filepath.Join(r.Dir, "cleanup-"+m.host+".log"), r.Keep); err != nil {
 			dir := `$env:USERPROFILE\` + strings.ReplaceAll(m.dir, "/", `\`)
-			log.Printf("cleaning up on %s failed (%v); there, in an administrator PowerShell:\n    cd %s; .\\capture.exe -cleanup -browser-data browser-data; cd ~; Remove-Item -Recurse -Force %s",
+			log.Printf("cleaning up on %s failed (%v); there, in an administrator PowerShell, restore the browser policies, run capture -cleanup, then remove the directory:\n    cd %s; Get-ChildItem .\\policy-backup -Filter *.reg -ErrorAction SilentlyContinue | ForEach-Object { reg.exe import $_.FullName; if ($LASTEXITCODE -ne 0) { throw 'restoring policies failed' } }; .\\capture.exe -cleanup -browser-data browser-data; cd ~; Remove-Item -Recurse -Force %s",
 				m, err, dir, dir)
 		}
 	}

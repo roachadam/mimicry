@@ -35,6 +35,10 @@ func (r *refreshRun) capture(ctx context.Context) error {
 		return err
 	}
 
+	if err := r.preparePages(ctx); err != nil {
+		return err
+	}
+
 	var (
 		mu   sync.Mutex
 		errs []error
@@ -74,7 +78,8 @@ func (r *refreshRun) capture(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// prepareWindows sets aside each Windows PC's browser policy keys and
+// prepareWindows recovers any policies left set aside by an earlier run
+// on each Windows PC, sets aside the capture-breaking policy values and
 // trusts the capture CA once there for the whole run, so its browsers can
 // capture at once instead of each adding and removing the CA around its
 // own run (capture -ca-installed); cleanWindows restores the policies and
@@ -90,6 +95,10 @@ func (r *refreshRun) prepareWindows(ctx context.Context) error {
 
 		done[m.host] = true
 
+		if err := m.recoverPolicies(ctx); err != nil {
+			return err
+		}
+
 		if err := m.setAsidePolicies(ctx); err != nil {
 			return err
 		}
@@ -98,6 +107,34 @@ func (r *refreshRun) prepareWindows(ctx context.Context) error {
 
 		logFile := filepath.Join(r.Dir, "prepare-"+m.host+".log")
 		if err := m.stream(ctx, "prepare "+p.Target, logFile, m.bin("capture"), m.captureArgs("-trust-ca")...); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// preparePages copies testdata/pages to each remote machine that captures
+// a replay scenario, once before its plans start, so parallel plans on one
+// machine never upload it over another's reading.
+func (r *refreshRun) preparePages(ctx context.Context) error {
+	done := map[string]bool{}
+
+	for _, p := range r.Plans {
+		if p.Host == "" || !slices.ContainsFunc(p.Captures, func(c planned) bool {
+			return strings.HasPrefix(c.Scenario, "replay-")
+		}) {
+			continue
+		}
+
+		m := r.machine(p)
+		if done[m.String()] {
+			continue
+		}
+
+		done[m.String()] = true
+
+		if err := m.put(ctx, pagesDir); err != nil {
 			return err
 		}
 	}
@@ -127,14 +164,6 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 
 	if p.Host != "" {
 		pages = "pages"
-
-		if slices.ContainsFunc(p.Captures, func(c planned) bool {
-			return strings.HasPrefix(c.Scenario, "replay-")
-		}) {
-			if err := m.put(ctx, pagesDir); err != nil {
-				return err
-			}
-		}
 	}
 
 	if p.Host == "" {

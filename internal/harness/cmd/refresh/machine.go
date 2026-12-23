@@ -621,8 +621,11 @@ func (m *machine) fetchWindows(ctx context.Context, remote, local string) error 
 // at a first-run dialog.
 var policyKeys = []struct{ name, backup string }{
 	{`HKLM\SOFTWARE\Policies\Google\Chrome`, "chrome-hklm.reg"},
+	{`HKCU\SOFTWARE\Policies\Google\Chrome`, "chrome-hkcu.reg"},
 	{`HKLM\SOFTWARE\Policies\Microsoft\Edge`, "edge-hklm.reg"},
 	{`HKCU\SOFTWARE\Policies\Microsoft\Edge`, "edge-hkcu.reg"},
+	{`HKLM\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hklm.reg"},
+	{`HKCU\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hkcu.reg"},
 }
 
 // policyValues are the policy values that break captures: DoH instead of
@@ -631,6 +634,48 @@ var policyValues = []string{"DnsOverHttpsMode", "DnsOverHttpsTemplates", "Config
 
 // policyBackup is where setAsidePolicies exports the keys, in m.dir.
 const policyBackup = "policy-backup"
+
+// recoverPolicies imports any un-restored policy-backup exports left in
+// sibling refresh-* directories by an earlier run that was hard-killed,
+// SIGHUPed or crashed before cleanWindows could restore them, marking each
+// .reg .restored so it is imported once.
+func (m *machine) recoverPolicies(ctx context.Context) error {
+	if !m.windows {
+		return nil
+	}
+
+	script := m.psDir() + `$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $d
+$failed = $false
+if (Test-Path -LiteralPath $root) {
+  Get-ChildItem -LiteralPath $root -Directory -Filter 'refresh-*' | Sort-Object Name | ForEach-Object {
+    $pb = Join-Path $_.FullName ` + psQuote(policyBackup) + `
+    if (-not (Test-Path -LiteralPath $pb)) { return }
+    Get-ChildItem -LiteralPath $pb -Filter '*.reg' -File | Sort-Object Name | ForEach-Object {
+      & reg.exe import $_.FullName 2>&1 | ForEach-Object { "$_" }
+      if ($LASTEXITCODE -ne 0) { "restoring browser policies from $($_.FullName) failed: $LASTEXITCODE"; $failed = $true }
+      else {
+        Move-Item -LiteralPath $_.FullName -Destination ($_.FullName + '.restored') -Force
+        "restored browser policies from $($_.FullName)"
+      }
+    }
+  }
+}
+if ($failed) { exit 1 }`
+
+	out, err := powershell(ctx, m.host, script).CombinedOutput()
+	if s := strings.TrimSpace(string(out)); s != "" {
+		for line := range strings.SplitSeq(s, "\n") {
+			log.Printf("%s: %s", m, strings.TrimSpace(line))
+		}
+	}
+
+	if err != nil {
+		return fmt.Errorf("restoring browser policies left on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
 
 // setAsidePolicies exports the Windows policy keys holding capture-breaking
 // values to policy-backup in m.dir and removes those values; cleanWindows
@@ -691,17 +736,21 @@ foreach ($k in $keys) {
 // capture -cleanup (the capture CA out of the LocalMachine Root store,
 // leftover mimicry-capture-* scheduled tasks deleted: never left behind,
 // even after a killed capture) and, unless keep, removes m.dir, logging to
-// logFile.
+// logFile. If restore or capture -cleanup fails, m.dir (with policy-backup
+// and capture.exe) is kept for manual recovery.
 func (m *machine) cleanWindows(ctx context.Context, logFile string, keep bool) error {
 	script := m.psDir() + `if (-not (Test-Path -LiteralPath $d)) { "nothing in $d"; exit 0 }
 $ErrorActionPreference = 'Continue'
 $restoreFailed = $false
 $backup = Join-Path $d ` + psQuote(policyBackup) + `
 if (Test-Path -LiteralPath $backup) {
-  Get-ChildItem -LiteralPath $backup -Filter '*.reg' | Sort-Object Name | ForEach-Object {
+  Get-ChildItem -LiteralPath $backup -Filter '*.reg' -File | Sort-Object Name | ForEach-Object {
     & reg.exe import $_.FullName 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) { "restoring browser policies from $($_.Name) failed: $LASTEXITCODE"; $restoreFailed = $true }
-    else { "restored browser policies from $($_.Name)" }
+    else {
+      Move-Item -LiteralPath $_.FullName -Destination ($_.FullName + '.restored') -Force
+      "restored browser policies from $($_.Name)"
+    }
   }
 }
 ` + psStopUnder + `Set-Location -LiteralPath $d
@@ -711,6 +760,7 @@ if (Test-Path -LiteralPath '.\capture.exe') {
   if ($LASTEXITCODE -ne 0) { "capture -cleanup failed: $LASTEXITCODE"; $restoreFailed = $true }
 }
 Set-Location -LiteralPath $env:USERPROFILE
+if ($restoreFailed) { "kept ${d}: restore or cleanup failed"; exit 1 }
 `
 	if keep {
 		script += `"kept $d (-keep)"` + "\n"
@@ -726,7 +776,7 @@ if (-not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath
 `
 	}
 
-	script += "if ($restoreFailed) { exit 1 }\nexit 0"
+	script += "exit 0"
 
 	return m.streamCmd(ctx, m.host+" cleanup", logFile, "cleanup", powershell(ctx, m.host, script))
 }
