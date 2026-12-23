@@ -299,7 +299,7 @@ func (s *edgeSet) credit(q *profile.QUIC, e *collector) profile.QUICCredit {
 		}
 
 		if bad != "" && !s.gap(l.at, "credit") {
-			edgeErr(e, l.at, "%s", bad)
+			edgeErrPin(e, l.at, "credit", "%s", bad)
 		}
 	}
 

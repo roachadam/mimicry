@@ -275,7 +275,7 @@ func (s *edgeSet) probes(out *profile.QUICLoss, fresh, resumed []unanswered, e *
 
 	for _, f := range firsts {
 		if (f.cached != out.CachedRTT || f.ackWait != out.PTOAckDelay) && !s.gap(f.u.at(), "loss.cachedRtt") {
-			edgeErr(e, f.u.at(), "first probe after %.1f ms, unlike the other resumed attempts", f.t)
+			edgeErrPin(e, f.u.at(), "loss.cachedRtt", "first probe after %.1f ms, unlike the other resumed attempts", f.t)
 		}
 	}
 
@@ -465,11 +465,11 @@ func giveUp(q *profile.QUIC, us []unanswered, feature string, s *edgeSet, e *col
 		out.AfterMillis = roundTo(first, 100)
 		for _, c := range closes {
 			if g := c.give; !sameClose(g, out) {
-				edgeErr(e, c.u.at(), "%s: closed %+v, others %+v", feature, g, out)
+				edgeErrPin(e, c.u.at(), feature, "%s: closed %+v, others %+v", feature, g, out)
 			}
 
 			if !inWindow(c, out) {
-				edgeErr(e, c.u.at(), "%s: gave up %.1f ms in, not within %.0f ms of %d", feature, c.at, 20+c.u.p.slack, out.AfterMillis)
+				edgeErrPin(e, c.u.at(), feature, "%s: gave up %.1f ms in, not within %.0f ms of %d", feature, c.at, 20+c.u.p.slack, out.AfterMillis)
 			}
 		}
 	}

@@ -10,6 +10,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -71,6 +72,7 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 		var (
 			kept profile.HTTP3
 			prev profile.QUIC
+			errs []error
 		)
 
 		if p.HTTP3 != nil {
@@ -82,30 +84,34 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 		}
 
 		if p.QUIC, err = deriveQUIC(set); err != nil {
-			return nil, fmt.Errorf("quic: %w", err)
+			errs = append(errs, fmt.Errorf("quic: %w", err))
 		}
 
 		if p.HTTP3, err = deriveHTTP3(set); err != nil {
-			return nil, fmt.Errorf("http3: %w", err)
+			errs = append(errs, fmt.Errorf("http3: %w", err))
 		}
 
 		p.HTTP3.Headers, p.HTTP3.High, p.HTTP3.Low = kept.Headers, kept.High, kept.Low
 
 		edge, err := loadEdge(dir, set)
 		if err != nil {
-			return nil, err
-		}
-
-		sharesStack := platform.Stack(p.Browser, p.Platform) != "" || platform.Engine(p.Browser, p.Platform) != ""
-		if err := deriveEdge(edge, p.QUIC, p.HTTP3, prev, kept.Discovery.Fallback, sharesStack); err != nil {
-			return nil, fmt.Errorf("h3 edge captures: %w", err)
+			errs = append(errs, err)
+		} else {
+			sharesStack := platform.Stack(p.Browser, p.Platform) != "" || platform.Engine(p.Browser, p.Platform) != ""
+			if err := deriveEdge(edge, p.QUIC, p.HTTP3, prev, kept.Discovery.Fallback, sharesStack); err != nil {
+				errs = append(errs, fmt.Errorf("h3 edge captures: %w", err))
+			}
 		}
 
 		if err := deriveResumed(dir, p); err != nil {
-			return nil, fmt.Errorf("http3.qpack.resumed: %w", err)
+			errs = append(errs, fmt.Errorf("http3.qpack.resumed: %w", err))
 		}
 
 		if err := set.unusedGaps(); err != nil {
+			errs = append(errs, err)
+		}
+
+		if err := errors.Join(errs...); err != nil {
 			return nil, err
 		}
 	}

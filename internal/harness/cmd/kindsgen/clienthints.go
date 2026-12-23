@@ -610,6 +610,10 @@ func checkHints(p *profile.Spec, sent []sentRequest) error {
 // its page set in the table's order (decision 0021), its hints entering in
 // tableOrder, then the other own members.
 func checkTableRun(p *profile.Spec, r sentRequest, run []string) error {
+	if p.Context == nil || p.Context.HeaderTable == nil {
+		return nil
+	}
+
 	table := p.Context.HeaderTable
 
 	var others, asPage, page []string
@@ -685,13 +689,20 @@ func checkHintValue(p *profile.Spec, name, value string) error {
 			return fmt.Errorf("downlink %q is not a multiple of 0.05 Mbps up to 10", value)
 		}
 
-		gap, moved := downlinkGapFor(capture.Source(p, server.ClientHints.Name))
+		source := capture.Source(p, server.ClientHints.Name)
+		gap, moved := downlinkGapFor(source)
 
 		switch {
 		case moved && (mbps < gap.lo-1e-9 || mbps > gap.hi+1e-9):
-			return fmt.Errorf("downlink %q is beyond the pinned %v to %v (%s)", value, gap.lo, gap.hi, gap.why)
+			lo, hi := min(gap.lo, mbps), max(gap.hi, mbps)
+			why := fmt.Sprintf("downlink %q is beyond the pinned %v to %v (%s)", value, gap.lo, gap.hi, gap.why)
+
+			return fmt.Errorf("%s\n  pin: %q: downlinkGap{lo: %v, hi: %v, why: %q},", why, source, lo, hi, why)
+
 		case !moved && !downlinkInBand(p, mbps):
-			return fmt.Errorf("downlink %q is beyond 10%% of %v", value, p.ClientHints.Machine.Downlink)
+			why := fmt.Sprintf("downlink %q is beyond 10%% of %v", value, p.ClientHints.Machine.Downlink)
+
+			return fmt.Errorf("%s\n  pin: %q: downlinkGap{lo: %v, hi: %v, why: %q},", why, source, mbps, mbps, why)
 		}
 
 		return nil

@@ -696,6 +696,8 @@ func priorityUpdate(s *captureSet, done []*conn, e *collector) bool {
 				e.add(c, "%s: priority header %v, PRIORITY_UPDATE %v", q.Path, ok, has)
 			case ok && u.Priority == value && u.Millis > q.Millis && s.gap(c, "priorityUpdate "+q.Path):
 				matched++
+			case ok && u.Priority == value && u.Millis > q.Millis:
+				e.addPin(c, "priorityUpdate "+q.Path, "%s: PRIORITY_UPDATE %q at %d ms for priority %q at %d ms", q.Path, u.Priority, u.Millis, value, q.Millis)
 			case ok && (u.Priority != value || u.Millis > q.Millis):
 				e.add(c, "%s: PRIORITY_UPDATE %q at %d ms for priority %q at %d ms", q.Path, u.Priority, u.Millis, value, q.Millis)
 			case ok:

@@ -11,6 +11,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -64,43 +65,51 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 		return nil, err
 	}
 
+	var errs []error
+
 	reqs, err := collect(pages)
 	if err != nil {
-		return nil, err
+		errs = append(errs, err)
 	}
 
 	if err := derive(p, reqs); err != nil {
-		return nil, err
+		errs = append(errs, err)
 	}
 
 	if err := deriveEmptyBodies(p, dir); err != nil {
-		return nil, fmt.Errorf("emptyBody: %w", err)
+		errs = append(errs, fmt.Errorf("emptyBody: %w", err))
 	}
 
 	if err := deriveClientHints(p, dir); err != nil {
-		return nil, fmt.Errorf("clientHints: %w", err)
+		errs = append(errs, fmt.Errorf("clientHints: %w", err))
 	}
 
 	if err := deriveURLs(p, dir); err != nil {
-		return nil, fmt.Errorf("urls: %w", err)
+		errs = append(errs, fmt.Errorf("urls: %w", err))
 	}
 
-	if p.Context.PreflightCache, err = preflightCache(pages.cors); err != nil {
-		return nil, err
-	}
+	if p.Context != nil {
+		if p.Context.PreflightCache, err = preflightCache(pages.cors); err != nil {
+			errs = append(errs, err)
+		}
 
-	if p.Context.AcceptLanguageQ, err = acceptLanguageQ(dir, p); err != nil {
-		return nil, err
+		if p.Context.AcceptLanguageQ, err = acceptLanguageQ(dir, p); err != nil {
+			errs = append(errs, err)
+		}
 	}
 
 	if err := checkProtocolPlace(p, pages.websocketH2); err != nil {
-		return nil, err
+		errs = append(errs, err)
 	}
 
 	if p.HTTP3 != nil {
 		if err := deriveH3(p, dir); err != nil {
-			return nil, err
+			errs = append(errs, err)
 		}
+	}
+
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
 	}
 
 	if err := p.Validate(); err != nil {

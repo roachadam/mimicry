@@ -1028,6 +1028,8 @@ func derive(p *profile.Spec, reqs []*request) error {
 	}
 
 	table, err := deriveTable(all(profile.KindFetch), all(profile.KindXHR))
+	tableOK := err == nil
+
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -1095,11 +1097,10 @@ func derive(p *profile.Spec, reqs []*request) error {
 	}))
 	if err != nil {
 		errs = append(errs, err)
-	} else {
+	} else if tableOK {
 		ctx.HeaderTable = table
+		p.Context = ctx
 	}
-
-	p.Context = ctx
 
 	navs := slices.Concat(pick(navigations, false, false), pick([]string{"form-post", "page", navRedirectBase}, true, false))
 

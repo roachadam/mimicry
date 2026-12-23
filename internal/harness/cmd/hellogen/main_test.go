@@ -2,14 +2,18 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/testprofiles"
+	"github.com/roachadam/mimicry/profile"
 )
 
 const captures = "../../testdata/captures"
@@ -64,6 +68,105 @@ func TestNoiseGapRulesAllowZero(t *testing.T) {
 	set := gaprule.New(nil, echGapRules)
 	if errs := set.Violations([]string{"firefox-160-macos"}); len(errs) > 0 {
 		t.Fatalf("zero ECH gaps produced violations: %v", errs)
+	}
+}
+
+// An ECH gap refusal names its key in a ready-to-paste pin line, and the
+// pin silences it.
+func TestRealECHGapReportsPin(t *testing.T) {
+	const name = "firefox-159-macos"
+
+	p, data, err := testprofiles.Load(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	savedRules := echGapRules
+	savedGaps := maps.Clone(echGaps)
+
+	echGapRules = nil
+
+	t.Cleanup(func() {
+		echGapRules = savedRules
+		echGaps = savedGaps
+	})
+
+	captured := read(t, filepath.Join(captures, capture.Source(p.Spec(), capture.DefaultScenario)+".json"))
+
+	_, _, err = regenerate(data, captured, captures)
+	if err == nil {
+		t.Fatal("regenerating without the ECH gap rule succeeded")
+	}
+
+	msg := err.Error()
+	pinRE := regexp.MustCompile(`(?m)^  pin: ("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$`)
+	pins := pinRE.FindAllStringSubmatch(msg, -1)
+
+	if len(pins) == 0 {
+		t.Fatalf("error lacks a ready-to-paste pin line:\n%s", msg)
+	}
+
+	for _, pin := range pins {
+		key, err := strconv.Unquote(pin[1])
+		if err != nil {
+			t.Fatalf("pin key %s: %v", pin[1], err)
+		}
+
+		why, err := strconv.Unquote(pin[2])
+		if err != nil {
+			t.Fatalf("pin reason %s: %v", pin[2], err)
+		}
+
+		echGaps[key] = why
+	}
+
+	if _, _, err := regenerate(data, captured, captures); err != nil {
+		t.Errorf("regenerating after pasting the ECH pin: %v", err)
+	}
+}
+
+// A run reports refusals from independent stages together, including the
+// ready-to-paste ECH pin line.
+func TestRegenerateReportsAllRefusals(t *testing.T) {
+	const name = "firefox-159-macos"
+
+	p, data, err := testprofiles.Load(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	spec, err := profile.Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	spec.TLS.Extensions = append(spec.TLS.Extensions, profile.Extension{Type: profile.ExtSupportedGroups})
+
+	data, err = profile.Encode(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saved := echGapRules
+
+	echGapRules = nil
+
+	t.Cleanup(func() {
+		echGapRules = saved
+	})
+
+	captured := read(t, filepath.Join(captures, capture.Source(p.Spec(), capture.DefaultScenario)+".json"))
+
+	_, _, err = regenerate(data, captured, captures)
+	if err == nil {
+		t.Fatal("regenerating a mismatched profile without the ECH gap rule succeeded")
+	}
+
+	msg := err.Error()
+	for _, want := range []string{"profile:", "firefox-159-macos.ech.pagetrace.json.gz", `pin: "`} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error lacks %q:\n%s", want, msg)
+		}
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -27,8 +28,9 @@ func (s *edgeSet) earlyData(q *profile.QUIC, h *profile.HTTP3, e *collector) *pr
 	early := map[string]bool{}
 
 	var (
-		withFinished   []bool
-		withFinishedAt []string
+		withFinished    []bool
+		withFinishedAt  []string
+		withFinishedPin []string
 	)
 
 	retried, notRetried, unconfirmed := 0, 0, false
@@ -70,13 +72,14 @@ func (s *edgeSet) earlyData(q *profile.QUIC, h *profile.HTTP3, e *collector) *pr
 				case !ok:
 					early[r.Method] = sent
 				case was != sent && !s.gap(p.at, "earlyData.methods "+r.Method):
-					edgeErr(e, p.at, "%s %s sent in 0-RTT %v, another %s %v", r.Method, nameOf(l), sent, r.Method, was)
+					edgeErrPin(e, p.at, "earlyData.methods "+r.Method, "%s %s sent in 0-RTT %v, another %s %v", r.Method, nameOf(l), sent, r.Method, was)
 				}
 
 				if !sent {
 					if !s.gap(p.at, "earlyData.heldWithFinished "+nameOf(l)) {
 						withFinished = append(withFinished, pos.Datagram == finished)
 						withFinishedAt = append(withFinishedAt, p.at+" "+nameOf(l))
+						withFinishedPin = append(withFinishedPin, p.at+": earlyData.heldWithFinished "+nameOf(l))
 					}
 
 					unconfirmed = unconfirmed || !confirmedBy(c, finished, pos.Datagram)
@@ -123,7 +126,9 @@ func (s *edgeSet) earlyData(q *profile.QUIC, h *profile.HTTP3, e *collector) *pr
 		out.HeldWithFinished = withFinished[0]
 		for i, v := range withFinished {
 			if v != out.HeldWithFinished {
-				edgeErr(e, withFinishedAt[i], "held request with the Finished %v, %s's %v", v, withFinishedAt[0], out.HeldWithFinished)
+				why := fmt.Sprintf("held request with the Finished %v, %s's %v", v, withFinishedAt[0], out.HeldWithFinished)
+
+				e.errs = append(e.errs, fmt.Errorf("%s: %s\n  %s", withFinishedAt[i], why, gaprule.PinLine(withFinishedPin[i], why)))
 			}
 		}
 	}

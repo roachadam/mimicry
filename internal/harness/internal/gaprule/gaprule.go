@@ -51,6 +51,11 @@ func Match(pattern, s string) bool {
 	return pi == len(pattern)
 }
 
+// PinLine formats a ready-to-paste map entry for a pin in key with why.
+func PinLine(key, why string) string {
+	return fmt.Sprintf("pin: %q: %q,", key, why)
+}
+
 // Rule is a version-independent known-difference pin. Pattern and Also
 // match the full gap key with '*' wildcards; Profile is the prefix of
 // Pattern that names the capture's profile (a browser family, platform and
