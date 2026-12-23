@@ -93,7 +93,7 @@ func run() error {
 		versions: map[string]string{},
 	}
 
-	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen), or all (every browser and desktop platform at once: Chrome, Edge, Brave and Firefox on -mini, -windows and -linux, plus Safari here and on the mini)")
+	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen), or all (every desktop target at once: Chrome, Edge, Brave and Firefox on -mini, -windows and -linux, plus Safari on the mini; safari is dropped from all when safari-mini is present, since both map to the same profile)")
 
 	flag.StringVar(&cfg.mode, "mode", modeQuick, "quick (the fingerprint layer; the rest inherited from the previous version) or full (every scenario and replay)")
 	flag.StringVar(&cfg.mini, "mini", "", "your ssh alias for the second Mac (chrome, firefox, edge, brave, safari-mini)")
@@ -668,8 +668,10 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 
 // allTargets is -browser all: every browser on every desktop platform at
 // once (Chrome, Edge, Brave and Firefox on the mini, the Windows PC and
-// Linux, plus Safari here and on the mini). The iPhone's browsers need
-// -listen and someone holding the phone, so -browser names them.
+// Linux, plus Safari on the mini; expandBrowsers drops safari when
+// safari-mini is present, since both map to the same profile). The
+// iPhone's browsers need -listen and someone holding the phone, so -browser
+// names them.
 var allTargets = []string{
 	"chrome", "firefox", "edge", "brave",
 	"chrome-windows", "firefox-windows", "edge-windows", "brave-windows",
