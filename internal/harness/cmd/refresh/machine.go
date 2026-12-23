@@ -704,7 +704,7 @@ func markerAlive(marker string) bool {
 		return true
 	}
 
-	return exec.Command("kill", "-0", strconv.Itoa(pid)).Run() == nil //nolint:gosec // our own process ID from the marker
+	return exec.CommandContext(context.Background(), "kill", "-0", strconv.Itoa(pid)).Run() == nil //nolint:gosec // our own process ID from the marker
 }
 
 // recoverPolicies restores un-restored policy manifests left in sibling
