@@ -26,6 +26,11 @@ const hintsNavigation = "/h3/next.nav"
 // still be Chrome's steps within the pinned range, and a pin no value
 // needs is an error.
 var downlinkGaps = map[string]downlinkGap{
+	"chrome-159-linux": {
+		lo:  1.3,
+		hi:  1.75,
+		why: "as chrome-157-linux's, the same range: 1.3 to 1.75 Mbps across the samples, Chrome's network quality estimate moving within a sample (its per-host multiplier is fixed); the centre (1.55) is the profile's estimate",
+	},
 	"chrome-157-linux": {
 		lo:  1.3,
 		hi:  1.75,
