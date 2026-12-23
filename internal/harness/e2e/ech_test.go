@@ -229,6 +229,7 @@ func compareECHConnection(p *profile.Spec, want, got *capture.Connection, ignore
 
 	order := p.TLS.RealECH.Inner.ExtensionOrder
 	wInner, gInner := blankCopied(w.Inner), blankCopied(g.Inner)
+
 	if ignoreSession {
 		wInner, gInner = withoutSession(wInner), withoutSession(gInner)
 	}
