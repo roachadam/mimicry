@@ -458,7 +458,9 @@ func (b *Browser) Open(ctx context.Context, t Target, headless bool) (*Session, 
 	}
 
 	if b.warmup > 0 {
-		if err := b.handOff(ctx, s, dir, b.URL(t)); err != nil {
+		// Behind the capture's proxy, which refuses every host but the
+		// run's, Brave cannot download its filter lists: nothing to wait for.
+		if err := b.handOff(ctx, s, dir, b.URL(t), t.Proxy == nil); err != nil {
 			_ = s.Close()
 			return nil, err
 		}
@@ -528,7 +530,7 @@ func (b *Browser) exited(s *Session) error {
 
 // handOff waits out the warm-up, then passes url to the running instance by
 // invoking the browser again on the same profile directory.
-func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string) error {
+func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string, shields bool) error {
 	select {
 	case <-time.After(b.warmup):
 	case <-s.done:
@@ -542,7 +544,7 @@ func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string) erro
 	// sendBeacon goes out (decision 0067): the download takes a second or two
 	// on some networks and machines, and longer than the warm-up on others,
 	// so wait for the engines rather than for the clock.
-	if b.Name == "brave" {
+	if b.Name == "brave" && shields {
 		if err := b.waitShields(ctx, s, dir); err != nil {
 			return err
 		}
@@ -566,24 +568,25 @@ const shieldsWaitTimeout = 30 * time.Second
 // filter sets for the profile dir, or the browser exits, the context ends,
 // or shieldsWaitTimeout passes.
 func (b *Browser) waitShields(ctx context.Context, s *Session, dir string) error {
-	deadline := time.Now().Add(shieldsWaitTimeout)
-	for {
-		if adblockEnginesLoaded(dir) {
-			return nil
-		}
+	timeout := time.NewTimer(shieldsWaitTimeout)
+	defer timeout.Stop()
 
-		if time.Now().After(deadline) {
-			return fmt.Errorf("%s: Shields filter lists did not load within %s", b.Name, shieldsWaitTimeout)
-		}
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
 
+	for !adblockEnginesLoaded(dir) {
 		select {
 		case <-s.done:
 			return b.exited(s)
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(100 * time.Millisecond):
+		case <-timeout.C:
+			return fmt.Errorf("%s: Shields filter lists did not load within %s of the warm-up (no %v in %s)", b.Name, shieldsWaitTimeout, shieldsCaches, filepath.Join(dir, "Default", "adblock_cache"))
+		case <-tick.C:
 		}
 	}
+
+	return nil
 }
 
 // adblockEnginesLoaded reports whether every Shields engine cache in
