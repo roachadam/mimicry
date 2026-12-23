@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -17,9 +18,17 @@ import (
 // echGaps pin ech connections that differ from the rest of their browser's
 // for timing reasons. Keys are "<capture file>: sample N, connection M";
 // values say why.
-var echGaps = map[string]string{
-	"firefox-159-macos.ech.pagetrace.json.gz: sample 2, connection 8": "a second ClientHello with the config the server rejects without retry configs, 7 ms after the first and before the GREASE one: two connections racing for the request (1 of 3 samples); mimicry sends one",
-	"firefox-162-macos.ech.pagetrace.json.gz: sample 3, connection 4": "as firefox-159-macos's sample 2, connection 8, on the host whose rejection carries retry configs: a second offer with the rejected config 11 ms after the first, before the connection with the retry configs: two connections racing for the request (1 of 3 samples); mimicry sends one",
+var echGaps = map[string]string{}
+
+// echGapRules are the recurring per-version echGaps pins: Firefox on macOS
+// racing two connections for a request, one sample in three.
+var echGapRules = []gaprule.Rule{
+	{
+		Profile: "firefox-*-macos",
+		Pattern: "firefox-*-macos.ech.pagetrace.json.gz: sample *, connection *",
+		Why:     "a second rejected ClientHello before the browser connected again: two connections racing for the request (1 of 3 samples); mimicry sends one",
+		Max:     1,
+	},
 }
 
 // realECH derives tls.realEch from the ech capture, whose hosts publish
@@ -51,6 +60,7 @@ func realECH(dir string, p *profile.Spec) (*profile.RealECH, error) {
 	d := &echDerivation{
 		t:     &p.TLS,
 		inner: map[string][]profile.Code{},
+		gaps:  gaprule.New(echGaps, echGapRules),
 	}
 
 	var errs []error
@@ -60,6 +70,8 @@ func realECH(dir string, p *profile.Spec) (*profile.RealECH, error) {
 			errs = append(errs, err)
 		}
 	}
+
+	errs = append(errs, d.gaps.Violations([]string{p.Name, source})...)
 
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
@@ -153,6 +165,8 @@ type echDerivation struct {
 	// retryPlain says a later connection to such a host carried no real
 	// ECH but resumed that session (tls.realEch.retryPlain).
 	retryPlain bool
+	// gaps tracks echGaps and echGapRules.
+	gaps *gaprule.Set
 }
 
 // page checks one sample's connections in order.
@@ -177,7 +191,7 @@ func (d *echDerivation) page(file string, sample int, page *capture.Page) error 
 
 		if ech != nil && !ech.Accepted {
 			if rejected != nil {
-				if _, pinned := echGaps[at]; !pinned {
+				if _, pinned := d.gaps.Lookup(at); !pinned {
 					errs = append(errs, fmt.Errorf("%s: a second rejected offer before the browser connected again", at))
 				}
 			}

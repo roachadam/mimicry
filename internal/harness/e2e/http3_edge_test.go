@@ -19,6 +19,7 @@ import (
 
 	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/h2trace"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
@@ -52,7 +53,7 @@ const h3PageHost = "www.h3-a.test"
 // process's stalls (compareTimes); a page whose race between QUIC and TCP
 // the stalls decided (raceStall) runs again, up to edgeRuns times in all,
 // as such a run compares nothing of mimicry's. Known differences are in
-// h3EdgeGaps and h3EdgeSchedulingGaps. Each page runs with
+// h3EdgeGaps and h3ExtendedGapRules. Each page runs with
 // Config.BrowserQUICFallback and Config.BrowserDialDelay ("browser"),
 // where that is all that differs, and the pages h3EdgeFast picks run again
 // with the fast default ("fast"), whose differences besides are exactly
@@ -244,7 +245,7 @@ const edgeRuns = 3
 // 1 opened a second TCP connection to www.h3-b.test 9.2 s in: h3gen's
 // sampleGaps, hold), so they are logged, not compared, and pinned for
 // the other two only; and one that this process's timing decides on
-// Linux's samples (h3EdgeSchedulingGaps).
+// Linux's samples (h3ExtendedGapRules).
 var braveLinuxBrokenVaries = map[string]bool{
 	"edge request /h3/silence.so sent":                       true,
 	"edge QUIC www.h3-b.test #2 Initial packet number steps": true,
@@ -471,133 +472,6 @@ const (
 	iosZeroRTT = "the iPhone resumed its reconnections with 0-RTT, the waiting requests in it (as macOS Safari); 0-RTT is not measured for it (no h3-early, and its resumed Initials come unpadded, 1129 bytes), so mimicry reconnects with a full handshake"
 )
 
-// h3EdgeSchedulingGaps are known differences that show or not by this
-// process's scheduling, keyed as h3EdgeGaps: skipped as those are, but
-// not required to appear.
-var h3EdgeSchedulingGaps = func() map[string]string {
-	const (
-		pair        = "Chrome on Windows made the pair's POST 4–6 ms after its GET, whose resumed connection had started at once and, on loopback, finished its handshake by then: the GET is the trigger and the POST went in 1-RTT (5 of 6 samples; on macOS it came within 3 ms of the Finished and was held for it). mimicry's replay makes both in the same millisecond, so its POST is held for the handshake (http3.earlyData) and is the later trigger as this process schedules the two"
-		firefoxPair = "Firefox on Windows made the pair's POST 4 ms after its GET, whose resumed connection (the GET in its 0-RTT) sent its Finished 1.1–2.9 ms after it started: the POST went in 1-RTT after the Finished (6 of 6 samples; on macOS, the Finished 2.8–4.6 ms in, it went in the Finished's datagram in 4 of 6). mimicry's replay makes both in the same millisecond, so its POST is held for the handshake and goes with the Finished (http3.earlyData), and which of the two is the later trigger is this process's scheduling"
-	)
-
-	gaps := map[string]string{}
-	for _, sc := range []string{"h3-early", "h3-too-early"} {
-		gaps["chrome-156-windows/"+sc+" edge QUIC www.h3-a.test #6 trigger"] = pair
-		gaps["chrome-156-windows/"+sc+" edge request /h3/pair-post.so streams"] = pair
-		gaps["firefox-158-windows/"+sc+" edge QUIC www.h3-a.test #6 trigger"] = firefoxPair
-		gaps["firefox-158-windows/"+sc+" edge request /h3/pair-post.so streams"] = firefoxPair
-	}
-
-	gaps["chrome-157-linux/h3-too-early edge QUIC www.h3-a.test #6 trigger"] = "as chrome-156-windows's: Chrome on Linux made the pair's POST 4–5 ms after its GET, whose resumed connection started 0–1 ms after it, so the GET is the trigger (3 of 3 samples; in h3-early the samples differ), and the POST went in 1-RTT in 1 sample and held for the Finished in 2. mimicry's replay makes both in the same millisecond, so its POST is held for the handshake (http3.earlyData) and is the later trigger as this process schedules the two"
-
-	// h3-resume-table's pair: the page made pair-b once pair-a's fetch()
-	// returned to it, 2–4 ms later on macOS and Windows, when the resumed
-	// connection's handshake (on loopback) had finished, so pair-b went
-	// in 1-RTT and the encoder's next instructions carried Chrome's
-	// repeated capacity (qpack.resumed remembered_repeat). The replay
-	// makes the two in the same millisecond, so mimicry's pair-b goes in
-	// 0-RTT, before the server's SETTINGS, with no repeat yet.
-	const resumedPair = "the replay makes pair-a and pair-b in the same millisecond, so mimicry's pair-b goes in 0-RTT before the server's SETTINGS, where Chrome's page made it 2–4 ms later, after the loopback handshake: in 1-RTT, its encoder setting the capacity a second time (qpack.resumed remembered_repeat; TestQPACKReproducesBrowserSections checks the repeat itself)"
-	for _, name := range []string{"chrome-156-macos", "chrome-156-windows", "chrome-157-linux", "edge-157-macos", "edge-157-windows"} {
-		gaps[name+"/h3-resume-table edge QUIC www.h3-a.test #5 encoder stream"] = resumedPair
-		gaps[name+"/h3-resume-table edge request /h3/pair-b.so streams"] = resumedPair
-	}
-
-	// Which of h3-resume-table's pair starts its resumed connection: the
-	// browser made pair-b 0–5 ms after pair-a (Chrome's connection after
-	// pair-a, Firefox's after both); the replay makes the two in the same
-	// millisecond.
-	for _, name := range []string{"chrome-156-macos", "chrome-156-windows", "chrome-157-linux", "edge-157-macos", "edge-157-windows", "firefox-159-macos", "firefox-159-windows", "firefox-159-linux"} {
-		gaps[name+"/h3-resume-table edge QUIC www.h3-a.test #5 trigger"] = "the browser made pair-b 0–5 ms after pair-a and started their resumed connection after the first (Chrome, Edge) or both (Firefox on macOS); mimicry's replay makes both in the same millisecond, so which counts as the trigger is this process's scheduling"
-	}
-
-	for _, name := range []string{"safari-26-macos", "safari-27-macos"} {
-		for _, sc := range []string{"h3-early", "h3-too-early"} {
-			gaps[name+"/"+sc+" edge QUIC www.h3-a.test #6 trigger"] = "Safari made the pair's GET and POST together (0–1 ms apart) 5–9 ms before its connection started, so the POST is the later trigger; mimicry's replay makes both in the same millisecond, before its resumedDialDelayMs dial, so which counts as the later is this process's scheduling"
-		}
-	}
-
-	// The h3-streams-blocked bursts: the page makes each burst's six
-	// fetches one after another (Chrome and Firefox 0–6 ms apart, Firefox
-	// on Linux 3–14, Safari in the same millisecond), and every browser
-	// gives the waiting ones streams in that order: two at once, two
-	// after ~300 ms, two after ~600 ms. The replay starts the six
-	// together, each on its own goroutine, so which of them waits is this
-	// process's scheduling.
-	// How many wait and how long is compared without the order
-	// (compareBurstWaits), and each request still goes on the QUIC
-	// connection (its "sent").
-	const burstOrder = "the replay makes the burst's six requests together, so which of them waits for the server's stream limit is this process's scheduling (the waits themselves, sorted, are compared: compareBurstWaits); the browser made them in order and gave them streams in that order"
-	for _, name := range []string{"chrome-156-macos", "chrome-157-linux", "chrome-158-windows", "chrome-159-windows", "edge-157-macos", "edge-157-windows", "brave-157-macos", "brave-157-windows", "brave-157-linux", "firefox-158-macos", "firefox-158-windows", "firefox-159-linux", "safari-27-macos"} {
-		for _, burst := range []string{"a", "b"} {
-			for i := 1; i <= 6; i++ {
-				gaps[fmt.Sprintf("%s/h3-streams-blocked edge request /h3/%s%d.so delay ms", name, burst, i)] = burstOrder
-			}
-		}
-	}
-
-	// Chrome on Windows sends the same STREAMS_BLOCKED rule as Chrome on
-	// macOS (quic.streamsBlocked every_request, always): four alone per
-	// burst at the limit (4, 10), then one after the last stream each
-	// raise opens (6, 8, 12, 14), sometimes one after the first of the
-	// pair too (5, 7, 11, 13). Which raises show that first one is
-	// timing: 159 Windows has it in 2 of 12 raises (7 and 13 in sample 2)
-	// and 158 Windows in 4 of 12, but no 159 sample has 11 after 10 and no
-	// 158 sample has 13 after 12. The replay's two waiting streams can
-	// open in separate packets as this process schedules the two
-	// MAX_STREAMS frames, and afterRaise always then sends the first one
-	// (11 after 10, 13 after 12), a form the burst's samples lack: this
-	// process's scheduling, not a profile rule (both captures derive the
-	// macOS rule).
-	const chromeWindowsBlocked = "the replay's two waiting streams can open in separate packets as this process schedules the two MAX_STREAMS frames, so quic.streamsBlocked's afterRaise always sends a STREAMS_BLOCKED after the first (e.g. bidi 11 after stream 10 in burst 2, or 13 after 12), where these Windows samples happened not to: Chrome sent that optional first frame in 2 of 12 raises in 159 Windows (7, 13 in sample 2) and 4 of 12 in 158 Windows, none of 3 samples for 11 after 10 (159) or 13 after 12 (158); the rule itself (every_request, always: alone 4 and 10, then after 6, 8, 12, 14) matches and both captures derive it"
-	for _, name := range []string{"chrome-158-windows", "chrome-159-windows"} {
-		gaps[name+"/h3-streams-blocked edge QUIC www.h3-a.test STREAMS_BLOCKED with streams, beyond the browser's"] = chromeWindowsBlocked
-	}
-
-	// Brave on Windows, where the replay's same-millisecond pairs and
-	// timers decide what the browser's order did (on macOS mimicry's
-	// order fell within the samples').
-	for k, why := range map[string]string{
-		"h3-resume-table edge QUIC www.h3-a.test #5 encoder stream":      "Brave made pair-b after pair-a and sent its request on their resumed connection after the first, so the encoder set the remembered capacity with each (2 times); mimicry's replay makes both in the same millisecond and sends them in one flight (1 time): this process's scheduling (qpack.resumed is compared on the other connections)",
-		"h3-resume-table edge QUIC www.h3-a.test #5 trigger":             "as the encoder stream's: Brave made pair-a first, which started the resumed connection; mimicry's replay makes both in the same millisecond, so which counts as the trigger is this process's scheduling",
-		"h3-resume-table edge request /h3/pair-b.so streams":             "as the encoder stream's: mimicry's pair-b shares pair-a's flight, where Brave's went after it",
-		"h3-too-early edge QUIC www.h3-a.test #6 trigger":                "Brave made the pair's GET first and its POST just after; mimicry's replay makes both in the same millisecond, so which starts the connection is this process's scheduling",
-		"h3-too-early edge request /h3/pair-post.so streams":             "as the connection's trigger: where the POST starts the resumed connection mimicry holds it in 0-RTT until the Finished (http3.earlyData.methods), where Brave's, made after the GET, went once the handshake was done",
-		"h3-broken edge QUIC www.h3-a.test #1 probe packet number steps": "Brave on Windows sent two probes on the silenced connection before moving it to a new path (3.29–3.89 PTOs by this test's measure); mimicry moves after 3 (afterPtos), after its first or second probe as its timer falls",
-	} {
-		gaps["brave-157-windows/"+k] = why
-	}
-
-	// Brave on Linux's resumed pair, as on Windows.
-	for _, k := range []string{"h3-resume-table edge QUIC www.h3-a.test #5 encoder stream", "h3-resume-table edge request /h3/pair-b.so streams"} {
-		gaps["brave-157-linux/"+k] = "as brave-157-windows's: " + gaps["brave-157-windows/"+k]
-	}
-
-	gaps["brave-157-linux/h3-broken edge TCP www.h3-b.test #2 after QUIC #3 ms"] = "fast fallback: Brave on Linux opened its TCP connection 1 ms after the fresh attempt's first datagram in every sample that shows the two; mimicry's goes 1–2 ms after its own, as this process schedules the two dials"
-
-	// Firefox's STREAMS_BLOCKED rule, which this page shows, is
-	// quic.streamsBlocked; what differs is how far each raise goes, by
-	// whether the replay's first two requests of a burst share a packet.
-	const firefoxBlocked = "the replay's request spacing, not the ACKs: Firefox sent each burst's first two requests 3.2–5.7 ms apart (Windows 3.7–5.2), so quic-go answered them in two packets, Firefox acknowledged each at once (quic.ack.afterRtt) and quic-go raised the limit by one per response; by quic.streamsBlocked's waiting rule Firefox sent one with each stream but a burst's last (6 7 8, 12 13 14; on Windows in 2 of 3 samples, the third's last two raises came in one batch and it opened both waiting streams in one packet with none: 6 7, 12 13). The replay makes the burst's requests together; when this process puts the first two in one packet, quic-go answers both in one and raises by two, and by the same rule mimicry sends one per raise (7, 13); when it does not, mimicry sends Firefox's. With the requests 5 ms apart it sends Firefox's every time (without afterRTT still 7, 13: tried 2026-11-02). The frames it sends alone match (5, 11)"
-	for _, name := range []string{"firefox-158-macos", "firefox-158-windows"} {
-		gaps[name+"/h3-streams-blocked edge QUIC www.h3-a.test STREAMS_BLOCKED with streams"] = firefoxBlocked
-	}
-
-	gaps["firefox-159-linux/h3-streams-blocked edge QUIC www.h3-a.test STREAMS_BLOCKED with streams"] = "as firefox-158-windows's: the replay's request spacing. Firefox on Linux sent each burst's first two requests 3–10 ms apart and one STREAMS_BLOCKED with each waiting stream but a burst's last (6 7 8 in 3 of 3 samples, 12 13 14 in 1; in the other 2, pinned in h3gen's sampleGaps, the second burst's first two waiting streams left in one packet behind one 13); when this process puts a burst's first two requests in one packet, quic-go raises the limit by two and mimicry sends one per raise (7, 13), else Firefox's"
-
-	// h3-broken's h3-b #2: Firefox's resumed probes vary between samples,
-	// and the profile has no resumed-probe rule. mimicry's flight probe
-	// usually sends more datagrams than any sample before the 5.0 s give-up,
-	// but how many PTOs fit in it is this process's timer scheduling: in a
-	// loaded :test-full run (every profile at once) firefox-159-macos's
-	// fell inside the browser's range, so the gap need not appear.
-	gaps["firefox-158-macos/h3-broken edge QUIC www.h3-b.test #2 datagrams"] = "Firefox's resumed probes vary between samples (pairs every PTO from a ~3 ms cached RTT, the 3-packet resumed first flight not repeated, lone 40-B 0-RTT datagrams); quic.loss's flight probe replays all 3 first-flight packets per PTO, and the profile has no resumed-probe rule; give-up time and close match. How many probes fit before the give-up is this process's timer scheduling"
-	gaps["firefox-158-windows/h3-broken edge QUIC www.h3-b.test #2 datagrams"] = "as firefox-158-macos's: Firefox's resumed probes vary between samples, and the profile has no resumed-probe rule; give-up time and close match"
-	gaps["firefox-159-linux/h3-broken edge QUIC www.h3-b.test #2 datagrams"] = "as firefox-158-windows's: Firefox on Linux's resumed probes vary between samples (pairs every PTO from a ~3 ms cached RTT in 2 of 6; from 300 ms in 4, two or three Initials first; lone 40–42-B 0-RTT datagrams beside them; 14–26 datagrams in the 4 samples whose attempt ran to its 5.0 s close, mimicry's 31–37), and the profile has no resumed-probe rule; give-up time and close match"
-
-	return gaps
-}()
-
 // h3EdgeFastGaps are how the fast default differs from the browser on the
 // edge pages, keyed as h3EdgeGaps: each must appear, in fast mode only,
 // and only on a page where QUIC fails (decision 0036).
@@ -652,7 +526,7 @@ var h3EdgeFastGaps = func() map[string]string {
 	return gaps
 }()
 
-// edgeGapsFor is gapsFor for h3EdgeGaps and h3EdgeSchedulingGaps, and with
+// edgeGapsFor is gapsFor for h3EdgeGaps, h3ExtendedGapRules, and with
 // fast for h3EdgeFastGaps.
 func edgeGapsFor(t *testing.T, name string, fast bool) (skip func(key string) bool, unused func()) {
 	t.Helper()
@@ -660,6 +534,7 @@ func edgeGapsFor(t *testing.T, name string, fast bool) (skip func(key string) bo
 	var mu sync.Mutex
 
 	seen := map[string]bool{}
+	rules := gaprule.New(nil, h3ExtendedGapRules)
 
 	skip = func(key string) bool {
 		k := name + " " + key
@@ -670,11 +545,13 @@ func edgeGapsFor(t *testing.T, name string, fast bool) (skip func(key string) bo
 		}
 
 		if !ok {
-			why, ok = h3EdgeSchedulingGaps[k]
-		}
+			if why, ok = rules.Lookup(k); !ok {
+				return false
+			}
 
-		if !ok {
-			return false
+			t.Logf("known gap (rule): %s: %s", key, why)
+
+			return true
 		}
 
 		mu.Lock()
@@ -697,6 +574,11 @@ func edgeGapsFor(t *testing.T, name string, fast bool) (skip func(key string) bo
 					t.Errorf("listed gap %q no longer appears", k)
 				}
 			}
+		}
+
+		source, _, _ := strings.Cut(name, "/")
+		for _, err := range rules.ViolationsFor(name, []string{source}) {
+			t.Error(err)
 		}
 	}
 
@@ -2078,7 +1960,7 @@ func resumedConns(page *capture.Page) []*quictrace.Conn {
 // browser's without their order: each burst's delays (from the request
 // made to its arrival) sorted, the k-th shortest of mimicry's to the range
 // of the samples' k-th shortest. Which request of a burst waits is the
-// replay's scheduling (h3EdgeSchedulingGaps); how many wait and for how
+// replay's scheduling (h3ExtendedGapRules); how many wait and for how
 // long is the server's stream limit against the client's queueing. The
 // samples put two at 0–3 ms, two at 284–330 ms and two at 572–632 ms in
 // every burst.

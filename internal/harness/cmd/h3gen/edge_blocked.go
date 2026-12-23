@@ -41,7 +41,7 @@ func (s *edgeSet) streamsBlocked(e *collector) *profile.QUICStreamsBlocked {
 	)
 
 	for _, p := range s.scenario(scenarioStreamsBlocked) {
-		if _, ok := sampleGaps[p.at+": streamsBlocked"]; ok {
+		if s.set.hasPin(p.at + ": streamsBlocked") {
 			pinned = append(pinned, p)
 
 			continue

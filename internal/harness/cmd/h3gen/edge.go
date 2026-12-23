@@ -224,16 +224,9 @@ func (s *edgeSet) scenario(name string) []*edgePage {
 }
 
 // gap reports whether at's difference in feature is pinned in
-// sampleGaps, and marks the pin used.
+// sampleGaps or a version-independent rule, and marks the pin used.
 func (s *edgeSet) gap(at, feature string) bool {
-	key := at + ": " + feature
-	if _, ok := sampleGaps[key]; !ok {
-		return false
-	}
-
-	s.set.usedGaps[key] = true
-
-	return true
+	return s.set.pinned(at + ": " + feature)
 }
 
 func newAttempt(i int, c *quictrace.Conn) *attempt {

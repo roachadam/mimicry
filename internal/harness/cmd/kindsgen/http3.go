@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
@@ -22,19 +23,32 @@ const altUsed = "alt-used"
 // h3Request.at) whose priority differs from their kind's for a reason the
 // profile does not model. Inheriting profiles take the pin too. A pin that
 // matches again is an error.
-var h3PriorityGaps = map[string]string{
-	"brave-158-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 1, /h3/markup-image2.so": "Brave raised the second page's only image to u=1, i (its kind's u=2, i) in samples 1 and 3; sample 2 sent its kind's: Chromium boosts an image found in the viewport at layout, a timing-dependent priority the profile does not model (as brave-157-windows's markup-image2, 2 of 3 samples)",
-	"brave-158-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 3, QUIC connection 1, /h3/markup-image2.so": "as sample 1",
-	"brave-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 1, /h3/markup-image2.so": "Brave raised the second page's only image to u=1, i (its kind's u=2, i) in samples 2 and 3; sample 1 sent its kind's: Chromium boosts an image found in the viewport at layout, a timing-dependent priority the profile does not model (as brave-157-windows's markup-image2, 2 of 3 samples)",
-	"brave-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 3, QUIC connection 1, /h3/markup-image2.so": "as sample 2",
-	"firefox-158-macos /h3/markup-image2.so": "Firefox gave the second page's only image u=4, i (its kind's u=5, i): a layout-driven image priority, a known gap over HTTP/2 too (redirects2)",
-	"firefox-159-macos.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 1, /h3/markup-image2.so":   "as firefox-158-macos's: u=4, i where its kind's is u=5, i; in samples 1 and 2 (firefox-158-macos: all three), sample 3 sent its kind's",
-	"firefox-159-macos.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 1, /h3/markup-image2.so":   "as sample 1",
-	"firefox-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 3, QUIC connection 1, /h3/markup-image2.so": "as firefox-159-macos's: u=4, i where its kind's is u=5, i, in 1 of 3 samples (firefox-158-windows: none)",
-	"firefox-159-linux /h3/markup-image2.so": "as firefox-158-macos's: u=4, i where its kind's is u=5, i, in all three samples",
-	"brave-157-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 1, /h3/markup-image2.so": "Brave on Windows gave the second page's only image u=1, i (its kind's u=2, i) in 2 of 3 samples: a layout-driven image priority, as the markup images' over HTTP/2 (redirects2)",
-	"brave-157-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 1, /h3/markup-image2.so": "as sample 1",
-}
+var h3PriorityGaps = map[string]string{}
+
+// h3PriorityGapRules are the recurring per-version h3PriorityGaps pins,
+// independent of the browser version: Firefox's second page image
+// priority, and Brave on Windows'.
+var h3PriorityGapRules = func() []gaprule.Rule {
+	out := make([]gaprule.Rule, 0, 4)
+
+	for _, platform := range []string{"macos", "windows", "linux"} {
+		out = append(out, gaprule.Rule{
+			Profile: "firefox-*-" + platform,
+			Pattern: "firefox-*-" + platform + ".h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/markup-image2.so",
+			Why:     "Firefox gave the second page's only image u=4, i (its kind's u=5, i): a layout-driven image priority, a known gap over HTTP/2 too (redirects2)",
+			Max:     3,
+		})
+	}
+
+	out = append(out, gaprule.Rule{
+		Profile: "brave-*-windows",
+		Pattern: "brave-*-windows.h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/markup-image2.so",
+		Why:     "Brave on Windows raised the second page's only image to u=1, i (its kind's u=2, i): Chromium boosts an image found in the viewport at layout, a timing-dependent priority the profile does not model",
+		Max:     2,
+	})
+
+	return out
+}()
 
 // h3AltUsedGaps pins h3 requests (their h3Request.at) whose alt-used
 // differs from their kind's for a reason the profile does not model; the
@@ -495,6 +509,8 @@ func h3Kind(steps map[string]server.H3Step, path string) (string, error) {
 func h3Priorities(p *profile.Spec, reqs []h3Request) (high, low map[string]string, err error) {
 	var errs []error
 
+	gaps := gaprule.New(h3PriorityGaps, h3PriorityGapRules)
+
 	measured := func(level string, got map[string]string, q h3Request, kind *profile.Kind) {
 		var u *profile.Urgency
 		if kind != nil {
@@ -533,7 +549,7 @@ func h3Priorities(p *profile.Spec, reqs []h3Request) (high, low map[string]strin
 			switch ok := defaultPriority(p, q); {
 			case ok && pinned:
 				errs = append(errs, fmt.Errorf("%s: h3PriorityGaps pins it, but its priority %q is its kind's: remove the pin", q.at, q.priority))
-			case !ok && !pinned:
+			case !ok && !pinned && !gaps.LookupRules(q.source+" "+q.path) && !gaps.LookupRules(q.at):
 				errs = append(errs, fmt.Errorf("%s: priority %q is no HTTP/2 list's of %s", q.at, q.priority, q.kind))
 			}
 		}
@@ -546,6 +562,16 @@ func h3Priorities(p *profile.Spec, reqs []h3Request) (high, low map[string]strin
 	if len(low) == 0 {
 		low = nil
 	}
+
+	sources := make([]string, 1, 1+len(p.CapturesFrom))
+
+	sources[0] = p.Name
+
+	for _, from := range p.CapturesFrom {
+		sources = append(sources, from)
+	}
+
+	errs = append(errs, gaps.Violations(sources)...)
 
 	return high, low, errors.Join(errs...)
 }

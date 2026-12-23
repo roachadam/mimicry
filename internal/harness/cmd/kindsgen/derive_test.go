@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/testprofiles"
 )
 
@@ -33,6 +34,15 @@ func TestRegenerateReproducesProfiles(t *testing.T) {
 				t.Errorf("regenerating %s changes it; rerun kindsgen on it and review the diff", name)
 			}
 		})
+	}
+}
+
+// A new version that shows none of the layout-priority noise passes the
+// priority rules; only the Maximum matters for them.
+func TestNoiseGapRulesAllowZero(t *testing.T) {
+	set := gaprule.New(nil, h3PriorityGapRules)
+	if errs := set.Violations([]string{"firefox-160-macos", "firefox-160-linux", "firefox-160-windows", "brave-160-windows"}); len(errs) > 0 {
+		t.Fatalf("zero priority gaps produced violations: %v", errs)
 	}
 }
 

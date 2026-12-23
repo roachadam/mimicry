@@ -194,12 +194,12 @@ func (s *edgeSet) probes(out *profile.QUICLoss, fresh, resumed []unanswered, e *
 	var pinned []unanswered
 
 	fresh = slices.DeleteFunc(slices.Clone(fresh), func(u unanswered) bool {
-		_, ok := sampleGaps[u.at()+": probes"]
-		if ok {
+		pinnedHere := s.set.hasPin(u.at() + ": probes")
+		if pinnedHere {
 			pinned = append(pinned, u)
 		}
 
-		return ok
+		return pinnedHere
 	})
 
 	first := math.Inf(1)
@@ -428,7 +428,7 @@ func giveUp(q *profile.QUIC, us []unanswered, feature string, s *edgeSet, e *col
 	)
 
 	for _, u := range us {
-		if _, ok := sampleGaps[u.at()+": "+feature]; ok {
+		if s.set.hasPin(u.at() + ": " + feature) {
 			var pe collector
 
 			g := attemptGaveUp(u, idle, &pe)
@@ -851,7 +851,7 @@ func (s *edgeSet) keepAlive(prev string, e *collector) profile.QUICKeepAlive {
 				slack = slacks[i]
 			}
 
-			if _, pinned := sampleGaps[ats[i]+": keepAlive"]; late(d, period, slack) && !pinned {
+			if late(d, period, slack) && !s.set.hasPin(ats[i]+": keepAlive") {
 				fits = false
 			}
 		}

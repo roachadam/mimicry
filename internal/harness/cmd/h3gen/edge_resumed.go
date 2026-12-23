@@ -109,10 +109,10 @@ func (s *edgeSet) checkResumed(q *profile.QUIC, conns []*conn, e *collector) {
 	}
 
 	set := &captureSet{
-		name:     s.set.name,
-		p:        s.set.p,
-		conns:    conns,
-		usedGaps: s.set.usedGaps,
+		name:  s.set.name,
+		p:     s.set.p,
+		conns: conns,
+		gaps:  s.set.gaps,
 	}
 
 	if size, pad := padding(set, e); size > q.DatagramSize || pad != q.Padding {
