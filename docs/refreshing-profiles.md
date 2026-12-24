@@ -62,12 +62,14 @@ A weekly workflow, [Release watch](../.github/workflows/release-watch.yml)
 
 The alert is one open issue titled "Release watch: a browser release or
 Chrome trust anchors the profiles are behind on", labelled `fingerprint`.
-The workflow opens it, rewrites its description (with a comment, so
-subscribers hear of it) when the findings change, and closes it once it
-finds nothing. It never changes a profile: refresh as below, and the next
-run closes the issue. A feed it cannot read fails the run, which GitHub
-reports like any failed scheduled workflow. Run the command locally to see
-the same report on stdout.
+The workflow opens it, rewrites its description when the findings change,
+and closes it once it finds nothing. When it opens the issue or changes
+its findings, it also comments with an @-mention of the repository owner,
+so the alert reaches them whether or not they watch the issue. It never
+changes a profile: refresh as below, and the next run closes the issue. A
+feed it cannot read fails the run, which GitHub reports like any failed
+scheduled workflow. Run the command locally to see the same report on
+stdout.
 
 ## Two modes
 
