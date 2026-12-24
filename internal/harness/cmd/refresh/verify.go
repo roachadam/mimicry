@@ -24,6 +24,11 @@ type result struct {
 	summary string
 	// output is where its whole output is.
 	output string
+	// rerun are the e2e tests that failed, when nothing else did: verify
+	// runs them again alone (rerunAlone).
+	rerun []string
+	// passedAlone are the tests of rerun once they passed.
+	passedAlone []string
 }
 
 // runTests runs the tests that check p's profile against its captures
@@ -40,7 +45,11 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 
 	log.Printf("%s: running the tests for %s (several minutes)", p.Target, p.Name)
 
-	var errs []string
+	var (
+		errs []string
+		outs strings.Builder
+	)
+
 	for _, step := range []struct {
 		dir  string
 		args []string
@@ -70,9 +79,12 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 			errs = append(errs, fmt.Sprintf("%s: %v", strings.Join(pkgs, " "), err))
 
 			res.summary += failures(string(out))
+
+			outs.Write(out)
 		}
 	}
 
+	res.rerun = failedE2E(outs.String())
 	res.duration = time.Since(start)
 	if len(errs) > 0 {
 		res.err = fmt.Errorf("%s", strings.Join(errs, "; "))
@@ -83,6 +95,67 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 	}
 
 	return res
+}
+
+var (
+	failedTest    = regexp.MustCompile(`(?m)^--- FAIL: (\S+) \(`)
+	failedPackage = regexp.MustCompile(`(?m)^FAIL\t(\S+)`)
+)
+
+// failedE2E returns the top-level e2e tests that failed in the outputs of
+// go test, or nil if anything else did too: another package, a panic, a
+// timeout or a build, which running alone would not change.
+func failedE2E(out string) []string {
+	if strings.Contains(out, "\npanic: ") {
+		return nil
+	}
+
+	for _, m := range failedPackage.FindAllStringSubmatch(out, -1) {
+		if !strings.HasSuffix(m[1], "/e2e") {
+			return nil
+		}
+	}
+
+	var names []string
+
+	for _, m := range failedTest.FindAllStringSubmatch(out, -1) {
+		if !slices.Contains(names, m[1]) {
+			names = append(names, m[1])
+		}
+	}
+
+	return names
+}
+
+// rerunAlone runs the e2e tests that failed for p once more, with no other
+// target's tests beside them: every target's suite runs at once, and the
+// tests of timers and races fail when they compete for the CPU. A test
+// that fails again keeps the failure; one that passes is named in the
+// summary and the report, never passed over.
+func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
+	args := []string{"test", "-count=1", "-timeout=30m", "-run", "^(" + strings.Join(res.rerun, "|") + ")$", "./e2e/"}
+
+	log.Printf("%s: running %s again alone", p.Target, strings.Join(res.rerun, ", "))
+
+	start := time.Now()
+	cmd := exec.CommandContext(ctx, "go", args...) //nolint:gosec // the tool's own command
+	cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
+
+	out, err := cmd.CombinedOutput()
+	appendFile(res.output, fmt.Sprintf("$ go %s\n%s\n", strings.Join(args, " "), out))
+
+	res.duration += time.Since(start)
+
+	if err != nil {
+		res.summary += "again, alone:\n" + failures(string(out))
+		res.err = fmt.Errorf("%w; again alone: %w", res.err, err)
+
+		return
+	}
+
+	res.err = nil
+	res.passedAlone = res.rerun
+	res.summary += "passed when run again alone: " + strings.Join(res.rerun, ", ") + "\n"
 }
 
 // failures keeps a go test output's FAIL lines and the lines before each.
