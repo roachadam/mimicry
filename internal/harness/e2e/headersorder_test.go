@@ -24,6 +24,7 @@ var headersOrderGaps = map[string][]string{
 	"chrome-157-linux":    chromeHeadersOrderGaps,
 	"edge-157-macos":      chromeHeadersOrderGaps,
 	"edge-157-windows":    chromeHeadersOrderGaps,
+	"edge-157-linux":      chromeHeadersOrderGaps,
 	"brave-157-macos":     chromeHeadersOrderGaps,
 	"brave-157-windows":   chromeHeadersOrderGaps,
 	"brave-157-linux":     chromeHeadersOrderGaps,

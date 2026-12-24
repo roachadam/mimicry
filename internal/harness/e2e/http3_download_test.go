@@ -840,11 +840,12 @@ func increases(first uint64, limits []uint64) []uint64 {
 }
 
 // creditSlack is how far mimicry's credit increases may stray outside the
-// browser's: one packet's data. A client counts what it consumes in the
-// steps its packets arrived in (as the browser does: Chrome's increases
-// span 7 KB above its half window), so where the share falls inside the
-// packet that crosses it is chance, up to a packet either way.
-const creditSlack = 1500
+// browser's: up to two packets' data. A client counts what it consumes in
+// the steps its packets arrived in (Chrome's increases span 7 KB above its
+// half window; Edge on Linux's first MAX_DATA raise came 2,390 bytes past
+// it), while mimicry crosses the share in the packet that crosses it, so
+// the two crossings can fall up to two packets apart.
+const creditSlack = 3000
 
 // compareCredit checks every increase mimicry sent against the range of
 // the browser's.

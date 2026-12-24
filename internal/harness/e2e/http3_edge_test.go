@@ -346,6 +346,26 @@ var h3EdgeGaps = func() map[string]string {
 		gaps["edge-157-windows/h3-broken "+k] = why
 	}
 
+	// Edge on Linux: as Edge on macOS, every one in 3 of 3 samples; its
+	// first resumed probe's Initial packet number steps are the browser's
+	// pair (steps 4 1) as on macOS, and h3-b's requests moved to one new
+	// TCP connection (closed5.cs; closed6.cs varies between samples).
+	for k, why := range map[string]string{
+		"edge request /h3/silence.so sent":                       "as edge-157-macos's: Edge sent the silenced request again over a new TCP connection 54.4 s after it made it (54410–54416 ms, 3 of 3 samples), when it gave up its migrated connection, a rule no profile field holds; mimicry's waits on its QUIC connection",
+		"edge request /h3/silence.so delay ms":                   "as its sending",
+		"edge TCP www.h3-a.test #2 goaway":                       "the TCP connection that carried Edge's late resend of silence.so",
+		"edge TCP www.h3-a.test #2 trigger":                      "as its goaway",
+		"edge TCP www.h3-a.test #2 after its trigger ms":         "as its goaway",
+		"edge QUIC www.h3-b.test #2 datagrams":                   "as edge-157-macos's: Edge's resumed attempt probes first with its resumed hello cut afresh (2 Initials), and sends a lone 0-RTT datagram 2.0 s in; quic.loss's one_packet probe sends one Initial per PTO and says nothing of the 0-RTT ones (14 datagrams in 3 of 3 samples, mimicry's 12–13; timing and give-up match)",
+		"edge QUIC www.h3-b.test #2 Initial packet number steps": "as its datagrams: the browser's first resumed probe is 2 Initials (steps 4 1, mimicry's 4 alone, 3 of 3 samples); every other step matches",
+		"edge TCP www.h3-b.test #3 goaway":                       "as edge-157-macos's: Edge moved h3-b's requests to a new TCP connection after 8.0 s idle on its last one (closed5.cs, 3 of 3 samples), not captured why; mimicry keeps its HTTP/2 connection",
+		"edge TCP www.h3-b.test #3 trigger":                      "as its goaway",
+		"edge TCP www.h3-b.test #3 after its trigger ms":         "as its goaway",
+		"edge request /h3/closed5.cs sent":                       "as its goaway",
+	} {
+		gaps["edge-157-linux/h3-broken "+k] = why
+	}
+
 	// Brave on macOS, Windows and Linux: as Edge on macOS, every one in 3
 	// of 3 samples on each, but h3-b's requests moved to one new TCP
 	// connection, closed6.cs too.
@@ -380,7 +400,7 @@ var h3EdgeGaps = func() map[string]string {
 	// opens with too. Chrome on Linux's samples number their connections
 	// apart (an extra one in sample 1), so its are only logged.
 	const navHeld = "Chrome held the navigation to nav.so on its resumed connection until after the Finished (3 of 3 samples; its fetch, XHR and image GETs went in 0-RTT), a rule http3.earlyData does not hold (methods only), so mimicry's navigation and the encoder stream it opens go in 0-RTT; the encoder still sets the remembered capacity, then again with the next request (qpack.resumed)"
-	for _, name := range []string{"chrome-156-macos", "chrome-156-windows", "edge-157-macos", "edge-157-windows"} {
+	for _, name := range []string{"chrome-156-macos", "chrome-156-windows", "edge-157-macos", "edge-157-windows", "edge-157-linux"} {
 		gaps[name+"/h3-resume-table edge QUIC www.h3-a.test #7 encoder stream"] = navHeld
 		gaps[name+"/h3-resume-table edge request /h3/nav.so streams"] = navHeld
 	}
@@ -474,7 +494,7 @@ var h3EdgeFastGaps = func() map[string]string {
 	// 4004–4014 ms, closed2.cs 1990–2007 ms, 3 of 3 samples); Brave as Edge
 	// (closed1.cs 4007–4017 ms, closed2.cs 2004–2015 ms, 3 of 3 samples;
 	// Linux 4002–4004 and 2002–2003 ms).
-	for _, name := range []string{"chrome-155-macos", "chrome-156-windows", "chrome-157-linux", "edge-157-macos", "edge-157-windows", "brave-157-macos", "brave-157-windows", "brave-157-linux"} {
+	for _, name := range []string{"chrome-155-macos", "chrome-156-windows", "chrome-157-linux", "edge-157-macos", "edge-157-windows", "edge-157-linux", "brave-157-macos", "brave-157-windows", "brave-157-linux"} {
 		for k, why := range map[string]string{
 			"edge request /h3/closed1.cs delay ms":            chromeHold,
 			"edge TCP www.h3-b.test #2 trigger":               chromeHold,
