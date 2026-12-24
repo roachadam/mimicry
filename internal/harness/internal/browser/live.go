@@ -73,10 +73,10 @@ func (b *Browser) OpenLive(ctx context.Context) (*Live, error) {
 		// The new window need not be the front one (Safari in the
 		// background): it is the one whose id was not there before.
 		out, err := osascript(ctx, `tell application "Safari"
-	set before to id of every window
+	set beforeIDs to id of every window
 	make new document with properties {URL:"about:blank"}
 	repeat with w in (every window)
-		if before does not contain (id of w) then return id of w
+		if beforeIDs does not contain (id of w) then return id of w
 	end repeat
 	error "no new Safari window"
 end tell`)
