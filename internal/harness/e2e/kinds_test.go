@@ -255,7 +255,7 @@ var firefoxPartitionGaps = map[string]string{
 
 // sameHostSplit reports whether label's request shares a connection with
 // got's in mimicry and with want's in the browser, all to one other host than
-// the page's (.ss, .cs) or through a redirect to it. Firefox from 160 on
+// the page's (.ss, .cs) or through a redirect to it. Desktop Firefox
 // opens a second connection to such a host for the credential-less requests
 // from some request on, in some samples; which starts it varies
 // (partitionGaps).
