@@ -414,7 +414,7 @@ network ([decision 0051](decisions/0051-ios-safari-over-the-network.md)).
 The capture tool runs here, serving the captures on `-listen` with a DNS
 stub on port 53 for the run, and opens each sample's URL in the phone's
 own Safari through devicectl. If the phone locks or stops answering, the
-tool says so, waits up to 10 minutes and goes on; a sample cut short is taken
+tool says so, waits up to 10 minutes and goes on; the sample it was on is taken
 again. Its one-time setup (the capture
 CA, Safari's settings) and what each run needs (the phone's DNS pointed
 at this Mac, unlocked, Auto-Lock Never) are in

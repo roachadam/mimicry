@@ -612,12 +612,12 @@ func captureScenario(ctx context.Context, b *browser.Browser, sc *server.Scenari
 var errPageMoved = errors.New("the page moved to another connection before /done")
 
 // maxRetakes is how many times a sample whose page moved, or whose browser
-// exited before it was sent to the page (browser.ErrWarmupExit), is taken
-// again: nothing of the page was captured.
+// exited before it was sent to the page (browser.ErrWarmupExit), or whose
+// iPhone was away, is taken again, with a server of its own.
 const maxRetakes = 2
 
 func retakeable(b *browser.Browser, err error) bool {
-	return errors.Is(err, errPageMoved) || errors.Is(err, browser.ErrWarmupExit) ||
+	return errors.Is(err, errPageMoved) || errors.Is(err, browser.ErrWarmupExit) || errors.Is(err, browser.ErrPhoneAway) ||
 		b.IOSDriver() == browser.IOSDevicectl && errors.Is(err, errNoRequest)
 }
 

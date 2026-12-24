@@ -343,25 +343,25 @@ func (s *iosBrowser) launch(ctx context.Context, url string, restart bool) error
 		args = append(args, "--terminate-existing")
 	}
 
-	args = append(args, s.app.bundle)
-
-	for {
-		out, err := devicectl(ctx, args...)
-		if err == nil {
-			return nil
-		}
-
-		err = fmt.Errorf("devicectl could not open %s on the iPhone: %w: %s", s.app.title, err, strings.TrimSpace(string(out)))
-		if phoneReady(ctx, s.launchID) == nil {
-			// The phone answers, unlocked: it is not the connection.
-			return err
-		}
-
-		if werr := awaitPhone(ctx, s.launchID); werr != nil {
-			return errors.Join(err, werr)
-		}
+	out, err := devicectl(ctx, append(args, s.app.bundle)...)
+	if err == nil {
+		return nil
 	}
+
+	err = fmt.Errorf("devicectl could not open %s on the iPhone: %w: %s", s.app.title, err, strings.TrimSpace(string(out)))
+	if ready := phoneReady(ctx, s.launchID); !errors.Is(ready, ErrPhoneAway) {
+		// The phone answers, unlocked: it is not the connection.
+		return err
+	}
+
+	return errors.Join(err, awaitPhone(ctx, s.launchID))
 }
+
+// ErrPhoneAway is a page not opened, as far as devicectl tells, because the
+// iPhone was locked or did not answer. Open returns it once the phone is
+// back: the page may have opened after all, so another sample, with a
+// server of its own, is taken rather than the same URL opened again.
+var ErrPhoneAway = errors.New("the iPhone was away")
 
 // devicectl runs xcrun devicectl with args.
 func devicectl(ctx context.Context, args ...string) ([]byte, error) {
@@ -372,19 +372,25 @@ func devicectl(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 // phoneReady is why the phone with CoreDevice identifier id cannot open a
-// page now: it does not answer (off this Mac's Wi-Fi, or asleep) or it is
-// locked. nil if it can.
+// page now: ErrPhoneAway if it does not answer (off this Mac's Wi-Fi, or
+// asleep) or is locked. nil if it can.
 func phoneReady(ctx context.Context, id string) error {
 	out, err := devicectl(ctx, "devicectl", "device", "info", "lockState", "--device", id, "--timeout", "15", "--quiet", "--json-output", "-")
-	if err != nil {
-		return errors.New("the iPhone does not answer: wake it, on this Mac's Wi-Fi or connected by cable")
+
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(err, exec.ErrNotFound):
+		return err
+	case err != nil:
+		return fmt.Errorf("%w: it does not answer: wake it, on this Mac's Wi-Fi or connected by cable", ErrPhoneAway)
 	}
 
 	return lockedPhone(out)
 }
 
-// lockedPhone reads devicectl's lockState answer: an error if the phone is
-// locked.
+// lockedPhone reads devicectl's lockState answer: ErrPhoneAway if the phone
+// is locked.
 func lockedPhone(out []byte) error {
 	var state struct {
 		Result struct {
@@ -399,7 +405,7 @@ func lockedPhone(out []byte) error {
 	case locked == nil:
 		return errors.New("xcrun devicectl device info lockState: no passcodeRequired")
 	case *locked:
-		return errors.New("the iPhone is locked: unlock it, and set Auto-Lock to Never")
+		return fmt.Errorf("%w: it is locked: unlock it, and set Auto-Lock to Never", ErrPhoneAway)
 	}
 
 	return nil
@@ -413,27 +419,31 @@ const (
 )
 
 // awaitPhone waits until the phone with CoreDevice identifier id can open a
-// page, saying what it waits for whenever that changes.
+// page again, saying what it waits for whenever that changes, and returns
+// ErrPhoneAway; another error if it cannot tell or phoneWait runs out.
 func awaitPhone(ctx context.Context, id string) error {
-	ctx, cancel := context.WithTimeout(ctx, phoneWait)
-	defer cancel()
-
 	said := ""
 
-	for {
+	for deadline := time.Now().Add(phoneWait); ; {
 		err := phoneReady(ctx, id)
-		if err == nil {
-			return nil
+
+		switch {
+		case err == nil:
+			return ErrPhoneAway
+		case !errors.Is(err, ErrPhoneAway):
+			return err
+		case time.Now().After(deadline):
+			return fmt.Errorf("waited %s for the iPhone, in vain: %s", phoneWait, err) //nolint:errorlint // not ErrPhoneAway: the sample is not retaken
 		}
 
-		if said != err.Error() && ctx.Err() == nil {
+		if said != err.Error() {
 			said = err.Error()
 			log.Printf("%s (waiting up to %s)", said, phoneWait)
 		}
 
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%s: %w", said, ctx.Err())
+			return ctx.Err()
 		case <-time.After(phonePoll):
 		}
 	}

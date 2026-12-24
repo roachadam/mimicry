@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 	"github.com/roachadam/mimicry/profiles"
 )
@@ -35,6 +36,28 @@ func TestInheritOnlyCapturedScenarios(t *testing.T) {
 	} {
 		if got[scenario] != want {
 			t.Errorf("capturesFrom[%q] = %q, want %q", scenario, got[scenario], want)
+		}
+	}
+}
+
+// A quick iPhone refresh captures what the older profile lacks too:
+// safari-27-ios has no QUIC failure pair, chrome-157-ios has every one.
+func TestQuickWithMissing(t *testing.T) {
+	t.Chdir("../..") // capturesDir is relative to internal/harness
+
+	quick := server.IOSQuickScenarios()
+
+	for previous, want := range map[string][]string{
+		"chrome-157-ios": nil,
+		"safari-27-ios":  {"h3-blackhole", "h3-broken"},
+	} {
+		var got []string
+		for _, s := range withMissing(slices.Clone(quick), previous)[len(quick):] {
+			got = append(got, s.Scenario.Name)
+		}
+
+		if !slices.Equal(got, want) {
+			t.Errorf("beside the quick set, from %s: %v, want %v", previous, got, want)
 		}
 	}
 }

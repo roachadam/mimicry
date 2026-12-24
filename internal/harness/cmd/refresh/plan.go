@@ -25,6 +25,7 @@ import (
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/platform"
 	"github.com/roachadam/mimicry/profile"
+	"github.com/roachadam/mimicry/profiles"
 )
 
 const (
@@ -1110,7 +1111,7 @@ func (r *refreshRun) planCaptures(p *plan, rep *preflightReport, cfg config) err
 	case r.machine(p).iphone && r.Mode == modeQuick && !p.NewPlatform && p.Previous != p.Name:
 		// The fingerprint layer, as elsewhere; the other iPhone captures
 		// are the older version's.
-		set = server.IOSQuickScenarios()
+		set = withMissing(server.IOSQuickScenarios(), p.Previous)
 	case r.machine(p).iphone:
 		// The fingerprint layer and the rules checked against macOS
 		// Safari's captures, which the rest is inherited from (decision
@@ -1285,6 +1286,31 @@ func (r *refreshRun) planCaptures(p *plan, rep *preflightReport, cfg config) err
 	}
 
 	return nil
+}
+
+// withMissing is quick and the other IOSScenarios that previous, the iPhone
+// profile to inherit from, has no captures of (safari-27-ios: the QUIC
+// failure pair).
+func withMissing(quick []server.Planned, previous string) []server.Planned {
+	prev, err := profiles.ByName(previous)
+	if err != nil {
+		return server.IOSScenarios()
+	}
+
+	for _, s := range server.IOSScenarios() {
+		src := capture.Source(prev.Spec(), s.Scenario.Name)
+
+		files, err := filepath.Glob(filepath.Join(capturesDir, src+"."+s.Scenario.Name+".*"))
+		if err == nil && len(files) > 0 || slices.ContainsFunc(quick, func(q server.Planned) bool {
+			return q.Scenario == s.Scenario
+		}) {
+			continue
+		}
+
+		quick = append(quick, s)
+	}
+
+	return quick
 }
 
 // scenarioFor is the scenario named name: a built-in one or
