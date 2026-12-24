@@ -56,6 +56,7 @@ func vendor(t *testing.T, served map[string]string, files map[string]string) *Cl
 		chromiumDash:   srv.URL + "/dash",
 		chromeApt:      srv.URL + "/apt/",
 		edgeProducts:   srv.URL + "/edge",
+		edgeApt:        srv.URL + "/edge-apt/",
 		braveReleases:  srv.URL + "/brave",
 		firefoxDetails: srv.URL + "/ff/",
 		firefoxArchive: srv.URL + "/archive/",
@@ -240,6 +241,56 @@ func TestEdgeWindowsVersionFromFeedOnly(t *testing.T) {
 	}
 }
 
+const edgeAptIndex = `Package: microsoft-edge-stable
+Version: 157.0.4341.42-1
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_157.0.4341.42-1_amd64.deb
+SHA256: AA11
+
+Package: microsoft-edge-beta
+Version: 160.0.4430.10-1
+Filename: pool/main/m/microsoft-edge-beta/microsoft-edge-beta_160.0.4430.10-1_amd64.deb
+SHA256: BB22
+
+Package: microsoft-edge-stable
+Version: 159.0.4402.70-1
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_159.0.4402.70-1_amd64.deb
+SHA256: CC33
+
+Package: microsoft-edge-stable
+Version: 159.0.4402.55-1
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_159.0.4402.55-1_amd64.deb
+SHA256: DD44
+
+Package: microsoft-edge-stable
+Version: 158.0.4370.33-1
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_158.0.4370.33-1_amd64.deb
+SHA256: EE55
+
+Package: microsoft-edge-stable
+Version: 157.0.4341.60-1
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_157.0.4341.60-1_amd64.deb
+SHA256: FF66
+`
+
+func TestEdgeLinux(t *testing.T) {
+	c := vendor(t, nil, map[string]string{"/edge-apt/dists/stable/main/binary-amd64/Packages": edgeAptIndex})
+
+	for want, version := range map[string]string{"": "159.0.4402.70", "159": "159.0.4402.70", "158": "158.0.4370.33", "157": "157.0.4341.60", "157.0.4341.42": "157.0.4341.42"} {
+		r, err := c.Resolve(t.Context(), Edge, "linux", want)
+		if err != nil {
+			t.Fatalf("%q: %v", want, err)
+		}
+
+		if r.Version != version || r.Kind != "deb" || !strings.HasSuffix(r.URL, "/edge-apt/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_"+version+"-1_amd64.deb") || r.SHA256 != map[string]string{"159.0.4402.70": "cc33", "158.0.4370.33": "ee55", "157.0.4341.60": "ff66", "157.0.4341.42": "aa11"}[version] {
+			t.Errorf("%q: got %+v", want, r)
+		}
+	}
+
+	if r, err := c.Resolve(t.Context(), Edge, "linux", "160"); err == nil {
+		t.Errorf("160: got %+v, want an error", r)
+	}
+}
+
 func TestUnpackZipRefusesEscape(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "b.zip")
@@ -383,20 +434,25 @@ func TestInstallRejectsWrongSHA256(t *testing.T) {
 func TestDropSandbox(t *testing.T) {
 	dir := t.TempDir()
 	sandbox := filepath.Join(dir, "chrome-sandbox")
+	edgeSandbox := filepath.Join(dir, "msedge-sandbox")
 
-	if err := os.WriteFile(sandbox, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
+	for _, p := range []string{sandbox, edgeSandbox} {
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if err := dropSandbox(dir); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(sandbox); !os.IsNotExist(err) {
-		t.Errorf("chrome-sandbox still present: %v", err)
+	for _, p := range []string{sandbox, edgeSandbox} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s still present: %v", filepath.Base(p), err)
+		}
 	}
 
 	if err := dropSandbox(dir); err != nil {
-		t.Errorf("absent chrome-sandbox: %v", err)
+		t.Errorf("absent sandbox helpers: %v", err)
 	}
 }

@@ -68,6 +68,7 @@ Linux (glibc and musl), macOS 13+ and Windows, x64 and arm64. Each version is pu
 | | Brave | `profiles.BraveWindows()` | `Brave157Windows()` |
 | Linux | Chrome | `profiles.ChromeLinux()` | `Chrome157Linux()` |
 | | Firefox | `profiles.FirefoxLinux()` | `Firefox159Linux()` |
+| | Edge | `profiles.EdgeLinux()` | `Edge157Linux()` |
 | | Brave | `profiles.BraveLinux()` | `Brave157Linux()` |
 | iPhone | Chrome | `profiles.ChromeIOS()` | `Chrome157IOS()` |
 | | Firefox | `profiles.FirefoxIOS()` | `Firefox159IOS()` |

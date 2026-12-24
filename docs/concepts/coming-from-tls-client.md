@@ -308,9 +308,9 @@ Speed and memory compared with tls-client are in
 
 ## Where mimicry is weaker
 
-- **Few profiles.** Sixteen desktop profiles (Chrome, Edge, Brave,
+- **Few profiles.** Seventeen desktop profiles (Chrome, Edge, Brave,
   Firefox and Safari on macOS, Chrome, Edge, Brave and Firefox on
-  Windows, Chrome, Brave and Firefox on Linux) and four on iPhone, whose HTTP/3 failure timing and
+  Windows, Chrome, Edge, Brave and Firefox on Linux) and four on iPhone, whose HTTP/3 failure timing and
   challenge-answering proxy credentials are not measured. No Android or
   iPad, and no Linux distribution's own build of a browser. Making a new
   one needs a

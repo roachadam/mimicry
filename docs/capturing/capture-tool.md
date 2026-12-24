@@ -72,7 +72,7 @@ or firefox instead of the installed one:
 
 - macOS: an application bundle.
 - Windows: the executable.
-- Linux: the launcher (`google-chrome`, `brave-browser`, `firefox`).
+- Linux: the launcher (`google-chrome`, `microsoft-edge`, `brave-browser`, `firefox`).
 
 ### Fetched builds
 

@@ -75,7 +75,7 @@ func chromiumGapRules() []gaprule.Rule {
 
 	platforms := []string{
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
 	}
 

@@ -501,7 +501,7 @@ func TestExpandBrowsersAll(t *testing.T) {
 		}
 	}
 
-	for _, want := range []string{"chrome", "firefox", "edge", "brave", "chrome-windows", "firefox-windows", "edge-windows", "brave-windows", "chrome-linux", "firefox-linux", "brave-linux", "safari-mini"} {
+	for _, want := range []string{"chrome", "firefox", "edge", "brave", "chrome-windows", "firefox-windows", "edge-windows", "brave-windows", "chrome-linux", "firefox-linux", "edge-linux", "brave-linux", "safari-mini"} {
 		if !seen[want] {
 			t.Errorf("missing %s", want)
 		}

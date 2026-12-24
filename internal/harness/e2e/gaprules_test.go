@@ -47,7 +47,7 @@ func h3FamilyRules() []gaprule.Rule {
 	// every desktop browser.
 	for _, p := range []string{
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
 		"firefox-*-macos", "firefox-*-windows", "firefox-*-linux",
 		"safari-*-macos",
@@ -73,7 +73,7 @@ func h3FamilyRules() []gaprule.Rule {
 	// Chrome and Edge's Width gap on the client-hints page.
 	for _, p := range []string{
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 	} {
 		out = append(out, gaprule.Rule{
 			Profile: p,
@@ -206,7 +206,7 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 	// Edge's and Brave's second Initial in 1 byte. The bounds of this and
 	// the late ACK's are h3gen's sampleGapRules' for the same connections.
 	for _, p := range []string{
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
 	} {
 		out = append(out, gaprule.Rule{
@@ -221,7 +221,7 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 	// Handshake and 1-RTT packets it leads in their datagram.
 	for _, p := range []string{
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
 	} {
 		for scenario, upper := range map[string]int{"h3-discovery": 3, "h3-page": 5} {
@@ -267,7 +267,7 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 	// handshake finished; the replay makes both in the same millisecond.
 	for _, p := range []string{
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 	} {
 		out = append(out,
 			gaprule.Rule{
@@ -321,7 +321,7 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 	// this process's scheduling (the waits themselves are compared).
 	for _, p := range []string{
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows",
+		"edge-*-macos", "edge-*-windows", "edge-*-linux",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
 		"firefox-*-macos", "firefox-*-windows", "firefox-*-linux",
 		"safari-*-macos",
