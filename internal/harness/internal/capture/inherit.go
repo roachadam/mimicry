@@ -26,7 +26,7 @@ func Source(p *profile.Spec, scenario string) string {
 // Inherited returns Source's answer for p's scenario and, when it is another
 // profile, the Rewriter that brings that profile's captures to p's version.
 // The other profile is a built-in one; its captures were taken under its
-// version.
+// version. For its own it is newSelfRewriter's, nil but for Safari.
 func Inherited(p *profile.Spec, scenario string) (string, *Rewriter, error) {
 	source := Source(p, scenario)
 	if source == p.Name {
@@ -107,7 +107,8 @@ type File struct {
 	Path     string
 	Scenario string
 	// Source is the profile that took it: the profile itself or the one
-	// it inherits the scenario from. Rewriter is nil for its own.
+	// it inherits the scenario from. For its own, Rewriter is
+	// nil, or newSelfRewriter's for Safari.
 	Source   string
 	Rewriter *Rewriter
 }
@@ -171,7 +172,7 @@ func Files(dir string, p *profile.Spec, suffix string) ([]File, error) {
 type Rewriter struct {
 	tokens  *regexp.Regexp
 	replace map[string]string
-	// patch matches any patch version of the profile's own, patchTo's
+	// patch matches the user agent patchTo with any patch version
 	// (newSelfRewriter).
 	patch    *regexp.Regexp
 	patchTo  string
@@ -200,24 +201,32 @@ var versionTokens = map[string][]string{
 
 // newSelfRewriter returns the Rewriter for a Safari profile's own captures.
 // Its refresh in place keeps those it cannot take again (clicks, proxy
-// credentials) from an earlier patch version: Version/27.0.1 becomes the
-// profile's Version/27.2. Another major version, as another client's in the
-// page, stays. Nil for other browsers, whose refreshes take every scenario.
+// credentials) from an earlier patch version: the profile's whole user agent
+// with another Version/27.x becomes the profile's. Any other user agent stays,
+// as another client's in the page. Nil for other browsers, whose refreshes
+// take every scenario.
 func newSelfRewriter(p *profile.Spec) *Rewriter {
 	if p.Browser != "safari" {
 		return nil
 	}
 
-	to := regexp.MustCompile(versionTokens["safari"][0]).FindString(headerValue(p, "user-agent"))
+	ua := headerValue(p, "user-agent")
 
-	major, _, ok := strings.Cut(to, ".")
+	before, after, ok := strings.Cut(ua, " Version/")
 	if !ok {
 		return nil
 	}
 
+	major, rest, ok := strings.Cut(after, ".")
+	if !ok {
+		return nil
+	}
+
+	tail := strings.TrimLeft(rest, "0123456789.")
+
 	return &Rewriter{
-		patch:    regexp.MustCompile(regexp.QuoteMeta(major) + `\.[0-9.]+`),
-		patchTo:  to,
+		patch:    regexp.MustCompile(regexp.QuoteMeta(before+" Version/"+major+".") + "[0-9.]+" + regexp.QuoteMeta(tail)),
+		patchTo:  ua,
 		fromName: p.Name,
 		toName:   p.Name,
 	}
@@ -327,7 +336,7 @@ func (r *Rewriter) Value(s string) string {
 	}
 
 	if r.patch != nil {
-		s = r.patch.ReplaceAllString(s, r.patchTo)
+		s = r.patch.ReplaceAllLiteralString(s, r.patchTo)
 	}
 
 	return s

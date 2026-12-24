@@ -91,7 +91,7 @@ func capturePath(t testing.TB, p *profile.Spec, scenario, rest string) (string, 
 		file = source + "." + scenario + rest
 	}
 
-	if rw != nil {
+	if source != p.Name {
 		t.Logf("%s: %s inherited, versions rewritten %s", scenario, file, rw)
 	}
 

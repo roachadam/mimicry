@@ -36,7 +36,7 @@ Below in this file: [how rows are classed](#how-rows-are-classed), [behaviour in
 Where each was captured:
 
 - **macOS:**
-  - Safari 27.2 on macOS 27.2.
+  - Safari 27.2 on macOS 27.2.1.
   - Safari 26 on a second Mac kept on macOS 26.
   - Chrome 157, Firefox 159, Edge 157 and Brave 157 on that second Mac (on 26.2 by Edge's run).
 - **Windows:** Chrome 156, Firefox 158 and 159, Edge 157 and Brave 157, on Windows 10.

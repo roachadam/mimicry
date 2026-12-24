@@ -284,6 +284,13 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 		},
 	)
 
+	out = append(out, gaprule.Rule{
+		Profile: "safari-*-macos",
+		Pattern: "safari-*-macos/h3-resume-table edge QUIC www.h3-a.test #5 trigger",
+		Why:     "Safari made pair-b 1 ms after pair-a and started their connection 127-160 ms later; mimicry's replay makes both in the same millisecond, so which counts as the trigger is this process's scheduling",
+		Max:     1,
+	})
+
 	// h3-resume-table's pair: pair-b went in 1-RTT after pair-a's resumed
 	// handshake finished; the replay makes both in the same millisecond.
 	for _, p := range []string{

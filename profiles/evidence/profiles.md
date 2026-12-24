@@ -440,7 +440,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 
 ## safari-27-macos
 
-- **Captured:** 2026-12-24, Safari 27.2 on macOS 27.2.1, on the second Mac, the full set ([report](../../internal/harness/reports/refresh-safari-27-macos-2026-12-24.md)). The proxy scenarios ran apart, since Safari uses no HTTP/3 while macOS has a proxy script. First captured as Safari 27.0.1.
+- **Captured:** 2026-12-24, Safari 27.2 on macOS 27.2.1, on the second Mac, every scenario a refresh can take there ([report](../../internal/harness/reports/refresh-safari-27-macos-2026-12-24.md), whose check failures are from before the pins below). The proxy scenarios ran apart, since Safari uses no HTTP/3 while macOS has a proxy script. First captured as Safari 27.0.1.
 - **Kept from 27.0.1:** what a refresh over ssh cannot take: clicks and proxy credentials. Their version tokens are read as 27.2's (`capture.newSelfRewriter`).
 - **27.2 against 27.0.1:**
   - **Connections:** credential-less requests on connections of their own (`context.anonymousConnections`), as on iOS.
