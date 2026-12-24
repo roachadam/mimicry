@@ -572,7 +572,7 @@ func captureScenario(ctx context.Context, b *browser.Browser, sc *server.Scenari
 
 	for i := range n {
 		c, err := sample(ctx, b, sc, opts)
-		for retake := 1; retakeable(err) && retake <= maxRetakes; retake++ {
+		for retake := 1; retakeable(b, err) && retake <= maxRetakes; retake++ {
 			log.Printf("%s: scenario %s, sample %d: %v; taking it again (%d of %d)", b.Name, sc.Name, i+1, err, retake, maxRetakes)
 
 			c, err = sample(ctx, b, sc, opts)
@@ -616,9 +616,16 @@ var errPageMoved = errors.New("the page moved to another connection before /done
 // again: nothing of the page was captured.
 const maxRetakes = 2
 
-func retakeable(err error) bool {
-	return errors.Is(err, errPageMoved) || errors.Is(err, browser.ErrWarmupExit)
+func retakeable(b *browser.Browser, err error) bool {
+	return errors.Is(err, errPageMoved) || errors.Is(err, browser.ErrWarmupExit) ||
+		b.IOSDriver() == browser.IOSDevicectl && errors.Is(err, errNoRequest)
 }
+
+// errNoRequest is a sample whose page did not finish in time. On an iPhone
+// devicectl opens, the phone may have locked or left the Wi-Fi, or the
+// browser not opened the URL (Firefox after a redirect loop), so the sample
+// is retaken there.
+var errNoRequest = errors.New("no finished page")
 
 // tcpPort returns the port of ln, a TCP listener.
 func tcpPort(ln net.Listener) (int, error) {
@@ -1153,7 +1160,7 @@ func await(ctx context.Context, b *browser.Browser, captures <-chan *capture.Cap
 			return c, nil
 
 		case <-deadline:
-			return nil, fmt.Errorf("no request within %s", timeout)
+			return nil, fmt.Errorf("%w within %s", errNoRequest, timeout)
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}

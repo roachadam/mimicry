@@ -39,6 +39,49 @@ func TestInheritOnlyCapturedScenarios(t *testing.T) {
 	}
 }
 
+// On an iPhone, what macOS Safari's captures cannot stand for
+// (Scenario.NotInheritedOnIOS) is inherited from an iPhone's captures only.
+func TestInheritOnIPhone(t *testing.T) {
+	t.Chdir("../..") // capturesDir is relative to internal/harness
+
+	builtins := map[string]*profile.Spec{}
+
+	for _, name := range []string{"chrome-157-ios", "safari-26-macos", "safari-27-macos"} {
+		p, err := profiles.ByName(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		builtins[name] = p.Spec()
+	}
+
+	ios := inherit(&plan{
+		Name:     "chrome-160-ios",
+		Previous: "chrome-157-ios",
+		Platform: platformIOS,
+	}, builtins)
+	mac := inherit(&plan{
+		Name:     "safari-28-ios",
+		Previous: "safari-27-macos",
+		Platform: platformIOS,
+	}, builtins)
+
+	for _, c := range []struct {
+		scenario         string
+		fromIOS, fromMac string
+	}{
+		{"headers-order", "chrome-157-ios", ""},
+		{"kinds-http1", "chrome-157-ios", ""},
+		{"proxy-plain", "chrome-157-ios", "safari-27-macos"},
+		{"urls", "safari-27-macos", "safari-27-macos"},
+	} {
+		if ios[c.scenario] != c.fromIOS || mac[c.scenario] != c.fromMac {
+			t.Errorf("capturesFrom[%q] = %q from chrome-157-ios, %q from safari-27-macos; want %q, %q",
+				c.scenario, ios[c.scenario], mac[c.scenario], c.fromIOS, c.fromMac)
+		}
+	}
+}
+
 // A new profile starts from the browser's newest one on its platform; the
 // first there from the browser's macOS one, and the first of a Chromium
 // browser (Edge) from Chrome's on its platform, else on macOS, capturing

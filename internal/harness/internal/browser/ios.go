@@ -343,15 +343,100 @@ func (s *iosBrowser) launch(ctx context.Context, url string, restart bool) error
 		args = append(args, "--terminate-existing")
 	}
 
+	args = append(args, s.app.bundle)
+
+	for {
+		out, err := devicectl(ctx, args...)
+		if err == nil {
+			return nil
+		}
+
+		err = fmt.Errorf("devicectl could not open %s on the iPhone: %w: %s", s.app.title, err, strings.TrimSpace(string(out)))
+		if phoneReady(ctx, s.launchID) == nil {
+			// The phone answers, unlocked: it is not the connection.
+			return err
+		}
+
+		if werr := awaitPhone(ctx, s.launchID); werr != nil {
+			return errors.Join(err, werr)
+		}
+	}
+}
+
+// devicectl runs xcrun devicectl with args.
+func devicectl(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, devicectlLaunch)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, "xcrun", append(args, s.app.bundle)...).CombinedOutput() //nolint:gosec // a system tool; the device and URL are ours
+	return exec.CommandContext(ctx, "xcrun", args...).CombinedOutput() //nolint:gosec // a system tool; the device and URL are ours
+}
+
+// phoneReady is why the phone with CoreDevice identifier id cannot open a
+// page now: it does not answer (off this Mac's Wi-Fi, or asleep) or it is
+// locked. nil if it can.
+func phoneReady(ctx context.Context, id string) error {
+	out, err := devicectl(ctx, "devicectl", "device", "info", "lockState", "--device", id, "--timeout", "15", "--quiet", "--json-output", "-")
 	if err != nil {
-		return fmt.Errorf("devicectl could not open %s on the iPhone (connected by cable, unlocked?): %w: %s", s.app.title, err, strings.TrimSpace(string(out)))
+		return errors.New("the iPhone does not answer: wake it, on this Mac's Wi-Fi or connected by cable")
+	}
+
+	return lockedPhone(out)
+}
+
+// lockedPhone reads devicectl's lockState answer: an error if the phone is
+// locked.
+func lockedPhone(out []byte) error {
+	var state struct {
+		Result struct {
+			PasscodeRequired *bool `json:"passcodeRequired"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(out, &state); err != nil {
+		return fmt.Errorf("xcrun devicectl device info lockState: %w", err)
+	}
+
+	switch locked := state.Result.PasscodeRequired; {
+	case locked == nil:
+		return errors.New("xcrun devicectl device info lockState: no passcodeRequired")
+	case *locked:
+		return errors.New("the iPhone is locked: unlock it, and set Auto-Lock to Never")
 	}
 
 	return nil
+}
+
+// phoneWait is how long a run waits for a phone that is locked or stopped
+// answering, phonePoll how often it looks.
+const (
+	phoneWait = 10 * time.Minute
+	phonePoll = 5 * time.Second
+)
+
+// awaitPhone waits until the phone with CoreDevice identifier id can open a
+// page, saying what it waits for whenever that changes.
+func awaitPhone(ctx context.Context, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, phoneWait)
+	defer cancel()
+
+	said := ""
+
+	for {
+		err := phoneReady(ctx, id)
+		if err == nil {
+			return nil
+		}
+
+		if said != err.Error() && ctx.Err() == nil {
+			said = err.Error()
+			log.Printf("%s (waiting up to %s)", said, phoneWait)
+		}
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%s: %w", said, ctx.Err())
+		case <-time.After(phonePoll):
+		}
+	}
 }
 
 // IPhoneVersion is the version of the browser name (IOSNames) on the

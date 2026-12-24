@@ -39,7 +39,7 @@ The `-summary` line records it too.
 
 ### `devicectl` (default)
 
-- **How:** Xcode's devicectl on the Mac launches Safari on the iPhone over USB, with the URL as its payload:
+- **How:** Xcode's devicectl on the Mac launches Safari on the iPhone, over USB or Wi-Fi, with the URL as its payload:
   `xcrun devicectl device process launch --payload-url <url> com.apple.mobilesafari`.
   This brings the phone's own Safari to the front on that URL.
   Nobody needs to be at the phone.
@@ -120,7 +120,8 @@ Do this once on the phone. As for the Macs, the trust persists.
    - Turn iCloud Private Relay off.
    - Turn Limit IP Address Tracking off for the Wi-Fi network (Settings > Wi-Fi > (i)).
    - Either can send Safari's lookups past the DNS stub.
-4. For `-ios-driver devicectl` (and `safaridriver`): connect the phone to the Mac by cable, trusted and unlocked.
+4. For `-ios-driver devicectl` (and `safaridriver`): pair the phone with the Mac by cable once, trusted and unlocked.
+   After that `devicectl` also reaches it over Wi-Fi, while it is awake. `safaridriver` is measured over the cable only.
    `safaridriver` also needs Settings > Apps > Safari > Advanced, Web Inspector and Remote Automation on.
 
 ## Each run
@@ -183,7 +184,7 @@ Per-driver and per-scenario notes:
 go run ./cmd/capture -browsers ios-chrome -listen <mac-ip> -scenarios page:3
 ```
 
-`cmd/refresh -browser chrome-ios -listen <mac-ip>` refreshes its profile the same way as `safari-ios`, with the same scenarios.
+`cmd/refresh -browser chrome-ios -listen <mac-ip>` refreshes its profile the same way as `safari-ios`; a new version takes the quick set ([Refreshing profiles](../refreshing-profiles.md#the-iphone)).
 
 ## Firefox on an iPhone
 
@@ -210,4 +211,4 @@ Per-driver and per-scenario notes:
 go run ./cmd/capture -browsers ios-firefox -listen <mac-ip> -scenarios page:3
 ```
 
-`cmd/refresh -browser firefox-ios -listen <mac-ip>` refreshes its profile the same way as `safari-ios`, with the same scenarios.
+`cmd/refresh -browser firefox-ios -listen <mac-ip>` refreshes its profile the same way as `safari-ios`; a new version takes the quick set ([Refreshing profiles](../refreshing-profiles.md#the-iphone)).
