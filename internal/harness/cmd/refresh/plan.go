@@ -844,7 +844,8 @@ func edgeWindowsVersionProblem(p *plan, m *machine, installed string) string {
 // unless -version asked for it (p.Want): it then fills a gap, starting from
 // the newest profile there older than it, since captures are inherited from
 // older versions only (decision 0035). The
-// first one there (NewPlatform) starts from the browser's macOS profile of
+// first one there, or one asked for that is older than all of them
+// (NewPlatform), starts from the browser's macOS profile of
 // its version, or its newest macOS one; a Chromium browser with neither
 // (Edge's first profile) from the newest Chrome profile on p.Platform, or
 // on macOS, whose engine and network stack it shares. Everything it keeps
@@ -853,17 +854,15 @@ func edgeWindowsVersionProblem(p *plan, m *machine, installed string) string {
 func (p *plan) choosePrevious(builtins map[string]*profile.Spec, v int, m *machine) {
 	var newest int
 	if p.Previous, newest = newestProfile(builtins, p.Browser, p.Platform); p.Previous != "" {
-		switch {
-		case newest > v && p.Want != "":
-			if p.Previous, _ = newestProfileBelow(builtins, p.Browser, p.Platform, v); p.Previous == "" {
-				p.Problems = append(p.Problems, fmt.Sprintf("no built-in %s profile on %s is older than %s, and a profile inherits captures from older versions only", p.Browser, p.Platform, p.Name))
-			}
-
-		case newest > v:
+		if newest > v && p.Want != "" {
+			p.Previous, _ = newestProfileBelow(builtins, p.Browser, p.Platform, v)
+		} else if newest > v {
 			p.Problems = append(p.Problems, fmt.Sprintf("%s %s on %s is older than the newest profile, %s: update it, or name the version with -version to fill a gap", p.Browser, p.Installed, m, p.Previous))
 		}
 
-		return
+		if p.Previous != "" {
+			return
+		}
 	}
 
 	p.NewPlatform = true
@@ -871,6 +870,11 @@ func (p *plan) choosePrevious(builtins map[string]*profile.Spec, v int, m *machi
 	if name := p.Browser + "-" + p.Version + "-" + platformMacOS; builtins[name] != nil {
 		p.Previous = name
 
+		return
+	}
+
+	// The newest not newer than it, if there is one.
+	if p.Previous, _ = newestProfileBelow(builtins, p.Browser, platformMacOS, v); p.Previous != "" {
 		return
 	}
 

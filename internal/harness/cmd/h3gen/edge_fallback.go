@@ -511,6 +511,22 @@ func (s *edgeSet) broken(q *profile.QUIC, d *profile.Discovery, out *profile.Fal
 		}
 	}
 
+	// Firefox's side connections can leave the samples no failure that tells
+	// the rules apart: the one the profile started from then stays, if they
+	// fit it.
+	if len(fits) > 1 && slices.ContainsFunc(s.set.conns, func(c *conn) bool {
+		return c.side
+	}) {
+		kept := rule{
+			n:             s.was.BrokenAfter,
+			countsResumed: s.was.BrokenCountsResumed,
+		}
+
+		if slices.Contains(fits, kept) {
+			fits = []rule{kept}
+		}
+	}
+
 	if len(fits) != 1 {
 		edgeErr(e, s.set.name, "brokenAfter: %d rules fit the samples' failures (%+v), want 1", len(fits), fits)
 

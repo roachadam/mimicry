@@ -216,7 +216,7 @@ func TestProxyMatchesBrowser(t *testing.T) {
 					}
 
 					line := portless([]string{g.Line})[0]
-					if why, ok := proxyPlainGaps[src+" "+line]; ok {
+					if why, ok := proxyPlainGaps[gapSource(proxyPlainSources, src)+" "+line]; ok {
 						seen[src+" "+line] = true
 						t.Logf("known gap: %s: %s", line, why)
 
@@ -307,11 +307,10 @@ var proxyPlainGaps = func() map[string]string {
 	)
 
 	gaps := map[string]string{}
-	for _, name := range []string{"firefox-158-macos", "firefox-158-windows", "firefox-159-linux"} {
-		gaps[name+" GET http://capture.mimicry.test:PORT/app.js HTTP/1.1"] = "Firefox sent no Priority for the page's script, last in its body; kinds-plain's blocking script, in the head, went at u=2, the profile's one script list"
-	}
 
-	for _, name := range []string{"chrome-155-macos", "chrome-156-windows", "chrome-157-linux", "chrome-157-ios", "edge-157-macos", "edge-157-windows", "edge-157-linux", "brave-157-macos", "brave-157-windows", "brave-157-linux", "firefox-158-macos", "firefox-159-ios", "firefox-158-windows", "firefox-159-linux", "safari-26-macos", "safari-27-macos", "safari-26-ios", "safari-27-ios"} {
+	gaps["firefox-158-macos GET http://capture.mimicry.test:PORT/app.js HTTP/1.1"] = "Firefox sent no Priority for the page's script, last in its body; kinds-plain's blocking script, in the head, went at u=2, the profile's one script list"
+
+	for _, name := range []string{"chrome-155-macos", "chrome-156-windows", "chrome-157-linux", "chrome-157-ios", "edge-157-macos", "edge-157-windows", "edge-157-linux", "brave-157-macos", "brave-157-windows", "brave-157-linux", "firefox-158-macos", "firefox-159-ios", "safari-26-macos", "safari-27-macos", "safari-26-ios", "safari-27-ios"} {
 		gaps[name+" "+nav] = linkNav
 	}
 
@@ -321,6 +320,19 @@ var proxyPlainGaps = func() map[string]string {
 	}
 
 	return gaps
+}()
+
+// proxyPlainSources are the profiles with proxyPlainGaps.
+var proxyPlainSources = func() map[string]bool {
+	out := map[string]bool{}
+
+	for key := range proxyPlainGaps {
+		source, _, _ := strings.Cut(key, " ")
+
+		out[source] = true
+	}
+
+	return out
 }()
 
 // What a profile does not describe is an error, not a guess: a proxy without

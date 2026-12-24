@@ -20,7 +20,6 @@ import (
 	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/clientcert"
-	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -254,19 +253,23 @@ var firefoxPartitionGaps = map[string]string{
 	"xhr.ss":          "mimicry with script.ss, browser with script-cors.ss",
 }
 
-// partitionGapsOf are source's partitionGaps, and whether they show in only
-// some samples. Firefox on Windows and Linux from 160 on may show Firefox's
-// in any sample, or in none.
-func partitionGapsOf(source string) (gaps map[string]string, inSome bool) {
-	if gaps, ok := partitionGaps[source]; ok {
-		return gaps, partitionGapsInSome[source]
+// sameHostSplit reports whether label's request shares a connection with
+// got's in mimicry and with want's in the browser, all to one other host than
+// the page's (.ss, .cs) or through a redirect to it. Firefox from 160 on
+// opens a second connection to such a host for the credential-less requests
+// from some request on, in some samples; which starts it varies
+// (partitionGaps).
+func sameHostSplit(label, got, want string) bool {
+	host := func(l string) string {
+		_, h, _ := strings.Cut(strings.TrimSuffix(l, ".hop"), ".")
+
+		return h
 	}
 
-	if gaprule.Match("firefox-*-windows", source) || gaprule.Match("firefox-*-linux", source) {
-		return firefoxPartitionGaps, true
-	}
+	h := host(got)
 
-	return nil, false
+	// Mimicry keeps them on the connection the host's first script opened.
+	return (got == "script.ss" || got == "script-async.cs") && host(want) == h && strings.Contains(host(label), h)
 }
 
 // firefox159WindowsPartitionGaps are Firefox 159 on Windows': Firefox's,
@@ -291,7 +294,7 @@ func checkConnections(t *testing.T, source string, got *capture.Page, want []*ca
 	t.Helper()
 
 	g := connGroups(got, labels)
-	known, inSome := partitionGapsOf(source)
+	known := partitionGaps[source]
 	seen := map[string]int{}
 
 	for i, page := range want {
@@ -303,6 +306,12 @@ func checkConnections(t *testing.T, source string, got *capture.Page, want []*ca
 			}
 
 			d := "mimicry with " + g[l] + ", browser with " + w[l]
+			if partitionGaps[source] == nil && desktopFirefox(source) && sameHostSplit(l, g[l], w[l]) {
+				t.Logf("connections, sample %d: %s: known gap: %s (sameHostSplit)", i+1, l, d)
+
+				continue
+			}
+
 			if k, isKnown := known[l]; !isKnown || d != k {
 				t.Errorf("connections, sample %d: %s: %s", i+1, l, d)
 
@@ -319,10 +328,10 @@ func checkConnections(t *testing.T, source string, got *capture.Page, want []*ca
 		k, isKnown := known[l]
 
 		switch {
-		case !isKnown || partitionGaps[source] == nil:
+		case !isKnown:
 		case seen[l] == 0:
 			t.Errorf("connections: %s: known gap %q no longer seen", l, k)
-		case seen[l] < len(want) && !inSome:
+		case seen[l] < len(want) && !partitionGapsInSome[source]:
 			t.Errorf("connections: %s: known gap %q seen in %d of %d samples, listed for every sample", l, k, seen[l], len(want))
 		}
 	}
