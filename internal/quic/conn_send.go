@@ -436,7 +436,13 @@ func (c *Conn) appendConnectionCloseFrame(now time.Time, space numberSpace, err 
 		// mimicry: NO_ERROR, naming the peer's CONNECTION_CLOSE frame.
 		c.w.appendConnectionCloseTransportFrame(errNo, e.frameType, "")
 	case localTransportError:
-		c.w.appendConnectionCloseTransportFrame(e.code, 0, e.reason)
+		reason := e.reason
+		if c.client != nil && !e.fromProfile {
+			// mimicry: no browser sends this package's wording.
+			reason = ""
+		}
+
+		c.w.appendConnectionCloseTransportFrame(e.code, 0, reason)
 	case *ConnectionCloseError:
 		if space != appDataSpace {
 			// "CONNECTION_CLOSE frames signaling application errors (type 0x1d)
