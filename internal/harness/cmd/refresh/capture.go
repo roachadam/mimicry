@@ -28,8 +28,14 @@ func (r *refreshRun) stagedCaptures(p *plan) string {
 	return filepath.Join(r.Dir, p.Target, "captures")
 }
 
+// capturePlanFn runs one plan's captures; tests replace it.
+var capturePlanFn = (*refreshRun).capturePlan
+
 // capture runs every plan's captures on its machine, machines at once,
-// and checks what they wrote.
+// and checks what they wrote. A target's failure is recorded on its plan
+// (CaptureErr) so the run can still derive and verify the targets that
+// completed; only a failure of the shared preparation, saving, or an
+// interrupt is returned here. Interrupts stop the run.
 func (r *refreshRun) capture(ctx context.Context) error {
 	if err := r.prepareWindows(ctx); err != nil {
 		return err
@@ -40,9 +46,8 @@ func (r *refreshRun) capture(ctx context.Context) error {
 	}
 
 	var (
-		mu   sync.Mutex
-		errs []error
-		wg   sync.WaitGroup
+		mu sync.Mutex
+		wg sync.WaitGroup
 	)
 
 	for _, steps := range r.schedule() {
@@ -51,10 +56,13 @@ func (r *refreshRun) capture(ctx context.Context) error {
 				var swg sync.WaitGroup
 				for _, p := range step {
 					swg.Go(func() {
-						if err := r.capturePlan(ctx, p); err != nil {
+						p.CaptureErr = ""
+
+						if err := capturePlanFn(r, ctx, p); err != nil {
 							mu.Lock()
 
-							errs = append(errs, fmt.Errorf("%s: %w", p.Target, err))
+							p.CaptureErr = err.Error()
+
 							mu.Unlock()
 						}
 					})
@@ -72,10 +80,14 @@ func (r *refreshRun) capture(ctx context.Context) error {
 	wg.Wait()
 
 	if err := r.save(); err != nil {
-		errs = append(errs, err)
+		return err
 	}
 
-	return errors.Join(errs...)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // prepareWindows recovers any policies left set aside by an earlier run
@@ -95,11 +107,15 @@ func (r *refreshRun) prepareWindows(ctx context.Context) error {
 
 		done[m.host] = true
 
+		if err := r.verifyLock(ctx, m); err != nil {
+			return err
+		}
+
 		if err := m.recoverPolicies(ctx); err != nil {
 			return err
 		}
 
-		if err := m.markActive(ctx); err != nil {
+		if err := r.verifyLock(ctx, m); err != nil {
 			return err
 		}
 

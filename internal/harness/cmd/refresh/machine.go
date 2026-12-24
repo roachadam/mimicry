@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -12,8 +13,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 	"unicode/utf16"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/browser"
@@ -613,13 +617,13 @@ func (m *machine) fetchWindows(ctx context.Context, remote, local string) error 
 	return nil
 }
 
-// policyKeys are the Windows registry policy keys whose capture-breaking
-// values refresh sets aside before capturing and restores in cleanWindows,
-// even after an interrupt. backup is the forensic reg export kept under
-// policy-backup in m.dir; it is never imported automatically. Only the
-// offending values (DnsOverHttpsMode and DNT, ConfigureDoNotTrack) are
-// removed: the rest of Edge's policies, such as HideFirstRunExperience, are
-// what keep its fresh profile from stopping at a first-run dialog.
+// policyKeys are the Windows registry policy keys whose values refresh sets
+// aside before capturing and restores in cleanWindows, even after an
+// interrupt. backup is the forensic reg export kept under policy-backup in
+// m.dir; it is never imported automatically. Every value under these keys,
+// and under any subkey of them, is recorded in the manifest and removed:
+// Chromium browsers apply any machine policy, and a single unrelated value
+// can turn secure DNS off for the ech scenario.
 var policyKeys = []struct{ name, backup string }{
 	{`HKLM\SOFTWARE\Policies\Google\Chrome`, "chrome-hklm.reg"},
 	{`HKCU\SOFTWARE\Policies\Google\Chrome`, "chrome-hkcu.reg"},
@@ -629,18 +633,9 @@ var policyKeys = []struct{ name, backup string }{
 	{`HKCU\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hkcu.reg"},
 }
 
-// policyValues are the policy values that break captures: DoH instead of
-// the browsers' own host mapping, and Do Not Track changing the requests.
-var policyValues = []string{"DnsOverHttpsMode", "DnsOverHttpsTemplates", "ConfigureDoNotTrack"}
-
 // policyBackup is where setAsidePolicies keeps its manifest and forensic
 // reg exports, in m.dir.
 const policyBackup = "policy-backup"
-
-// activeMarker names the file in a run directory that marks it as currently
-// preparing or capturing, so recovery skips it. Its contents are
-// "hostname:pid" of the refreshing process.
-const activeMarker = ".active-run"
 
 // psRestoreManifestFunc is the PowerShell function that writes back every
 // manifest entry whose value is absent, leaving values the user set since
@@ -648,29 +643,45 @@ const activeMarker = ".active-run"
 // on failure. Messages go straight to standard output, never the pipeline.
 const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) {
   $failed = $false
-  try { $m = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json }
+  try { $m = Get-Content -Raw -LiteralPath $manifestPath -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
   catch { [Console]::Out.WriteLine("reading $manifestPath failed: $($_.Exception.Message)"); $script:restoreFailed = $true; return }
   foreach ($e in @($m.entries)) {
-    $hive = if ($e.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
-    $sub = $e.key.Substring(5)
-    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
-    $key = $base.OpenSubKey($sub, $true)
-    if ($null -eq $key) { $key = $base.CreateSubKey($sub) }
-    if ($null -eq $key) { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: cannot open key"); $failed = $true; continue }
-    if ($key.GetValueNames() -contains $e.name) { $key.Close(); $base.Close(); continue }
-    $kind = [Microsoft.Win32.RegistryValueKind]$e.kind
-    $data = $e.data
-    switch ($e.kind) {
-      'DWord' { $data = [int]$e.data }
-      'QWord' { $data = [long]$e.data }
-      'String' { $data = [string]$e.data }
-      'ExpandString' { $data = [string]$e.data }
-      'MultiString' { $data = [string[]]@($e.data) }
+    $key = $null
+    $base = $null
+    try {
+      $hive = if ($e.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+      $sub = $e.key.Substring(5)
+      $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+      $key = $base.OpenSubKey($sub, $true)
+      if ($null -eq $key) { $key = $base.CreateSubKey($sub) }
+      if ($null -eq $key) { throw "cannot open key" }
+      if ($key.GetValueNames() -contains $e.name) { continue }
+      if ($e.kind -eq 'DWord') { $kind = [Microsoft.Win32.RegistryValueKind]::DWord }
+      elseif ($e.kind -eq 'QWord') { $kind = [Microsoft.Win32.RegistryValueKind]::QWord }
+      elseif ($e.kind -eq 'String') { $kind = [Microsoft.Win32.RegistryValueKind]::String }
+      elseif ($e.kind -eq 'ExpandString') { $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+      elseif ($e.kind -eq 'MultiString') { $kind = [Microsoft.Win32.RegistryValueKind]::MultiString }
+      elseif ($e.kind -eq 'Binary') { $kind = [Microsoft.Win32.RegistryValueKind]::Binary }
+      else { throw "unsupported registry value type $($e.kind)" }
+      if ($e.kind -eq 'DWord') { $data = [int]$e.data }
+      elseif ($e.kind -eq 'QWord') { $data = [long]$e.data }
+      elseif ($e.kind -eq 'String') { $data = [string]$e.data }
+      elseif ($e.kind -eq 'ExpandString') { $data = [string]$e.data }
+      elseif ($e.kind -eq 'MultiString') {
+        if ($null -eq $e.data) { $data = [string[]]@() } else { $data = [string[]]@($e.data) }
+      }
+      elseif ($e.kind -eq 'Binary') { $data = [Convert]::FromBase64String([string]$e.data) }
+      else { $data = $e.data }
+      $key.SetValue($e.name, $data, $kind)
     }
-    try { $key.SetValue($e.name, $data, $kind) }
-    catch { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)"); $failed = $true }
-    $key.Close()
-    $base.Close()
+    catch {
+      [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)")
+      $failed = $true
+    }
+    finally {
+      if ($null -ne $key) { $key.Close() }
+      if ($null -ne $base) { $base.Close() }
+    }
   }
   if ($failed) { $script:restoreFailed = $true; return }
   Move-Item -LiteralPath $manifestPath -Destination ($manifestPath + '.restored') -Force
@@ -678,19 +689,16 @@ const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) 
 }`
 
 // policySibling is a sibling run directory holding an un-restored policy
-// manifest, and whether a capture.exe process is running under it on the
-// Windows PC right now.
+// manifest.
 type policySibling struct {
-	Dir    string `json:"dir"`
-	Active bool   `json:"active"`
+	Dir string `json:"dir"`
 }
 
 // recoverPolicies restores un-restored policy manifests left in sibling
 // refresh-* directories by an earlier run that was hard-killed, SIGHUPed or
-// crashed before cleanWindows could restore them. It processes manifests
-// oldest first, skips directories with a capture.exe process still running
-// there, removes the directories' active-run markers once restored, and
-// never overwrites a value the user set since.
+// crashed before cleanWindows could restore them. It runs under the PC's
+// refresh lock, so no other refresh is live; it processes manifests oldest
+// first and never overwrites a value the user set since.
 func (m *machine) recoverPolicies(ctx context.Context) error {
 	if !m.windows {
 		return nil
@@ -699,19 +707,12 @@ func (m *machine) recoverPolicies(ctx context.Context) error {
 	query := m.psDir() + `$ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $d
 $out = @()
-$captures = @()
-foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name='capture.exe'" -ErrorAction SilentlyContinue)) {
-  if ($proc.ExecutablePath) { $captures += $proc.ExecutablePath }
-}
 if (Test-Path -LiteralPath $root) {
   foreach ($dir in @(Get-ChildItem -LiteralPath $root -Directory -Filter 'refresh-*' | Sort-Object Name)) {
+    if ($dir.Name -eq (Split-Path -Leaf $d)) { continue }
     $manifest = Join-Path $dir.FullName ` + psQuote(policyBackup+`\manifest.json`) + `
     if (-not (Test-Path -LiteralPath $manifest)) { continue }
-    $active = $false
-    foreach ($exe in $captures) {
-      if ($exe.StartsWith($dir.FullName + '\', [System.StringComparison]::OrdinalIgnoreCase)) { $active = $true; break }
-    }
-    $out += @{ dir = $dir.Name; active = $active }
+    $out += @{ dir = $dir.Name }
   }
 }
 ConvertTo-Json -InputObject @($out) -Compress`
@@ -738,14 +739,7 @@ ConvertTo-Json -InputObject @($out) -Compress`
 	}
 
 	var dirs []string
-
 	for _, s := range siblings {
-		if s.Active {
-			log.Printf("%s: skipping active run %s's policy manifest", m, s.Dir)
-
-			continue
-		}
-
 		dirs = append(dirs, s.Dir)
 	}
 
@@ -770,7 +764,6 @@ ConvertTo-Json -InputObject @($out) -Compress`
 	fmt.Fprintf(&script, "  $runDir = Join-Path $root $dir\n")
 	fmt.Fprintf(&script, "  $manifest = Join-Path $runDir %s\n", psQuote(policyBackup+`\manifest.json`))
 	script.WriteString("  if (Test-Path -LiteralPath $manifest) { Restore-Manifest $manifest }\n")
-	fmt.Fprintf(&script, "  if (-not (Test-Path -LiteralPath $manifest)) { Remove-Item -LiteralPath (Join-Path $runDir %s) -Force -ErrorAction SilentlyContinue }\n", psQuote(activeMarker))
 	script.WriteString("}\nif ($restoreFailed) { exit 1 }\n")
 
 	out, err = powershell(ctx, m.host, script.String()).CombinedOutput()
@@ -787,89 +780,501 @@ ConvertTo-Json -InputObject @($out) -Compress`
 	return nil
 }
 
-// markActive writes m.dir's active-run marker. Liveness is decided on the
-// Windows PC by a running capture.exe under the directory (recoverPolicies,
-// restorePolicyBackups), not by this process's hostname or PID.
-func (m *machine) markActive(ctx context.Context) error {
-	if !m.windows {
-		return nil
+// lockRefreshScript is the PowerShell that holds a Windows PC's refresh
+// lock. The lock file names the owner run directory ($d), is opened for
+// read/write sharing read only so this run can verify ownership, and a
+// second run's open fails with BUSY. The keeper exits when its stdin sends
+// EOF (this run's release, or its ssh connection closing when it is killed),
+// when the owner-scoped heartbeat file disappears (release), or after two
+// minutes without a heartbeat (a crashed run whose ssh connection lingers).
+func (m *machine) lockRefreshScript(ownerMeta string) string {
+	return m.psDir() + fmt.Sprintf("$ownerMeta = %s\n", psQuote(ownerMeta)) + `$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $d
+$lock = Join-Path $root '.refresh.lock'
+$beat = Join-Path $root ('.refresh-heartbeat-' + (Split-Path -Leaf $d))
+try {
+  New-Item -ItemType Directory -Force -Path $root | Out-Null
+  $stream = [System.IO.File]::Open($lock, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::Read)
+} catch {
+  $age = -1
+  try {
+    $s = [System.IO.File]::Open($lock, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $r = New-Object System.IO.StreamReader($s)
+    $owner = $r.ReadToEnd().Trim()
+    $r.Close(); $s.Close()
+    $parts = $owner -split '\|', 2
+    $runDir = $parts[0]
+    $meta = ''
+    if ($parts.Length -gt 1) { $meta = $parts[1] }
+    if ($runDir) {
+      $ob = Join-Path $root ('.refresh-heartbeat-' + (Split-Path -Leaf $runDir))
+      if (Test-Path -LiteralPath $ob) { $age = ((Get-Date).ToUniversalTime() - [System.IO.File]::GetLastWriteTimeUtc($ob)).TotalSeconds }
+    }
+  } catch { }
+  [Console]::Out.WriteLine("BUSY age=$age owner=$meta beat=$(Split-Path -Leaf $runDir) another refresh holds the lock $lock")
+  [Console]::Out.Flush()
+  exit 3
+}
+try {
+  $bytes = ([System.Text.UTF8Encoding]::new($false)).GetBytes($d + '|' + $ownerMeta)
+  $stream.SetLength(0)
+  $stream.Write($bytes, 0, $bytes.Length)
+  $stream.Flush($true)
+  [System.IO.File]::WriteAllText($beat, (Get-Date).ToUniversalTime().ToString('o'))
+  [Console]::Out.WriteLine("LOCKED")
+  [Console]::Out.Flush()
+  $in = [Console]::OpenStandardInput()
+  $buf = New-Object byte[] 64
+  $task = $in.ReadAsync($buf, 0, $buf.Length)
+  while ($true) {
+    if ($task.Wait(1000)) {
+      $n = $task.Result
+      if ($n -le 0) { break }
+      $task = $in.ReadAsync($buf, 0, $buf.Length)
+    }
+    if (-not (Test-Path -LiteralPath $beat)) { break }
+    $age = ((Get-Date).ToUniversalTime() - [System.IO.File]::GetLastWriteTimeUtc($beat)).TotalSeconds
+    if ($age -gt 120) { break }
+  }
+} finally {
+  $stream.Close()
+}
+`
+}
+
+// heartbeatScript keeps this run's owner-scoped lock heartbeat fresh.
+func (m *machine) heartbeatScript() string {
+	return m.psDir() + `[System.IO.File]::WriteAllText((Join-Path (Split-Path -Parent $d) ('.refresh-heartbeat-' + (Split-Path -Leaf $d))), (Get-Date).ToUniversalTime().ToString('o'))`
+}
+
+// releaseHeartbeatScript removes only this run's owner-scoped heartbeat.
+func (m *machine) releaseHeartbeatScript() string {
+	return m.psDir() + `Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $d) ('.refresh-heartbeat-' + (Split-Path -Leaf $d))) -Force -ErrorAction SilentlyContinue`
+}
+
+// removeHeartbeatScript removes a dead run's owner-scoped heartbeat file,
+// named by beat (its run directory leaf), so its keeper releases the lock.
+func (m *machine) removeHeartbeatScript(beat string) string {
+	return m.psDir() + "Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $d) " + psQuote(".refresh-heartbeat-"+beat) + ") -Force -ErrorAction SilentlyContinue\n"
+}
+
+// lockVerifyScript reports whether the Windows PC's lock file still names
+// m.dir (MINE), names another run (OTHER ...), is missing, or is unreadable.
+func (m *machine) lockVerifyScript() string {
+	return m.psDir() + `$ErrorActionPreference = 'Stop'
+$lock = Join-Path (Split-Path -Parent $d) '.refresh.lock'
+if (-not (Test-Path -LiteralPath $lock)) { [Console]::Out.Write('MISSING'); exit 0 }
+try {
+  $s = [System.IO.File]::Open($lock, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+  $r = New-Object System.IO.StreamReader($s)
+  $t = ($r.ReadToEnd().Trim() -split '\|', 2)[0]
+  $r.Close(); $s.Close()
+  if ($t -eq $d) { [Console]::Out.Write('MINE') } else { [Console]::Out.Write('OTHER ' + $t) }
+} catch {
+  [Console]::Out.Write('UNREADABLE ' + $_.Exception.Message)
+}
+`
+}
+
+// machineLock is one Windows PC's held refresh lock.
+type machineLock struct {
+	m      *machine
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	done   chan struct{}
+	lost   chan struct{}
+	hbStop chan struct{}
+	hbDone chan struct{}
+
+	mu         sync.Mutex
+	waitErr    error
+	released   bool
+	releaseErr error
+	once       sync.Once
+}
+
+// verify checks that the keeper is still alive and the lock file still
+// names this run.
+func (l *machineLock) verify(ctx context.Context) error {
+	l.mu.Lock()
+
+	released := l.released
+
+	l.mu.Unlock()
+
+	if !released {
+		select {
+		case <-l.done:
+			return fmt.Errorf("the refresh lock keeper on %s exited unexpectedly: %w", l.m, l.waitError())
+		default:
+		}
 	}
 
-	script := m.psDir() +
-		"New-Item -ItemType Directory -Force -Path $d | Out-Null\n" +
-		fmt.Sprintf("Set-Content -LiteralPath (Join-Path $d %s) -Value '' -Encoding ASCII\n", psQuote(activeMarker))
+	cmd := powershell(ctx, l.m.host, l.m.lockVerifyScript())
 
-	if out, err := powershell(ctx, m.host, script).CombinedOutput(); err != nil {
-		return fmt.Errorf("marking the run active on %s: %w: %s", m, err, strings.TrimSpace(string(out)))
+	var stderr strings.Builder
+
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("verifying the refresh lock on %s: %w: %s", l.m, err, strings.TrimSpace(stderr.String()))
+	}
+
+	if s := strings.TrimSpace(string(out)); s != "MINE" {
+		return fmt.Errorf("the refresh lock on %s is no longer held by this run (%s)", l.m, s)
 	}
 
 	return nil
 }
 
-// setAsidePolicies writes a policy-backup manifest of exactly the
-// capture-breaking policy values it removes, each with key, value name,
+func (l *machineLock) waitError() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.waitErr
+}
+
+// release verifies ownership, closes the keeper's stdin so it exits, and
+// waits for it; if the lock no longer names this run, it still stops this
+// run's own keeper but returns the ownership error.
+func (l *machineLock) release(ctx context.Context) error {
+	l.once.Do(func() {
+		close(l.hbStop)
+		<-l.hbDone
+
+		vctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+
+		verr := l.verify(vctx)
+
+		cancel()
+
+		l.mu.Lock()
+
+		l.released = true
+		l.releaseErr = verr
+
+		l.mu.Unlock()
+
+		if l.stdin != nil {
+			_ = l.stdin.Close()
+		}
+
+		relCtx, relCancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+
+		_ = powershell(relCtx, l.m.host, l.m.releaseHeartbeatScript()).Run()
+
+		relCancel()
+
+		select {
+		case <-l.done:
+		case <-time.After(15 * time.Second):
+			if l.cmd != nil && l.cmd.Process != nil {
+				_ = l.cmd.Process.Kill()
+			}
+
+			<-l.done
+		}
+	})
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.releaseErr
+}
+
+// lockReader turns the first line written by lockRefreshScript into a
+// channel, without blocking on a pipe a later Wait closes.
+type lockReader struct {
+	mu   sync.Mutex
+	buf  strings.Builder
+	ch   chan string
+	once sync.Once
+}
+
+func (w *lockReader) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.buf.Write(p)
+
+	text := w.buf.String()
+
+	if i := strings.IndexByte(text, '\n'); i >= 0 {
+		w.once.Do(func() { w.ch <- strings.TrimSpace(text[:i]) })
+	}
+
+	return len(p), nil
+}
+
+// lockBusy reports whether a keeper line says another run holds the lock,
+// the reason, and the owner heartbeat's age when the keeper provided it.
+func lockField(busy, key string) string {
+	for field := range strings.FieldsSeq(busy) {
+		if v, ok := strings.CutPrefix(field, key+"="); ok {
+			return v
+		}
+	}
+
+	return ""
+}
+
+func lockBusy(line string) (msg string, age float64, hasAge, ok bool) {
+	msg, ok = strings.CutPrefix(strings.TrimSpace(line), "BUSY")
+	if !ok {
+		return "", 0, false, false
+	}
+
+	msg = strings.TrimSpace(msg)
+	for field := range strings.FieldsSeq(msg) {
+		v, isAge := strings.CutPrefix(field, "age=")
+		if !isAge {
+			continue
+		}
+
+		if a, err := strconv.ParseFloat(v, 64); err == nil {
+			return msg, a, true, true
+		}
+	}
+
+	return msg, 0, false, true
+}
+
+// shellIsPowerShell reports whether m's ssh shell is PowerShell, so the
+// lock keeper can run in it directly and see stdin EOF when the connection
+// closes.
+func (m *machine) shellIsPowerShell(ctx context.Context) (bool, error) {
+	out, err := ssh(ctx, m.host, "$PSVersionTable.PSVersion.Major").Output()
+	if err != nil {
+		if _, ok := errors.AsType[*exec.ExitError](err); ok {
+			return false, nil
+		}
+
+		return false, fmt.Errorf("probing the ssh shell on %s: %w", m, err)
+	}
+
+	s := strings.TrimSpace(string(out))
+
+	return s != "" && s[0] >= '0' && s[0] <= '9', nil
+}
+
+// lockRefresh takes m's exclusive refresh lock and returns it. A busy lock
+// is retried: a dead local owner's heartbeat is removed so its keeper
+// releases, a live owner is reported once its heartbeat refreshes, and a
+// remote dead owner's keeper releases after its stale timeout.
+func (m *machine) lockRefresh(ctx context.Context) (*machineLock, error) {
+	if !m.windows {
+		return &machineLock{m: m}, nil
+	}
+
+	direct, err := m.shellIsPowerShell(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	host, _ := os.Hostname()
+	ownerMeta := host + ":" + strconv.Itoa(os.Getpid())
+
+	deadline := time.Now().Add(130 * time.Second)
+	start := time.Now()
+
+	var (
+		lastAge float64
+		haveAge bool
+		removed = map[string]bool{}
+	)
+
+	busyErr := func(busy string) error {
+		return fmt.Errorf("another refresh is running on %s (%s); wait for it to finish", m, busy)
+	}
+
+	for {
+		lock, busy, err := m.lockRefreshOnce(ctx, direct, ownerMeta)
+		if err != nil {
+			return nil, err
+		}
+
+		if lock != nil {
+			return lock, nil
+		}
+
+		age, hasAge := lockBusyAge(busy)
+		if owner := lockField(busy, "owner"); owner != "" && owner != ownerMeta {
+			if oldHost, pidText, ok := strings.Cut(owner, ":"); ok && oldHost == host {
+				if pid, err := strconv.Atoi(pidText); err == nil {
+					if proc, perr := os.FindProcess(pid); perr == nil && proc.Signal(syscall.Signal(0)) != nil {
+						if beat := lockField(busy, "beat"); beat != "" && !removed[beat] {
+							removed[beat] = true
+
+							rmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+
+							_ = powershell(rmCtx, m.host, m.removeHeartbeatScript(beat)).Run()
+
+							cancel()
+						}
+					}
+				}
+			}
+		}
+
+		if hasAge && age >= 0 {
+			if haveAge && age < lastAge-1 {
+				return nil, busyErr(busy)
+			}
+
+			if time.Since(start) > 25*time.Second && age < 20 {
+				return nil, busyErr(busy)
+			}
+
+			lastAge, haveAge = age, true
+		} else if time.Since(start) > 25*time.Second {
+			return nil, busyErr(busy)
+		}
+
+		if time.Now().After(deadline) {
+			return nil, busyErr(busy)
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
+func lockBusyAge(busy string) (float64, bool) {
+	_, age, hasAge, ok := lockBusy("BUSY " + busy)
+
+	return age, ok && hasAge
+}
+
+// lockRefreshOnce makes one attempt at taking m's refresh lock: lock is
+// non-nil when acquired, busy is why another run holds it, or err is a
+// failure to talk to the PC. A keeper that is busy prints BUSY and exits;
+// the line is read before the exit status is judged.
+func (m *machine) lockRefreshOnce(ctx context.Context, direct bool, ownerMeta string) (lock *machineLock, busy string, err error) {
+	script := m.lockRefreshScript(ownerMeta)
+
+	var cmd *exec.Cmd
+	if direct {
+		b64 := base64.StdEncoding.EncodeToString([]byte(script))
+
+		cmd = ssh(ctx, m.host, "& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+b64+"'))))")
+	} else {
+		cmd = powershell(ctx, m.host, script)
+	}
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, "", fmt.Errorf("preparing the refresh lock on %s: %w", m, err)
+	}
+
+	reader := &lockReader{ch: make(chan string, 1)}
+
+	cmd.Stdout = reader
+
+	var stderr strings.Builder
+
+	cmd.Stderr = &stderr
+
+	if err := cmd.Start(); err != nil {
+		return nil, "", fmt.Errorf("starting the refresh lock on %s: %w", m, err)
+	}
+
+	lock = &machineLock{
+		m:      m,
+		cmd:    cmd,
+		stdin:  stdin,
+		done:   make(chan struct{}),
+		lost:   make(chan struct{}),
+		hbStop: make(chan struct{}),
+		hbDone: make(chan struct{}),
+	}
+
+	go func(l *machineLock) {
+		werr := cmd.Wait()
+
+		l.mu.Lock()
+
+		l.waitErr = werr
+
+		released := l.released
+
+		l.mu.Unlock()
+
+		close(l.done)
+
+		if !released {
+			close(l.lost)
+		}
+	}(lock)
+
+	var line string
+
+	select {
+	case line = <-reader.ch:
+	case <-lock.done:
+		select {
+		case line = <-reader.ch:
+		default:
+		}
+
+	case <-ctx.Done():
+		_ = cmd.Process.Kill()
+
+		<-lock.done
+
+		return nil, "", ctx.Err()
+	}
+
+	if line != "LOCKED" {
+		<-lock.done
+
+		if msg, _, _, ok := lockBusy(line); ok {
+			return nil, msg, nil
+		}
+
+		return nil, "", fmt.Errorf("taking the refresh lock on %s: %w: %s", m, lock.waitError(), strings.TrimSpace(stderr.String()))
+	}
+
+	go func(l *machineLock) {
+		defer close(l.hbDone)
+
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-l.hbStop:
+				return
+			case <-l.done:
+				return
+			case <-ticker.C:
+				beatCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+
+				_ = powershell(beatCtx, m.host, m.heartbeatScript()).Run()
+
+				cancel()
+			}
+		}
+	}(lock)
+
+	return lock, "", nil
+}
+
+// setAsidePolicies writes a policy-backup manifest of every policy value it
+// removes (under policyKeys and their subkeys), each with key, value name,
 // type and data, and keeps a forensic reg export of each key it touches
 // (never imported automatically); cleanWindows restores missing values
-// from the manifest.
+// from the manifest. Values of a type the manifest cannot carry are refused
+// before anything is removed.
 func (m *machine) setAsidePolicies(ctx context.Context) error {
 	if !m.windows {
 		return nil
 	}
 
-	var script strings.Builder
-	script.WriteString(m.psDir())
-	script.WriteString("$ErrorActionPreference = 'Continue'\n")
-	fmt.Fprintf(&script, "$backup = Join-Path $d %s\n", psQuote(policyBackup))
-
-	quotedValues := make([]string, len(policyValues))
-	for i, v := range policyValues {
-		quotedValues[i] = psQuote(v)
-	}
-
-	fmt.Fprintf(&script, "$values = @(%s)\n", strings.Join(quotedValues, ", "))
-	script.WriteString("$keys = @(\n")
-
-	for _, k := range policyKeys {
-		fmt.Fprintf(&script, "  @{ Name = %s; Backup = %s }\n", psQuote(k.name), psQuote(k.backup))
-	}
-
-	script.WriteString(`)
-$entries = New-Object System.Collections.ArrayList
-$removals = New-Object System.Collections.ArrayList
-foreach ($k in $keys) {
-  $hive = if ($k.Name.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
-  $sub = $k.Name.Substring(5)
-  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
-  $key = $base.OpenSubKey($sub, $true)
-  if ($null -eq $key) { $base.Close(); continue }
-  $found = @()
-  foreach ($v in $key.GetValueNames()) {
-    if ($values -contains $v) { $found += $v }
-  }
-  if ($found.Count -eq 0) { $key.Close(); $base.Close(); continue }
-  New-Item -ItemType Directory -Force -Path $backup | Out-Null
-  $out = Join-Path $backup $k.Backup
-  & reg.exe export $k.Name $out /y | Out-Null
-  if ($LASTEXITCODE -ne 0) { [Console]::Out.WriteLine("reg export $($k.Name) failed: $LASTEXITCODE"); $key.Close(); $base.Close(); exit 1 }
-  foreach ($v in $found) {
-    $kind = $key.GetValueKind($v).ToString()
-    $data = $key.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-    [void]$entries.Add(@{ key = $k.Name; name = $v; kind = $kind; data = $data })
-    [void]$removals.Add(@{ key = $k.Name; name = $v })
-  }
-  $key.Close()
-  $base.Close()
-}
-if ($entries.Count -eq 0) { [Console]::Out.WriteLine("no capture-breaking policy values to set aside"); exit 0 }
-$manifest = Join-Path $backup 'manifest.json'
-ConvertTo-Json -InputObject @{ entries = @($entries) } -Depth 5 | Set-Content -LiteralPath $manifest -Encoding UTF8
-foreach ($r in $removals) {
-  Remove-ItemProperty -LiteralPath ('Registry::' + $r.key) -Name $r.name -ErrorAction Stop
-  [Console]::Out.WriteLine("set aside $($r.key): $($r.name) (manifest in ` + policyBackup + `\manifest.json; forensic export kept)")
-}
-`)
-
-	out, err := powershell(ctx, m.host, script.String()).CombinedOutput()
+	out, err := powershell(ctx, m.host, m.setAsidePoliciesScript()).CombinedOutput()
 	if s := strings.TrimSpace(string(out)); s != "" {
 		for line := range strings.SplitSeq(s, "\n") {
 			log.Printf("%s: %s", m, strings.TrimSpace(line))
@@ -881,6 +1286,123 @@ foreach ($r in $removals) {
 	}
 
 	return nil
+}
+
+// setAsidePoliciesScript is the PowerShell setAsidePolicies runs on a
+// Windows host: every value under policyKeys (and their subkeys) is
+// recorded in the manifest, with its exact registry type and data, then
+// removed. An unsupported type or unreadable subkey stops it before any
+// value is removed.
+func (m *machine) setAsidePoliciesScript() string {
+	var script strings.Builder
+	script.WriteString(m.psDir())
+	script.WriteString("$ErrorActionPreference = 'Continue'\n")
+	fmt.Fprintf(&script, "$backup = Join-Path $d %s\n", psQuote(policyBackup))
+	script.WriteString("$keys = @(\n")
+
+	for _, k := range policyKeys {
+		fmt.Fprintf(&script, "  @{ Name = %s; Backup = %s }\n", psQuote(k.name), psQuote(k.backup))
+	}
+
+	script.WriteString(`)
+$entries = New-Object System.Collections.ArrayList
+$removals = New-Object System.Collections.ArrayList
+$touched = New-Object System.Collections.ArrayList
+$script:ok = $true
+function Read-PolicyValues([string]$keyPath, [Microsoft.Win32.RegistryKey]$key) {
+  foreach ($v in $key.GetValueNames()) {
+    $kind = $key.GetValueKind($v).ToString()
+    $raw = $key.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $data = $raw
+    switch ($kind) {
+      'DWord' { $data = [int]$raw }
+      'QWord' { $data = [long]$raw }
+      'String' { $data = [string]$raw }
+      'ExpandString' { $data = [string]$raw }
+      'MultiString' { $data = [string[]]@($raw) }
+      'Binary' {
+        if ($null -eq $raw) { $raw = [byte[]]@() }
+        $data = [Convert]::ToBase64String([byte[]]$raw)
+      }
+      default {
+        [Console]::Out.WriteLine("cannot set aside ${keyPath}\${v}: unsupported registry value type ${kind}")
+        $script:ok = $false
+        return
+      }
+    }
+    [void]$entries.Add(@{ key = $keyPath; name = $v; kind = $kind; data = $data })
+    [void]$removals.Add(@{ key = $keyPath; name = $v })
+  }
+  foreach ($child in $key.GetSubKeyNames()) {
+    $sub = $key.OpenSubKey($child, $true)
+    if ($null -eq $sub) {
+      [Console]::Out.WriteLine("cannot set aside subkey ${keyPath}\${child}: cannot open it")
+      $script:ok = $false
+      return
+    }
+    Read-PolicyValues ($keyPath + '\' + $child) $sub
+    $sub.Close()
+    if (-not $script:ok) { return }
+  }
+}
+foreach ($k in $keys) {
+  $hive = if ($k.Name.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+  $sub = $k.Name.Substring(5)
+  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+  $key = $base.OpenSubKey($sub, $true)
+  if ($null -eq $key) { $base.Close(); continue }
+  $before = $entries.Count
+  Read-PolicyValues $k.Name $key
+  if ($entries.Count -gt $before) { [void]$touched.Add($k) }
+  $key.Close()
+  $base.Close()
+  if (-not $script:ok) { exit 1 }
+}
+if ($entries.Count -eq 0) { [Console]::Out.WriteLine("no policy values to set aside"); exit 0 }
+try { New-Item -ItemType Directory -Force -Path $backup -ErrorAction Stop | Out-Null }
+catch { [Console]::Out.WriteLine("creating $backup failed: $($_.Exception.Message)"); exit 1 }
+foreach ($k in $touched) {
+  $out = Join-Path $backup $k.Backup
+  & reg.exe export $k.Name $out /y | Out-Null
+  if ($LASTEXITCODE -ne 0) { [Console]::Out.WriteLine("reg export $($k.Name) failed: $LASTEXITCODE"); exit 1 }
+}
+$manifest = Join-Path $backup 'manifest.json'
+$temp = $manifest + '.tmp'
+try {
+  $json = ConvertTo-Json -InputObject @{ entries = @($entries) } -Depth 5 -ErrorAction Stop
+  $bytes = ([System.Text.UTF8Encoding]::new($false)).GetBytes($json)
+  $stream = [System.IO.File]::Open($temp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+  try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) } finally { $stream.Close() }
+  $check = @((Get-Content -Raw -LiteralPath $temp -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).entries)
+  if ($check.Count -ne $entries.Count) { throw "manifest has $($check.Count) entries, expected $($entries.Count)" }
+  for ($i = 0; $i -lt $entries.Count; $i++) {
+    $e = $entries[$i]
+    $c = $check[$i]
+    if ($c.key -ne $e.key -or $c.name -ne $e.name -or $c.kind -ne $e.kind) { throw "manifest entry $i does not match" }
+    if ((ConvertTo-Json -InputObject @($c.data) -Compress -Depth 5) -ne (ConvertTo-Json -InputObject @($e.data) -Compress -Depth 5)) { throw "manifest entry $i data does not match" }
+  }
+  Move-Item -LiteralPath $temp -Destination $manifest -Force -ErrorAction Stop
+}
+catch {
+  [Console]::Out.WriteLine("writing manifest $manifest failed: $($_.Exception.Message)")
+  if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
+  exit 1
+}
+foreach ($r in $removals) {
+  $hive = if ($r.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+  $sub = $r.key.Substring(5)
+  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+  $key = $base.OpenSubKey($sub, $true)
+  if ($null -eq $key) { $base.Close(); [Console]::Out.WriteLine("set aside $($r.key): $($r.name) failed: cannot open key"); exit 1 }
+  try { $key.DeleteValue($r.name, $false) }
+  catch { $key.Close(); $base.Close(); [Console]::Out.WriteLine("set aside $($r.key): $($r.name) failed: $($_.Exception.Message)"); exit 1 }
+  $key.Close()
+  $base.Close()
+  [Console]::Out.WriteLine("set aside $($r.key): $($r.name) (manifest in ` + policyBackup + `\manifest.json; forensic export kept)")
+}
+`)
+
+	return script.String()
 }
 
 // cleanWindows stops what the run left running in m.dir on a Windows
@@ -905,7 +1427,6 @@ if (Test-Path -LiteralPath '.\capture.exe') {
 }
 Set-Location -LiteralPath $env:USERPROFILE
 if ($restoreFailed) { "kept ${d}: restore or cleanup failed"; exit 1 }
-Remove-Item -LiteralPath (Join-Path $d ` + psQuote(activeMarker) + `) -Force -ErrorAction SilentlyContinue
 `
 	if keep {
 		script += `"kept $d (-keep)"` + "\n"

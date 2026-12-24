@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -72,6 +73,119 @@ type refreshRun struct {
 	// can, so plans capturing at once (schedule) take turns for those.
 	port443   map[string]*sync.Mutex
 	port443Mu sync.Mutex
+
+	// locks are the Windows PCs' refresh locks, held from preflight
+	// through cleanWindows.
+	locks []*machineLock
+	// cancel stops the run if a lock is lost; lockErr is why.
+	cancel  context.CancelFunc
+	lockMu  sync.Mutex
+	lockErr error
+}
+
+// lockFor is m's held refresh lock, nil when m is not a Windows PC of this
+// run or the run holds no lock (dry-run).
+func (r *refreshRun) lockFor(m *machine) *machineLock {
+	for _, l := range r.locks {
+		if l.m != nil && l.m.host == m.host {
+			return l
+		}
+	}
+
+	return nil
+}
+
+// setLockError records a lost lock and aborts the run.
+func (r *refreshRun) setLockError(err error) {
+	r.lockMu.Lock()
+
+	if r.lockErr == nil {
+		r.lockErr = err
+	}
+
+	cancel := r.cancel
+
+	r.lockMu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// lockError is why the run lost its lock, nil if it did not.
+func (r *refreshRun) lockError() error {
+	r.lockMu.Lock()
+	defer r.lockMu.Unlock()
+
+	return r.lockErr
+}
+
+// verifyLock checks that this run still owns m's refresh lock, when it
+// holds one.
+func (r *refreshRun) verifyLock(ctx context.Context, m *machine) error {
+	l := r.lockFor(m)
+	if l == nil {
+		return nil
+	}
+
+	return l.verify(ctx)
+}
+
+// lockWindows takes the exclusive refresh lock on each Windows PC the run
+// uses, refusing to start while another refresh holds one, and aborts the
+// run if a lock is lost later.
+func (r *refreshRun) lockWindows(ctx context.Context) error {
+	done := map[string]bool{}
+
+	for _, p := range r.Plans {
+		m := r.machine(p)
+		if !m.windows || done[m.host] {
+			continue
+		}
+
+		done[m.host] = true
+
+		lock, err := m.lockRefresh(ctx)
+		if err != nil {
+			_ = r.unlockWindows(ctx)
+
+			return err
+		}
+
+		r.locks = append(r.locks, lock)
+
+		go func(l *machineLock) {
+			select {
+			case <-l.lost:
+				err := fmt.Errorf("lost the refresh lock on %s: another refresh may have taken it; leaving its policy backup manifest in place", l.m)
+				log.Printf("%s", err)
+				r.setLockError(err)
+
+			case <-ctx.Done():
+			}
+		}(lock)
+	}
+
+	return nil
+}
+
+// unlockWindows releases every Windows PC's refresh lock, verifying
+// ownership first.
+func (r *refreshRun) unlockWindows(ctx context.Context) error {
+	var errs []error
+
+	for _, lock := range slices.Backward(r.locks) {
+		if err := lock.release(ctx); err != nil {
+			log.Printf("%s: %v; not releasing another run's refresh lock", lock.m, err)
+			r.setLockError(err)
+
+			errs = append(errs, err)
+		}
+	}
+
+	r.locks = nil
+
+	return errors.Join(errs...)
 }
 
 // port443Lock is the lock a capture step on host holds while its
@@ -116,6 +230,14 @@ type plan struct {
 	// machine (cmd/capture -install), "" for the installed browser.
 	Want string `json:"want,omitempty"`
 	App  string `json:"app,omitempty"`
+	// RequiredVersion is the exact version edge-windows needs installed
+	// on the Windows PC: its unpacked build cannot capture there, so the
+	// installed Edge must be this version.
+	RequiredVersion string `json:"requiredVersion,omitempty"`
+	// CaptureErr is why this target's capture failed, empty when its
+	// captures are complete; persisted so -resume refuses to derive from
+	// an incomplete capture set.
+	CaptureErr string `json:"captureErr,omitempty"`
 	// Name and Version (the major) are the profile's.
 	Name    string `json:"name"`
 	Version string `json:"version"`
@@ -323,15 +445,6 @@ func (r *refreshRun) blocked() bool {
 // browsers each machine captures (fetch), runs its -preflight where each
 // browser runs and plans each browser's refresh.
 func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
-	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
-		return err
-	}
-
-	builtins, err := loadProfiles(profilesDir)
-	if err != nil {
-		return err
-	}
-
 	linuxHosts := splitAliases(cfg.linux)
 	linuxNext := 0
 
@@ -363,6 +476,21 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		}
 
 		r.Plans = append(r.Plans, p)
+	}
+
+	if !cfg.dryRun {
+		if err := r.lockWindows(ctx); err != nil {
+			return err
+		}
+	}
+
+	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
+		return err
+	}
+
+	builtins, err := loadProfiles(profilesDir)
+	if err != nil {
+		return err
 	}
 
 	bins := map[string]string{}
@@ -427,14 +555,39 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 // there: beside it, so later runs find them again.
 const fetchedBrowsers = "../browsers"
 
+// resolveEdgeWindows is the Edge version dist would fetch for Windows,
+// without fetching or installing it; tests replace it.
+var resolveEdgeWindows = func(ctx context.Context, want string) (string, error) {
+	return dist.New().EdgeWindowsVersion(ctx, want)
+}
+
 // fetch has the capture tool on m fetch each browser it captures for the
 // run's plans on that machine (on is one of them) from its vendor
 // (cmd/capture -install), and sets each plan's App to it: all but Safari,
-// the iPhone's browsers, -app's and, with -installed, every one. A browser
-// that cannot be fetched is a problem of its plan.
+// the iPhone's browsers, -app's and, with -installed, every one. Edge on
+// Windows is never unpacked and fetched: its unpacked build does not
+// capture there, so edge-windows uses the installed Edge when it is the
+// wanted version and otherwise records a problem saying which version to
+// install. A browser that cannot be fetched is a problem of its plan.
 func (r *refreshRun) fetch(ctx context.Context, m *machine, on *plan) error {
 	if r.UseInstalled || m.iphone {
 		return nil
+	}
+
+	for _, p := range r.Plans {
+		if on.Platform != platformWindows || p.Host != on.Host || p.Platform != platformWindows || p.Browser != dist.Edge || r.Apps[p.Browser] != "" || p.RequiredVersion != "" {
+			continue
+		}
+
+		v, err := resolveEdgeWindows(ctx, p.Want)
+		if err != nil {
+			p.Problems = append(p.Problems, fmt.Sprintf("resolving the Edge version for %s: %v; name an exact version with -version %s=<version>", m, err, p.Target))
+
+			continue
+		}
+
+		p.RequiredVersion = v
+		log.Printf("%s: Edge %s on %s is the installed browser (not fetched)", p.Target, v, m)
 	}
 
 	var (
@@ -443,7 +596,7 @@ func (r *refreshRun) fetch(ctx context.Context, m *machine, on *plan) error {
 	)
 
 	for _, p := range r.Plans {
-		if p.Host != on.Host || p.Platform != on.Platform || !slices.Contains(dist.Browsers(), p.Browser) || r.Apps[p.Browser] != "" {
+		if p.Host != on.Host || p.Platform != on.Platform || !slices.Contains(dist.Browsers(), p.Browser) || r.Apps[p.Browser] != "" || (p.Platform == platformWindows && p.Browser == dist.Edge) {
 			continue
 		}
 
@@ -570,6 +723,12 @@ func (r *refreshRun) planTarget(p *plan, rep *preflightReport, builtins map[stri
 
 	p.Installed = rep.installedVersion(p.tool())
 
+	if problem := edgeWindowsVersionProblem(p, m, p.Installed); problem != "" {
+		p.Problems = append(p.Problems, problem)
+
+		return nil
+	}
+
 	if p.Installed == "" {
 		if m.iphone {
 			p.Problems = append(p.Problems, fmt.Sprintf("no paired iPhone with %s installed is connected to this Mac (xcrun devicectl list devices; -ios-device picks one by UDID): connect it by cable, unlock it and trust this Mac", browser.IOSApp(p.tool())))
@@ -656,6 +815,26 @@ func (r *refreshRun) planTarget(p *plan, rep *preflightReport, builtins map[stri
 	}
 
 	return nil
+}
+
+// edgeWindowsVersionProblem is the problem with the installed Edge on a
+// Windows PC: edge-windows captures the installed Edge (its unpacked
+// build does not capture there), and only when it is the version the run
+// wants. Empty when p is not edge-windows or installed matches.
+func edgeWindowsVersionProblem(p *plan, m *machine, installed string) string {
+	if !m.windows || p.Browser != dist.Edge || p.RequiredVersion == "" {
+		return ""
+	}
+
+	if installed == "" {
+		return fmt.Sprintf("Microsoft Edge %s is not installed on %s: install Edge %s there (refresh captures the installed Edge on Windows and does not install or update browsers), or name another version with -version %s=<exact version>", p.RequiredVersion, m, p.RequiredVersion, p.Target)
+	}
+
+	if installed != p.RequiredVersion {
+		return fmt.Sprintf("Microsoft Edge %s on %s is not the version this run needs, %s: install Edge %s there (refresh captures the installed Edge on Windows and does not install or update browsers), or name the installed version with -version %s=%s", installed, m, p.RequiredVersion, p.RequiredVersion, p.Target, installed)
+	}
+
+	return ""
 }
 
 // choosePrevious sets p.Previous for p.Name, which is no built-in profile
@@ -801,7 +980,7 @@ func (r *refreshRun) checkWindows(p *plan, rep *preflightReport) {
 
 	p.Manual = append(p.Manual,
 		fmt.Sprintf("%s logged in at %s's screen and the PC left alone: capture opens a visible %s on that desktop through a one-shot scheduled task (never headless), so an ssh session's own desktop is never used", rep.User, m, p.Browser),
-		fmt.Sprintf("refresh sets aside %s's capture-breaking Chrome, Edge and Brave policy values (DnsOverHttpsMode, DnsOverHttpsTemplates, ConfigureDoNotTrack; it records exactly those values in policy-backup\\manifest.json and keeps a forensic reg export, never imported automatically; cleanup writes back only values still absent, and a later run restores manifests left by a hard-killed run), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
+		fmt.Sprintf("refresh sets aside every value under %s's Chrome, Edge and Brave policy keys (and their subkeys; it records each value's key, name, type and data in policy-backup\\manifest.json and keeps a forensic reg export, never imported automatically; cleanup writes back only values still absent, and a later run restores manifests left by a hard-killed run), trusts the capture CA once in the LocalMachine Root store for the whole run, and runs capture -cleanup there afterwards (the CA, leftover mimicry-capture-* scheduled tasks), even after a failure or ctrl-C", m),
 		fmt.Sprintf("%s: no hosts file or DNS change on %s", hosts, m))
 }
 

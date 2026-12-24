@@ -214,6 +214,32 @@ func TestEdgeMacSkipsWithdrawn(t *testing.T) {
 	}
 }
 
+// Edge's wanted Windows version comes from its release feed alone: the
+// content service's certificate chain is incomplete, and no installer
+// metadata is needed to know which installed Edge the run expects.
+func TestEdgeWindowsVersionFromFeedOnly(t *testing.T) {
+	c := vendor(t, nil, map[string]string{"/edge": `[{"Product":"Stable","Releases":[
+		{"Platform":"Windows","Architecture":"x64","ProductVersion":"161.0.1.1","Artifacts":[]},
+		{"Platform":"Windows","Architecture":"x64","ProductVersion":"160.0.4430.10","Artifacts":[]}]}]`})
+
+	v, err := c.EdgeWindowsVersion(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if v != "161.0.1.1" {
+		t.Errorf("newest stable %q, want 161.0.1.1", v)
+	}
+
+	if v, err = c.EdgeWindowsVersion(t.Context(), "159.0.4402.78"); err != nil || v != "159.0.4402.78" {
+		t.Errorf("exact version %q, %v; want 159.0.4402.78", v, err)
+	}
+
+	if _, err := c.EdgeWindowsVersion(t.Context(), "159"); err == nil || !strings.Contains(err.Error(), "exact version") {
+		t.Errorf("major version error %v; want the exact-version guidance", err)
+	}
+}
+
 func TestUnpackZipRefusesEscape(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "b.zip")

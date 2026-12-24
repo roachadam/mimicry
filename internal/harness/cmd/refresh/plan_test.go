@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -192,6 +193,130 @@ func TestChoosePrevious(t *testing.T) {
 				t.Errorf("problems %q; want one with %q", problems, c.problem)
 			}
 		})
+	}
+}
+
+// edge-windows resolves the Edge version it wants without fetching or
+// unpacking it: its unpacked build does not capture on Windows, so the
+// installed Edge is used when it matches and a problem names the version
+// to install otherwise.
+func TestEdgeWindowsUsesInstalledEdge(t *testing.T) {
+	orig := resolveEdgeWindows
+	t.Cleanup(func() { resolveEdgeWindows = orig })
+
+	var asked string
+
+	resolveEdgeWindows = func(_ context.Context, want string) (string, error) {
+		asked = want
+		return "159.0.4402.78", nil
+	}
+
+	r := &refreshRun{Plans: []*plan{{
+		Target: "edge-windows", Browser: "edge", Platform: platformWindows, Host: "pc", Want: "159",
+	}}}
+	m := &machine{host: "pc", dir: "run", windows: true}
+
+	if err := r.fetch(t.Context(), m, r.Plans[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	p := r.Plans[0]
+
+	if asked != "159" {
+		t.Errorf("resolved want %q, want 159", asked)
+	}
+
+	if p.RequiredVersion != "159.0.4402.78" {
+		t.Errorf("RequiredVersion %q, want 159.0.4402.78", p.RequiredVersion)
+	}
+
+	if p.App != "" {
+		t.Errorf("edge-windows got fetched App %q; it must use the installed Edge", p.App)
+	}
+}
+
+// -installed captures what is on the PC: edge-windows must not resolve the
+// feed's current stable version and demand that the installed Edge match it.
+func TestEdgeWindowsInstalledUsesInstalledVersion(t *testing.T) {
+	orig := resolveEdgeWindows
+	t.Cleanup(func() { resolveEdgeWindows = orig })
+
+	called := false
+
+	resolveEdgeWindows = func(_ context.Context, _ string) (string, error) {
+		called = true
+		return "999.0.0.0", nil
+	}
+
+	p := &plan{Target: "edge-windows", Browser: "edge", Platform: platformWindows, Host: "pc"}
+	r := &refreshRun{UseInstalled: true, Plans: []*plan{p}}
+	m := &machine{host: "pc", dir: "run", windows: true}
+
+	if err := r.fetch(t.Context(), m, p); err != nil {
+		t.Fatal(err)
+	}
+
+	if called {
+		t.Error("-installed resolved Edge's feed version")
+	}
+
+	if p.RequiredVersion != "" {
+		t.Errorf("-installed RequiredVersion %q, want none", p.RequiredVersion)
+	}
+
+	if got := edgeWindowsVersionProblem(p, m, "158.0.1.2"); got != "" {
+		t.Errorf("-installed Edge %s reported %q, want no problem", "158.0.1.2", got)
+	}
+}
+
+func TestEdgeWindowsVersionProblem(t *testing.T) {
+	m := &machine{host: "pc", dir: "run", windows: true}
+	p := &plan{Target: "edge-windows", Browser: "edge", Platform: platformWindows, RequiredVersion: "159.0.4402.78"}
+
+	if got := edgeWindowsVersionProblem(p, m, "159.0.4402.78"); got != "" {
+		t.Errorf("matching installed Edge reported %q", got)
+	}
+
+	got := edgeWindowsVersionProblem(p, m, "159.0.4402.77")
+	if !strings.Contains(got, "install Edge 159.0.4402.78") {
+		t.Errorf("older installed Edge problem %q; want the version to install", got)
+	}
+
+	got = edgeWindowsVersionProblem(p, m, "")
+	if !strings.Contains(got, "install Edge 159.0.4402.78") {
+		t.Errorf("missing installed Edge problem %q; want the version to install", got)
+	}
+
+	if got := edgeWindowsVersionProblem(&plan{Browser: "chrome"}, m, ""); got != "" {
+		t.Errorf("non-edge plan reported %q", got)
+	}
+}
+
+func TestPlanTargetReportsWrongEdgeVersion(t *testing.T) {
+	r := &refreshRun{Stamp: "stamp", Plans: []*plan{{
+		Target: "edge-windows", Browser: "edge", Platform: platformWindows, Host: "pc", RequiredVersion: "159.0.4402.78",
+	}}}
+	p := r.Plans[0]
+	rep := &preflightReport{
+		Platform: platformWindows,
+		Browsers: []struct {
+			Name       string `json:"name"`
+			App        string `json:"app"`
+			Version    string `json:"version"`
+			Unapproved bool   `json:"unapproved"`
+		}{{Name: "edge", Version: "159.0.4402.77"}},
+	}
+
+	if err := r.planTarget(p, rep, map[string]*profile.Spec{}, config{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(strings.Join(p.Problems, "\n"), "install Edge 159.0.4402.78") {
+		t.Errorf("problems %v; want one naming the version to install", p.Problems)
+	}
+
+	if len(p.Captures) != 0 {
+		t.Errorf("planned %d captures for a wrong Edge version; want none", len(p.Captures))
 	}
 }
 

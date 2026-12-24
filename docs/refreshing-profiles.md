@@ -131,7 +131,7 @@ and the profile is named after it.
 | Browser | macOS | Windows | Linux |
 |---|---|---|---|
 | Chrome | Google's update server, by version prefix | Google's update server, by version prefix | Google's apt repository: the current stable only |
-| Edge | Microsoft's release feed: the current stable | the content service Edge's updater uses: recent versions; Microsoft's feed lists only the current stable, so an older build must be named as an exact version | (no profile) |
+| Edge | Microsoft's release feed: the current stable | the installed Edge, not fetched (its unpacked build does not capture on Windows): the preflight reports a problem naming the version to install unless the installed Edge is the wanted version | (no profile) |
 | Brave | its GitHub releases | its GitHub releases (the zip) | its GitHub releases (the `.deb`) |
 | Firefox | Mozilla's archive, en-US | Mozilla's archive, en-US | Mozilla's archive, en-US |
 
@@ -156,7 +156,11 @@ other.
 `-installed` captures the installed browsers instead, as refreshes did
 before; `-app browser=path` captures a build already on the machine
 (Chrome for Testing). Safari, and every browser on the iPhone, is always
-whatever the device runs.
+whatever the device runs. Edge on Windows is always the installed one:
+its unpacked build does not capture there, so `edge-windows` uses the
+installed Edge when it is the version the run wants, and otherwise the
+preflight reports a PROBLEM saying which version to install; refresh
+never installs or updates it.
 
 ## Where each browser runs
 
@@ -221,6 +225,20 @@ is not needed, nor are the browsers (they are fetched, above). The
 preflight checks each of these, and that `certutil` and `schtasks` are on
 PATH.
 
+Only one refresh runs on a Windows PC at a time: the run takes an exclusive
+lock file (`mimicry-capture\.refresh.lock`) during preflight and keeps it
+through cleanup, so a second run refuses to start with a clear message
+until the first finishes; a crashed run's handle is released with its
+connection (with an owner-scoped heartbeat as fallback, and a run on the
+same Mac reclaiming a dead local owner's lock at once), and the next run
+reclaims the lock. The lock file names the
+run directory that holds it; before setting policies aside, before
+cleanup restores them, and before releasing, a run checks it still owns
+the lock and aborts without restoring over another run if it does not.
+`-dry-run` takes no lock. Staging directories on the Mac are named with
+the start time and process id, so two runs starting in the same second do
+not share one.
+
 The tool cross-compiles for windows/amd64, copies the binaries to
 `%USERPROFILE%\mimicry-capture\refresh-<stamp>\` and runs each step there
 through `powershell -NoProfile`. `capture` opens a visible Chrome, Edge,
@@ -247,19 +265,23 @@ manual recovery. Because the CA is trusted once for the whole run, the
 PC's browsers capture together in quick mode.
 
 Browser policies apply to the captured browser too, throwaway profile or
-not, so the browsers must run on their defaults. Refresh sets aside the
-known capture-breaking values automatically: before capturing it records
-exactly the values it removes (`DnsOverHttpsMode`, `DnsOverHttpsTemplates`
-and `ConfigureDoNotTrack`) with their key, name, type and data in
-`policy-backup\manifest.json` under the run directory, keeps a full-key
-`reg export` beside it only as a forensic copy (never imported
-automatically), and removes those values from the Chrome, Edge and Brave
-keys (`HKLM` and `HKCU` `SOFTWARE\Policies\Google\Chrome`,
-`Microsoft\Edge`, `BraveSoftware\Brave`); other values, such as Edge's
-`HideFirstRunExperience`, stay. Cleanup writes each manifest value back
-only if it is still absent (a value set since is left alone) and marks the
-manifest restored, and a later run restores manifests left by a
-hard-killed run, oldest first, skipping runs still active. Check other
+not, so the browsers must run on their defaults. Refresh sets aside every
+value under the Chrome, Edge and Brave policy keys automatically
+(`HKLM` and `HKCU` `SOFTWARE\Policies\Google\Chrome`, `Microsoft\Edge`,
+`BraveSoftware\Brave`, and their subkeys): any machine policy can change
+the browser, including turning off the secure DNS the `ech` scenario
+needs. Before capturing it records each value's key, name, exact registry
+type and data (string, expand string, multi-string, DWORD, QWORD or
+binary, the last as base64) in `policy-backup\manifest.json` under the
+run directory, keeps a full-key `reg export` beside it only as a forensic
+copy (never imported automatically), writes the manifest to a temporary
+file, flushes it to disk and re-reads it to verify it before moving it
+into place, and only then removes the values. A value type the manifest
+cannot carry, an unwritable manifest, or a subkey it cannot read stops
+the run before anything is removed. Cleanup writes each manifest value
+back only if it is still absent (a value set since is left alone) and
+marks the manifest restored, and a later run restores manifests left by a
+hard-killed run, oldest first, under the PC's refresh lock. Check other
 policies under `HKLM\SOFTWARE\Policies` and `HKCU\SOFTWARE\Policies`
 before a run: telemetry switches change nothing on the wire, but others
 do. Edge's `ConfigureDoNotTrack` made it send `dnt: 1` on every request
@@ -453,6 +475,11 @@ redirects", even restarted): take them again as single-sample runs and join the 
    themselves, and an update between two launches would split the run. A
    sample whose page moved to another connection before finishing, or whose
    browser exited before reaching the page, is taken again, up to twice.
+   A target whose capture fails is listed as `FAIL (capture)` in the
+   summary and does not stop the other targets from going on to derive,
+   install and verify; the run still exits non-zero, and `-resume` refuses
+   a run whose capture is incomplete for any target (a hard-killed run's
+   active marker and policy backup are still recovered as usual).
 3. **Derive.** The previous profile is copied and renamed. From the new
    captures it takes the ClientHello, the HTTP/2 preface, and the
    navigation's headers over HTTP/2 and HTTP/1.1. Headers the request fills

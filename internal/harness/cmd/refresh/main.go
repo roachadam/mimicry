@@ -87,7 +87,7 @@ type config struct {
 	realcheck   bool
 }
 
-func run() error {
+func run() (retErr error) {
 	cfg := config{
 		apps:     map[string]string{},
 		versions: map[string]string{},
@@ -211,8 +211,11 @@ func run() error {
 		return errors.New("run refresh in internal/harness/")
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+
+	ctx, cancel := context.WithCancel(signalCtx)
+	defer cancel()
 
 	if cfg.resume != "" {
 		r, err := loadRun(cfg.resume)
@@ -221,13 +224,26 @@ func run() error {
 		}
 
 		r.Keep = cfg.keep
+		r.cancel = cancel
+
+		defer func() { retErr = joinLockError(r, retErr) }()
+
+		if err := r.lockWindows(ctx); err != nil {
+			return err
+		}
+
+		defer func() { _ = r.unlockWindows(ctx) }()
 		defer r.cleanWindows(ctx)
 		defer r.cleanMacs(ctx)
+
+		if err := r.checkCaptured(); err != nil {
+			return err
+		}
 
 		return r.finish(ctx, cfg)
 	}
 
-	dir, err := filepath.Abs(filepath.Join(cfg.staging, time.Now().Format("20060102-150405")))
+	dir, err := filepath.Abs(filepath.Join(cfg.staging, runStamp(time.Now(), os.Getpid())))
 	if err != nil {
 		return err
 	}
@@ -251,8 +267,13 @@ func run() error {
 		r.Apps = cfg.apps
 	}
 
+	r.cancel = cancel
+	defer func() { retErr = joinLockError(r, retErr) }()
+
 	// The Windows PCs' working directories go, and the capture CA with
-	// them, however the run ends; so do the Macs' client identities.
+	// them, however the run ends; so do the Macs' client identities,
+	// while the Windows PCs' refresh locks stay held until after cleanup.
+	defer func() { _ = r.unlockWindows(ctx) }()
 	defer r.cleanWindows(ctx)
 	defer r.cleanMacs(ctx)
 
@@ -285,12 +306,62 @@ func run() error {
 	}
 
 	if cfg.captureOnly {
+		if failed := r.captureFailures(); len(failed) > 0 {
+			return fmt.Errorf("capture failed for %s (staged in %s)", strings.Join(failed, ", "), r.Dir)
+		}
+
 		log.Printf("captures staged in %s; resume with -resume %s", r.Dir, r.Dir)
 
 		return nil
 	}
 
 	return r.finish(ctx, cfg)
+}
+
+// runStamp is the staging directory's name: the start time and this
+// process's id, so two runs starting in the same second never share one.
+func runStamp(now time.Time, pid int) string {
+	return fmt.Sprintf("%s-%d", now.Format("20060102-150405"), pid)
+}
+
+// joinLockError adds a lost-lock error to err, if the run lost its lock.
+func joinLockError(r *refreshRun, err error) error {
+	if lerr := r.lockError(); lerr != nil {
+		return errors.Join(lerr, err)
+	}
+
+	return err
+}
+
+// captureFailures lists the targets whose capture failed.
+func (r *refreshRun) captureFailures() []string {
+	var out []string
+
+	for _, p := range r.Plans {
+		if p.CaptureErr != "" {
+			out = append(out, p.Target)
+		}
+	}
+
+	return out
+}
+
+// checkCaptured refuses -resume when any target's capture is incomplete:
+// deriving a profile from a partial or failed capture set would be wrong.
+func (r *refreshRun) checkCaptured() error {
+	var incomplete []string
+
+	for _, p := range r.Plans {
+		if p.CaptureErr != "" || p.Finished.IsZero() {
+			incomplete = append(incomplete, p.Target)
+		}
+	}
+
+	if len(incomplete) > 0 {
+		return fmt.Errorf("cannot resume %s: capture is incomplete for %s; capture them again with a new run (not -resume)", r.Dir, strings.Join(incomplete, ", "))
+	}
+
+	return nil
 }
 
 // cleanWindows runs machine.cleanWindows once on each Windows PC of the
@@ -307,6 +378,22 @@ func (r *refreshRun) cleanWindows(ctx context.Context) {
 		}
 
 		done[m.host] = true
+
+		if lock := r.lockFor(m); lock != nil {
+			vctx, vcancel := context.WithTimeout(ctx, 15*time.Second)
+
+			verr := lock.verify(vctx)
+
+			vcancel()
+
+			if verr != nil {
+				err := fmt.Errorf("%s: %w; leaving %s and its policy backup manifest in place; restore them after the other run finishes", m, verr, m.windowsDir())
+				log.Printf("%s", err)
+				r.setLockError(err)
+
+				continue
+			}
+		}
 
 		log.Printf("cleaning up on %s", m)
 
@@ -394,16 +481,27 @@ func lanIPv4(s string) bool {
 func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 	outcomes := make([]*outcome, len(r.Plans))
 	for i, p := range r.Plans {
-		outcomes[i] = &outcome{
+		o := &outcome{
 			p:   p,
 			rep: &report{plan: p, run: r},
 		}
+		if p.CaptureErr != "" {
+			o.capture = true
+			o.fail(errors.New(p.CaptureErr))
+		}
+
+		outcomes[i] = o
 	}
 
 	// Derive: generators write only into each target's own staging
-	// directory, so every target derives at once.
+	// directory, so every target derives at once. A target whose capture
+	// failed has no complete capture set to derive from.
 	var wg sync.WaitGroup
 	for _, o := range outcomes {
+		if o.capture {
+			continue
+		}
+
 		wg.Go(func() {
 			d, err := r.derive(ctx, o.p, o.rep)
 			if err != nil {
@@ -511,6 +609,9 @@ type outcome struct {
 	p       *plan
 	rep     *report
 	derived string
+	// capture marks a target whose capture failed: it has no complete
+	// capture set and is not derived, installed or tested.
+	capture bool
 	errs    []error
 }
 
@@ -648,7 +749,13 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 		}
 
 		failed = append(failed, o.p.Target)
-		fmt.Fprintf(&b, "  %s: FAIL: %s\n", o.p.Target, strings.ReplaceAll(errors.Join(o.errs...).Error(), "\n", "\n      "))
+
+		status := "FAIL"
+		if o.capture {
+			status = "FAIL (capture)"
+		}
+
+		fmt.Fprintf(&b, "  %s: %s: %s\n", o.p.Target, status, strings.ReplaceAll(errors.Join(o.errs...).Error(), "\n", "\n      "))
 	}
 
 	path := filepath.Join(r.Dir, "summary.txt")

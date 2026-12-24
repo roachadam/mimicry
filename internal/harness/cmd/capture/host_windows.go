@@ -239,52 +239,47 @@ func cleanUp(dataDir string) error {
 	return errors.Join(err, removeClientCerts(ctx))
 }
 
-// activeCaptureDirs are the directories of capture.exe processes running on
-// this PC right now, lowercased for path comparison.
-func activeCaptureDirs(ctx context.Context) (map[string]bool, error) {
-	out, err := browser.PowerShell(ctx, `foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='capture.exe'" -ErrorAction SilentlyContinue)) {
-  if ($p.ExecutablePath) { [Console]::Out.WriteLine($p.ExecutablePath) }
-}`)
+// refreshLockOwner reports the run directory named by this PC's active
+// refresh lock, if a refresh holds it. A stale lock file (no live holder)
+// is FREE. An active holder whose owner cannot be read is an error.
+func refreshLockOwner(ctx context.Context) (owner string, held bool, err error) {
+	out, err := browser.PowerShell(ctx, `$paths = @((Join-Path (Get-Location) '.refresh.lock'), (Join-Path (Split-Path -Parent (Get-Location)) '.refresh.lock'))
+foreach ($p in $paths) {
+  if (-not (Test-Path -LiteralPath $p)) { continue }
+  try {
+    $s = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $s.Close()
+    [Console]::Out.WriteLine('FREE'); exit 0
+  } catch {
+    try {
+      $s = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+      $r = New-Object System.IO.StreamReader($s)
+      $t = ($r.ReadToEnd().Trim() -split '\|', 2)[0]
+      $r.Close(); $s.Close()
+      [Console]::Out.WriteLine('HELD:' + $t); exit 0
+    } catch {
+      [Console]::Out.WriteLine('UNREADABLE:' + $p); exit 0
+    }
+  }
+}
+[Console]::Out.WriteLine('FREE')`)
 	if err != nil {
-		return nil, err
+		return "", false, err
 	}
 
-	dirs := map[string]bool{}
-
-	for line := range strings.SplitSeq(out, "\n") {
-		p := strings.TrimSpace(line)
-		if p == "" {
-			continue
-		}
-
-		dirs[strings.ToLower(filepath.Clean(filepath.Dir(p)))] = true
-	}
-
-	return dirs, nil
+	return parseLockOwnerResult(out)
 }
 
 // restorePolicyBackups restores absent browser policy values from
 // policy-backup manifests under this run directory and its refresh-*
-// siblings, oldest first. A sibling is skipped while a capture.exe process
-// is running under it; the current directory ignores the active marker so
-// `capture -restore-policies` works after a hard kill. Each manifest is
-// renamed .restored and its run's active marker removed; forensic .reg
+// siblings, oldest first. It skips only the manifest of the refresh that
+// currently holds the PC's lock; any manifest it leaves un-restored is an
+// error naming it. Each manifest is renamed .restored; forensic .reg
 // exports are never imported.
 func restorePolicyBackups(ctx context.Context) ([]string, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, err
-	}
-
-	current, err := filepath.Abs(filepath.Join(cwd, "policy-backup", "manifest.json"))
-	if err != nil {
-		return nil, err
-	}
-
 	var (
 		manifests []string
 		seen      = map[string]bool{}
-		siblings  = false
 	)
 
 	for _, pattern := range []string{
@@ -308,10 +303,6 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 
 			seen[abs] = true
 			manifests = append(manifests, abs)
-
-			if !strings.EqualFold(abs, current) {
-				siblings = true
-			}
 		}
 	}
 
@@ -319,31 +310,17 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 		return nil, nil
 	}
 
-	var active map[string]bool
-
-	if siblings {
-		if active, err = activeCaptureDirs(ctx); err != nil {
-			return nil, fmt.Errorf("listing running captures: %w", err)
-		}
+	owner, held, err := refreshLockOwner(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w; leaving these policy backup manifests in place: %s", err, strings.Join(manifests, ", "))
 	}
 
-	filtered := make([]string, 0, len(manifests))
-
-	for _, m := range manifests {
-		if !strings.EqualFold(m, current) {
-			runDir := strings.ToLower(filepath.Clean(filepath.Dir(filepath.Dir(m))))
-			if active[runDir] {
-				continue
-			}
-		}
-
-		filtered = append(filtered, m)
+	filtered, skipped := filterPolicyManifests(manifests, owner, held)
+	if len(filtered) == 0 {
+		return nil, fmt.Errorf("policy backup manifest left in place for the running refresh: %s", strings.Join(skipped, ", "))
 	}
 
 	manifests = filtered
-	if len(manifests) == 0 {
-		return nil, nil
-	}
 
 	sort.Slice(manifests, func(i, j int) bool {
 		di := filepath.Base(filepath.Dir(filepath.Dir(manifests[i])))
@@ -361,10 +338,6 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 foreach ($m in @(` + strings.Join(quoted, ", ") + `)) {
   if (Test-Path -LiteralPath $m) {
     Restore-Manifest $m
-    if (-not (Test-Path -LiteralPath $m)) {
-      $runDir = Split-Path -Parent (Split-Path -Parent $m)
-      Remove-Item -LiteralPath (Join-Path $runDir ` + browser.PSQuote(activeMarker) + `) -Force -ErrorAction SilentlyContinue
-    }
   }
 }
 if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
@@ -399,13 +372,26 @@ if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
 		return done, fmt.Errorf("restoring browser policies failed: %s", out)
 	}
 
+	var left []string
+	for _, m := range skipped {
+		if _, err := os.Stat(m); err == nil {
+			left = append(left, m)
+		}
+	}
+
+	if len(left) > 0 {
+		return done, fmt.Errorf("policy backup manifests left in place for the running refresh: %s", strings.Join(left, ", "))
+	}
+
 	return done, nil
 }
 
 // restorePoliciesOnly is -restore-policies: restore absent browser policy
 // values from manifests here and in sibling refresh-* directories.
 func restorePoliciesOnly() error {
-	done, err := restorePolicyBackups(context.Background())
+	ctx := context.Background()
+
+	done, err := restorePolicyBackups(ctx)
 	for _, d := range done {
 		log.Print(d)
 	}
@@ -413,39 +399,50 @@ func restorePoliciesOnly() error {
 	return err
 }
 
-// activeMarker is the file an active refresh run writes in its working
-// directory; recovery checks for a capture.exe process under that directory
-// before skipping it, and removes the marker once the manifest is restored.
-const activeMarker = ".active-run"
-
 // psRestoreManifestFunc writes back every manifest entry whose value is
 // absent, leaving values the user set since alone, and renames the manifest
 // .restored. It sets $script:restoreFailed on failure.
 const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) {
   $failed = $false
-  try { $m = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json }
+  try { $m = Get-Content -Raw -LiteralPath $manifestPath -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
   catch { [Console]::Out.WriteLine("reading $manifestPath failed: $($_.Exception.Message)"); $script:restoreFailed = $true; return }
   foreach ($e in @($m.entries)) {
-    $hive = if ($e.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
-    $sub = $e.key.Substring(5)
-    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
-    $key = $base.OpenSubKey($sub, $true)
-    if ($null -eq $key) { $key = $base.CreateSubKey($sub) }
-    if ($null -eq $key) { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: cannot open key"); $failed = $true; continue }
-    if ($key.GetValueNames() -contains $e.name) { $key.Close(); $base.Close(); continue }
-    $kind = [Microsoft.Win32.RegistryValueKind]$e.kind
-    $data = $e.data
-    switch ($e.kind) {
-      'DWord' { $data = [int]$e.data }
-      'QWord' { $data = [long]$e.data }
-      'String' { $data = [string]$e.data }
-      'ExpandString' { $data = [string]$e.data }
-      'MultiString' { $data = [string[]]@($e.data) }
+    $key = $null
+    $base = $null
+    try {
+      $hive = if ($e.key.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+      $sub = $e.key.Substring(5)
+      $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+      $key = $base.OpenSubKey($sub, $true)
+      if ($null -eq $key) { $key = $base.CreateSubKey($sub) }
+      if ($null -eq $key) { throw "cannot open key" }
+      if ($key.GetValueNames() -contains $e.name) { continue }
+      if ($e.kind -eq 'DWord') { $kind = [Microsoft.Win32.RegistryValueKind]::DWord }
+      elseif ($e.kind -eq 'QWord') { $kind = [Microsoft.Win32.RegistryValueKind]::QWord }
+      elseif ($e.kind -eq 'String') { $kind = [Microsoft.Win32.RegistryValueKind]::String }
+      elseif ($e.kind -eq 'ExpandString') { $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+      elseif ($e.kind -eq 'MultiString') { $kind = [Microsoft.Win32.RegistryValueKind]::MultiString }
+      elseif ($e.kind -eq 'Binary') { $kind = [Microsoft.Win32.RegistryValueKind]::Binary }
+      else { throw "unsupported registry value type $($e.kind)" }
+      if ($e.kind -eq 'DWord') { $data = [int]$e.data }
+      elseif ($e.kind -eq 'QWord') { $data = [long]$e.data }
+      elseif ($e.kind -eq 'String') { $data = [string]$e.data }
+      elseif ($e.kind -eq 'ExpandString') { $data = [string]$e.data }
+      elseif ($e.kind -eq 'MultiString') {
+        if ($null -eq $e.data) { $data = [string[]]@() } else { $data = [string[]]@($e.data) }
+      }
+      elseif ($e.kind -eq 'Binary') { $data = [Convert]::FromBase64String([string]$e.data) }
+      else { $data = $e.data }
+      $key.SetValue($e.name, $data, $kind)
     }
-    try { $key.SetValue($e.name, $data, $kind) }
-    catch { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)"); $failed = $true }
-    $key.Close()
-    $base.Close()
+    catch {
+      [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)")
+      $failed = $true
+    }
+    finally {
+      if ($null -ne $key) { $key.Close() }
+      if ($null -ne $base) { $base.Close() }
+    }
   }
   if ($failed) { $script:restoreFailed = $true; return }
   Move-Item -LiteralPath $manifestPath -Destination ($manifestPath + '.restored') -Force
