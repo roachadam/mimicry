@@ -223,6 +223,23 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
     - The one resumed connection of 14 whose ACK left before its Finished (`h3-discovery` sample 1, QUIC connection 4: `resumedAckBeforeFinished`).
 - **Checks:** `realcheck` in WSL found no difference between Firefox and `firefox-159-linux` on the echo endpoints. browserleaks' HTTP/2 page showed Firefox's stream WINDOW_UPDATE on the browser's side only (on macOS, on mimicry's).
 
+## firefox-160, firefox-161 and firefox-162 on macOS, Windows and Linux
+
+- **Captured:** 2026-12-24, Firefox 160.0.1, 161.0.1 and 162.0.2 fetched from Mozilla, on the second Mac, the Windows PC and its WSL. Quick refreshes; the reports are `refresh-firefox-16*-2026-12-24.md` in [the harness's reports](../../internal/harness/reports).
+- **160 and 161 against 159:** the same but for the version in `user-agent`, the order the kinds' variants are listed in, and:
+  - `tls.realEch.retryResume` on macOS: from 160 on, a later connection to a host resumes the session of the one made with its retry configs.
+  - Measured on Windows and Linux for the first time: `tls.realEch.altSvcIgnored` (159 has no `ech-h3` capture there) and, on Windows, `emptyBody` (no `bodiless` capture; 160's is its own, and 161 inherits it).
+  - `http3.firstDataFrame` on Windows, 32232 (32228).
+- **162 against 161:**
+  - **Priorities:** a request at the default urgency sends no `priority` header, where 161 sent `u=4`. `fetchpriority=high` sends `u=2` (none before) and `low` `u=4` (`u=5` before). Over HTTP/2 and HTTP/3 alike.
+  - **PRIORITY_UPDATE:** each HTTP/3 request with a `priority` header gets one, after its HEADERS in the packet, without the header's space (`u=0,i`). A 0-RTT request without the header gets `u=4` (21 of 21).
+  - **Own captures beside the quick set:** `redirects2`, `headers-order`, `cors`, `cors-edge` (and their `-cookies`), `bodiless`, `proxy-plain` and the proxied WebSockets, whose inherited requests carry the old priorities.
+- **Side connections:** in every sample, on every platform (`capture.SideConnection`).
+  - They use up the session, so nothing in `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` resumes as it does without them. 162's captures of those pages, taken the same day, derive no GET or HEAD in 0-RTT and no `hold`. The profiles inherit 158's and 159's, taken without side connections.
+  - `raceAfterGoaway` is not measured for the same reason, and stays 159's.
+- **SOCKS5:** Firefox 162 on macOS moved the capture page to another HTTP/2 connection through a SOCKS5 proxy, in 3 of 3 attempts, so `proxy-socks5` was not captured and is inherited. Cause not investigated.
+- **Pinned gaps:** as 159's, now by rule for every later version.
+
 ## edge-157-macos
 
 - **Captured:** 2026-11-06, Edge 157.0.4341.42 on the second Mac, macOS 26.2 ([report](../../internal/harness/reports/refresh-edge-157-macos-2026-11-06.md); [decision 0059](../../docs/decisions/0059-edge-profiles.md)).

@@ -1,0 +1,39 @@
+[
+  [
+    {
+      "kind": "socks5",
+      "conn": 8,
+      "target": "www.ws-a.test:55161",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e74657374d779"
+    },
+    {
+      "kind": "socks5",
+      "conn": 18,
+      "target": "www.ws-a.test:55161",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e74657374d779"
+    },
+    {
+      "kind": "socks5",
+      "conn": 19,
+      "target": "h1.ws-a.test:55161",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374d779"
+    },
+    {
+      "kind": "socks5",
+      "conn": 25,
+      "target": "h1.ws-a.test:55161",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374d779"
+    },
+    {
+      "kind": "socks5",
+      "conn": 26,
+      "target": "h1.ws-a.test:55161",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374d779"
+    }
+  ]
+]

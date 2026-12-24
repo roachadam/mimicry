@@ -74,11 +74,11 @@ func EdgeWindows() profile.Profile {
 	return load("edge-159-windows")
 }
 
-// FirefoxMacOS returns the newest firefox profile on macos, now firefox-159-macos (firefox 159 on macos).
+// FirefoxMacOS returns the newest firefox profile on macos, now firefox-162-macos (firefox 162 on macos).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func FirefoxMacOS() profile.Profile {
-	return load("firefox-159-macos")
+	return load("firefox-162-macos")
 }
 
 // FirefoxIOS returns the newest firefox profile on ios, now firefox-159-ios (firefox 159 on ios).
@@ -88,18 +88,18 @@ func FirefoxIOS() profile.Profile {
 	return load("firefox-159-ios")
 }
 
-// FirefoxLinux returns the newest firefox profile on linux, now firefox-159-linux (firefox 159 on linux).
+// FirefoxLinux returns the newest firefox profile on linux, now firefox-162-linux (firefox 162 on linux).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func FirefoxLinux() profile.Profile {
-	return load("firefox-159-linux")
+	return load("firefox-162-linux")
 }
 
-// FirefoxWindows returns the newest firefox profile on windows, now firefox-159-windows (firefox 159 on windows).
+// FirefoxWindows returns the newest firefox profile on windows, now firefox-162-windows (firefox 162 on windows).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func FirefoxWindows() profile.Profile {
-	return load("firefox-159-windows")
+	return load("firefox-162-windows")
 }
 
 // SafariMacOS returns the newest safari profile on macos, now safari-27-macos (safari 27 on macos).
@@ -301,6 +301,51 @@ func Firefox159Windows() profile.Profile {
 	return load("firefox-159-windows")
 }
 
+// Firefox160Linux returns the firefox-160-linux profile (firefox 160 on linux).
+func Firefox160Linux() profile.Profile {
+	return load("firefox-160-linux")
+}
+
+// Firefox160MacOS returns the firefox-160-macos profile (firefox 160 on macos).
+func Firefox160MacOS() profile.Profile {
+	return load("firefox-160-macos")
+}
+
+// Firefox160Windows returns the firefox-160-windows profile (firefox 160 on windows).
+func Firefox160Windows() profile.Profile {
+	return load("firefox-160-windows")
+}
+
+// Firefox161Linux returns the firefox-161-linux profile (firefox 161 on linux).
+func Firefox161Linux() profile.Profile {
+	return load("firefox-161-linux")
+}
+
+// Firefox161MacOS returns the firefox-161-macos profile (firefox 161 on macos).
+func Firefox161MacOS() profile.Profile {
+	return load("firefox-161-macos")
+}
+
+// Firefox161Windows returns the firefox-161-windows profile (firefox 161 on windows).
+func Firefox161Windows() profile.Profile {
+	return load("firefox-161-windows")
+}
+
+// Firefox162Linux returns the firefox-162-linux profile (firefox 162 on linux).
+func Firefox162Linux() profile.Profile {
+	return load("firefox-162-linux")
+}
+
+// Firefox162MacOS returns the firefox-162-macos profile (firefox 162 on macos).
+func Firefox162MacOS() profile.Profile {
+	return load("firefox-162-macos")
+}
+
+// Firefox162Windows returns the firefox-162-windows profile (firefox 162 on windows).
+func Firefox162Windows() profile.Profile {
+	return load("firefox-162-windows")
+}
+
 // Safari26IOS returns the safari-26-ios profile (safari 26 on ios).
 func Safari26IOS() profile.Profile {
 	return load("safari-26-ios")
@@ -359,6 +404,15 @@ var names = []string{
 	"firefox-159-linux",
 	"firefox-159-macos",
 	"firefox-159-windows",
+	"firefox-160-linux",
+	"firefox-160-macos",
+	"firefox-160-windows",
+	"firefox-161-linux",
+	"firefox-161-macos",
+	"firefox-161-windows",
+	"firefox-162-linux",
+	"firefox-162-macos",
+	"firefox-162-windows",
 	"safari-26-ios",
 	"safari-26-macos",
 	"safari-27-ios",
@@ -403,6 +457,15 @@ var supported = []string{
 	"firefox-159-linux",
 	"firefox-159-macos",
 	"firefox-159-windows",
+	"firefox-160-linux",
+	"firefox-160-macos",
+	"firefox-160-windows",
+	"firefox-161-linux",
+	"firefox-161-macos",
+	"firefox-161-windows",
+	"firefox-162-linux",
+	"firefox-162-macos",
+	"firefox-162-windows",
 	"safari-26-ios",
 	"safari-26-macos",
 	"safari-27-ios",
