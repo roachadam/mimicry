@@ -8,8 +8,8 @@
 // Chrome comes from Google's update server (macOS, Windows) or its apt
 // repository (Linux), Edge from Microsoft's update services (macOS,
 // Windows) or apt repository (Linux), Brave from its GitHub releases and
-// Firefox from Mozilla's archive. Each download is checked against the SHA-256 its vendor
-// publishes over HTTPS; on macOS and Windows the unpacked browser is then
+// Firefox from Mozilla's archive. Each download is checked against the
+// SHA-256 its vendor publishes over HTTPS; on macOS and Windows the unpacked browser is then
 // checked against its vendor's code signature too. Safari comes with macOS
 // and cannot be fetched.
 package dist

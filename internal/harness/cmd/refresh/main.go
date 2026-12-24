@@ -3,8 +3,8 @@
 // and safari-mini on the second Mac via -mini, safari here,
 // chrome-windows, firefox-windows, edge-windows and brave-windows on a
 // Windows PC via -windows, chrome-linux, firefox-linux, edge-linux and
-// brave-linux on a Linux machine via -linux, safari-ios, chrome-ios and firefox-ios on an
-// iPhone this Mac serves via -listen):
+// brave-linux on a Linux machine via -linux, safari-ios, chrome-ios and
+// firefox-ios on an iPhone this Mac serves via -listen):
 //
 //	go run ./cmd/refresh -browser chrome,firefox -mode quick -mini <alias>   # in internal/harness/
 //	go run ./cmd/refresh -browser chrome-windows,firefox-windows -windows <alias>

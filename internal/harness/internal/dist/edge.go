@@ -211,7 +211,7 @@ func (c *Client) edgeLinux(ctx context.Context, w want) (*Release, error) {
 	if chosen == nil {
 		newestFirst(all)
 
-		return nil, fmt.Errorf("no microsoft-edge-stable weighing %s in Microsoft's Edge apt repository (newest %s)", w, all[0])
+		return nil, fmt.Errorf("no microsoft-edge-stable matching %s in Microsoft's Edge apt repository (newest %s)", w, all[0])
 	}
 
 	if chosen["Filename"] == "" || chosen["SHA256"] == "" {
