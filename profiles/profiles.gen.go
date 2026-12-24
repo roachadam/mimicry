@@ -124,6 +124,11 @@ func Brave157Windows() profile.Profile {
 	return load("brave-157-windows")
 }
 
+// Brave158Linux returns the brave-158-linux profile (brave 158 on linux).
+func Brave158Linux() profile.Profile {
+	return load("brave-158-linux")
+}
+
 // Brave158MacOS returns the brave-158-macos profile (brave 158 on macos).
 func Brave158MacOS() profile.Profile {
 	return load("brave-158-macos")
@@ -177,6 +182,16 @@ func Chrome157Linux() profile.Profile {
 // Chrome157MacOS returns the chrome-157-macos profile (chrome 157 on macos).
 func Chrome157MacOS() profile.Profile {
 	return load("chrome-157-macos")
+}
+
+// Chrome157Windows returns the chrome-157-windows profile (chrome 157 on windows).
+func Chrome157Windows() profile.Profile {
+	return load("chrome-157-windows")
+}
+
+// Chrome158Linux returns the chrome-158-linux profile (chrome 158 on linux).
+func Chrome158Linux() profile.Profile {
+	return load("chrome-158-linux")
 }
 
 // Chrome158MacOS returns the chrome-158-macos profile (chrome 158 on macos).
@@ -288,6 +303,7 @@ var names = []string{
 	"brave-157-linux",
 	"brave-157-macos",
 	"brave-157-windows",
+	"brave-158-linux",
 	"brave-158-macos",
 	"brave-158-windows",
 	"brave-159-linux",
@@ -299,6 +315,8 @@ var names = []string{
 	"chrome-157-ios",
 	"chrome-157-linux",
 	"chrome-157-macos",
+	"chrome-157-windows",
+	"chrome-158-linux",
 	"chrome-158-macos",
 	"chrome-158-windows",
 	"chrome-159-linux",
@@ -326,6 +344,7 @@ var supported = []string{
 	"brave-157-linux",
 	"brave-157-macos",
 	"brave-157-windows",
+	"brave-158-linux",
 	"brave-158-macos",
 	"brave-158-windows",
 	"brave-159-linux",
@@ -337,6 +356,8 @@ var supported = []string{
 	"chrome-157-ios",
 	"chrome-157-linux",
 	"chrome-157-macos",
+	"chrome-157-windows",
+	"chrome-158-linux",
 	"chrome-158-macos",
 	"chrome-158-windows",
 	"chrome-159-linux",

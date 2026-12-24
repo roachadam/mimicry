@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -838,7 +839,11 @@ func edgeWindowsVersionProblem(p *plan, m *machine, installed string) string {
 }
 
 // choosePrevious sets p.Previous for p.Name, which is no built-in profile
-// (v its major version): the browser's newest profile on p.Platform. The
+// (v its major version): the browser's newest profile on p.Platform. A
+// version older than that one is a problem (a browser left to go stale),
+// unless -version asked for it (p.Want): it then fills a gap, starting from
+// the newest profile there older than it, since captures are inherited from
+// older versions only (decision 0035). The
 // first one there (NewPlatform) starts from the browser's macOS profile of
 // its version, or its newest macOS one; a Chromium browser with neither
 // (Edge's first profile) from the newest Chrome profile on p.Platform, or
@@ -848,8 +853,14 @@ func edgeWindowsVersionProblem(p *plan, m *machine, installed string) string {
 func (p *plan) choosePrevious(builtins map[string]*profile.Spec, v int, m *machine) {
 	var newest int
 	if p.Previous, newest = newestProfile(builtins, p.Browser, p.Platform); p.Previous != "" {
-		if newest > v {
-			p.Problems = append(p.Problems, fmt.Sprintf("%s %s on %s is older than the newest profile, %s: update it", p.Browser, p.Installed, m, p.Previous))
+		switch {
+		case newest > v && p.Want != "":
+			if p.Previous, _ = newestProfileBelow(builtins, p.Browser, p.Platform, v); p.Previous == "" {
+				p.Problems = append(p.Problems, fmt.Sprintf("no built-in %s profile on %s is older than %s, and a profile inherits captures from older versions only", p.Browser, p.Platform, p.Name))
+			}
+
+		case newest > v:
+			p.Problems = append(p.Problems, fmt.Sprintf("%s %s on %s is older than the newest profile, %s: update it, or name the version with -version to fill a gap", p.Browser, p.Installed, m, p.Previous))
 		}
 
 		return
@@ -882,6 +893,11 @@ func (p *plan) choosePrevious(builtins map[string]*profile.Spec, v int, m *machi
 // newestProfile is the built-in profile of browser on platform with the
 // highest version, and that version; "" if there is none.
 func newestProfile(builtins map[string]*profile.Spec, browser, platform string) (string, int) {
+	return newestProfileBelow(builtins, browser, platform, math.MaxInt)
+}
+
+// newestProfileBelow is newestProfile among the versions older than below.
+func newestProfileBelow(builtins map[string]*profile.Spec, browser, platform string, below int) (string, int) {
 	name, newest := "", 0
 
 	for _, b := range builtins {
@@ -890,7 +906,7 @@ func newestProfile(builtins map[string]*profile.Spec, browser, platform string) 
 			continue
 		}
 
-		if bv > newest {
+		if bv > newest && bv < below {
 			newest = bv
 			name = b.Name
 		}
