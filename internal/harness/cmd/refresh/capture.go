@@ -60,7 +60,9 @@ func (r *refreshRun) capture(ctx context.Context) error {
 
 						if err := capturePlanFn(r, ctx, p); err != nil {
 							mu.Lock()
+
 							p.CaptureErr = err.Error()
+
 							mu.Unlock()
 						}
 					})

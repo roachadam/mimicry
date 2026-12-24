@@ -205,6 +205,7 @@ func TestEdgeWindowsUsesInstalledEdge(t *testing.T) {
 	t.Cleanup(func() { resolveEdgeWindows = orig })
 
 	var asked string
+
 	resolveEdgeWindows = func(_ context.Context, want string) (string, error) {
 		asked = want
 		return "159.0.4402.78", nil
@@ -220,6 +221,7 @@ func TestEdgeWindowsUsesInstalledEdge(t *testing.T) {
 	}
 
 	p := r.Plans[0]
+
 	if asked != "159" {
 		t.Errorf("resolved want %q, want 159", asked)
 	}

@@ -35,7 +35,9 @@ func TestCaptureRecordsTargetFailure(t *testing.T) {
 
 	capturePlanFn = func(_ *refreshRun, _ context.Context, p *plan) error {
 		mu.Lock()
+
 		ran[p.Target] = true
+
 		mu.Unlock()
 
 		if p.Target == "chrome" {
