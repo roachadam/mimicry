@@ -10723,6 +10723,7 @@
       "max": 38
     },
     "spinBit": "random",
+    "tokens": true,
     "loss": {
       "fresh": {},
       "resumed": {},

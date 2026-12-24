@@ -431,7 +431,8 @@ iOS update refresh Safari too, whose profile keeps its name within a major
 version and is captured in full.
 
 In full mode, for a first profile and for one refreshed in place, the iPhone
-captures `server.IOSScenarios`, three samples each: the fingerprint layer, the scenarios the generators derive
+captures `server.IOSScenarios` (Safari `server.IOSSafariScenarios`, which adds
+those the phone's other browsers inherit from it), three samples each: the fingerprint layer, the scenarios the generators derive
 from and the HTTP/3 failure pair (`h3-blackhole`, `h3-broken`; h3gen
 takes their structure, not their timing over Wi-Fi), unattended, then
 `proxy-connect` and `proxy-plain`, for which the capture tool asks

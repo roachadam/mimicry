@@ -10865,6 +10865,7 @@
       "max": 29
     },
     "spinBit": "random",
+    "tokens": true,
     "loss": {
       "fresh": {},
       "resumed": {},

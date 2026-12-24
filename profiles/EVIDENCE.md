@@ -27,8 +27,8 @@ Below in this file: [how rows are classed](#how-rows-are-classed), [behaviour in
 
 | Browser | Profiles |
 |---|---|
-| Chrome | `chrome-155-macos`, `chrome-156-macos`, `chrome-156-windows`, `chrome-157-macos`, `chrome-157-linux`, `chrome-157-ios` |
-| Firefox | `firefox-158-macos`, `firefox-158-windows`, `firefox-158-linux`, `firefox-159-macos`, `firefox-159-windows`, `firefox-159-linux`, `firefox-159-ios`, `firefox-160-macos`, `firefox-160-windows`, `firefox-160-linux`, `firefox-161-macos`, `firefox-161-windows`, `firefox-161-linux`, `firefox-162-macos`, `firefox-162-windows`, `firefox-162-linux` |
+| Chrome | `chrome-155-macos`, `chrome-156-macos`, `chrome-156-windows`, `chrome-157-macos`, `chrome-157-linux`, `chrome-157-ios`, `chrome-160-ios` |
+| Firefox | `firefox-158-macos`, `firefox-158-windows`, `firefox-158-linux`, `firefox-159-macos`, `firefox-159-windows`, `firefox-159-linux`, `firefox-159-ios`, `firefox-160-macos`, `firefox-160-windows`, `firefox-160-linux`, `firefox-161-macos`, `firefox-161-windows`, `firefox-161-linux`, `firefox-162-macos`, `firefox-162-windows`, `firefox-162-linux`, `firefox-162-ios` |
 | Safari | `safari-27-macos`, `safari-26-macos`, `safari-27-ios`, `safari-26-ios` |
 | Edge | `edge-157-macos`, `edge-157-windows`, `edge-157-linux`, `edge-158-linux`, `edge-159-linux` |
 | Brave | `brave-157-macos`, `brave-157-windows`, `brave-157-linux` |

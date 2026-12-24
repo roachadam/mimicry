@@ -184,12 +184,13 @@ type Rewriter struct {
 // versionTokens are the parts of each browser's user agent that carry its
 // version: Chrome/155.0.0.0, rv:158.0 and Firefox/158.0, Version/27.0.1,
 // Edge's Chrome/156.0.0.0 and Edg/156.0.0.0, and Brave's Chrome/157.0.0.0
-// (Chrome's user agent).
+// (Chrome's user agent). On iOS CriOS/160.0.8195.43 and FxiOS/162.1.1, and
+// the iOS version Chrome names (iPhone OS 27_3_1; the others' is frozen).
 var versionTokens = map[string][]string{
-	"chrome":  {`Chrome/[0-9][0-9.]*`},
+	"chrome":  {`Chrome/[0-9][0-9.]*`, `iPhone OS [0-9][0-9_]*`, `CriOS/[0-9][0-9.]*`},
 	"edge":    {`Chrome/[0-9][0-9.]*`, `Edg/[0-9][0-9.]*`},
 	"brave":   {`Chrome/[0-9][0-9.]*`},
-	"firefox": {`rv:[0-9][0-9.]*`, `Firefox/[0-9][0-9.]*`},
+	"firefox": {`rv:[0-9][0-9.]*`, `Firefox/[0-9][0-9.]*`, `FxiOS/[0-9][0-9.]*`},
 	"safari":  {`Version/[0-9][0-9.]*`},
 }
 
@@ -197,7 +198,7 @@ var versionTokens = map[string][]string{
 // version, nil if from is nil or the same profile. Tokens come from each
 // profile's user-agent; sec-ch-ua, whose brand order also changes with the
 // major version, is mapped whole, and so is user-agent when from is on
-// another platform or another browser, or on iOS, whose version it names too. accept-encoding is mapped where it
+// another platform or another browser. accept-encoding is mapped where it
 // is the whole value of the navigation's (Safari 26.6.2 on the iPhone adds
 // zstd to macOS Safari 26.2's), not the other lists' (plain HTTP's has no
 // br).
@@ -217,7 +218,7 @@ func NewRewriter(from, to *profile.Spec) *Rewriter {
 	}
 	fromUA, toUA := headerValue(from, "user-agent"), headerValue(to, "user-agent")
 
-	if from.Platform != to.Platform || from.Browser != to.Browser || to.Platform == "ios" {
+	if from.Platform != to.Platform || from.Browser != to.Browser {
 		r.uaFrom, r.uaTo = fromUA, toUA
 	}
 

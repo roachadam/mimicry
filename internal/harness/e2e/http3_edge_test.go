@@ -437,6 +437,7 @@ var h3EdgeGaps = func() map[string]string {
 				"QUIC www.h3-a.test #9 closed by",
 				"QUIC www.h3-a.test #9 trigger",
 				"QUIC www.h3-a.test #10",
+				"QUIC www.h3-a.test #10 token",
 				"QUIC www.h3-a.test #10 trigger",
 				"QUIC www.h3-a.test #10 after its trigger ms",
 			} {
@@ -1110,7 +1111,7 @@ func outcome(c *quictrace.Conn) string {
 // (features), times in ms (ms) and, for a time from when the page made a
 // request (a request's delay, a connection's start after its trigger),
 // how long this process was stalled within it (stalled: stalledIn).
-func edgeFeatures(page *capture.Page) (f features, ms, stalled map[string]int) {
+func edgeFeatures(page *capture.Page, webKit bool) (f features, ms, stalled map[string]int) {
 	v := viewEdge(page)
 
 	f = newFeatures()
@@ -1157,6 +1158,14 @@ func edgeFeatures(page *capture.Page) (f features, ms, stalled map[string]int) {
 			}
 
 			f.cat[k] = fmt.Sprintf("resumed %v, version %s, server sent %s", c.Resumed, version, outcome(c))
+			if webKit {
+				f.cat[k+" token"] = strconv.FormatBool(slices.ContainsFunc(c.Datagrams, func(d quictrace.Datagram) bool {
+					return slices.ContainsFunc(d.Packets, func(p quictrace.Packet) bool {
+						return p.TokenLength != nil && *p.TokenLength > 0
+					})
+				}))
+			}
+
 			if c.Close != nil {
 				f.cat[k+" closed by"] = c.Close.By
 			}
@@ -1639,12 +1648,15 @@ func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *cap
 func compareEdge(t *testing.T, p *profile.Spec, source string, got *capture.Page, want []*capture.Page, skip func(string) bool) {
 	t.Helper()
 
-	gf, gms, stalled := edgeFeatures(got)
+	// Chrome, Edge and Firefox send a token once, mimicry again after an
+	// attempt nobody answered (gaps.md): compared on WebKit alone.
+	webKit := p.Browser == "safari" || p.Platform == "ios"
+	gf, gms, stalled := edgeFeatures(got, webKit)
 	refs := make([]features, 0, len(want))
 	refMS := make([]map[string]int, 0, len(want))
 
 	for _, w := range want {
-		f, ms, _ := edgeFeatures(w)
+		f, ms, _ := edgeFeatures(w, webKit)
 
 		refs = append(refs, f)
 		refMS = append(refMS, ms)
@@ -2331,7 +2343,7 @@ func streamsBlockedBursts() map[string][]string {
 // wait 1" the shortest. stalled is how long this process was stalled
 // within each (0 for the browser's).
 func burstWaits(page *capture.Page, bursts map[string][]string) (ms, stalled map[string]int) {
-	_, delays, stalls := edgeFeatures(page)
+	_, delays, stalls := edgeFeatures(page, false)
 
 	ms, stalled = map[string]int{}, map[string]int{}
 

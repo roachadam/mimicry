@@ -411,7 +411,7 @@ func edgeErrPin(e *collector, at, feature, format string, args ...any) {
 }
 
 // deriveEdge fills in what only the edge captures show, or show too: q's
-// 0-RTT, loss recovery, keep-alive, acknowledgement, credit, key update,
+// 0-RTT, loss recovery, keep-alive, tokens, acknowledgement, credit, key update,
 // version negotiation and STREAMS_BLOCKED rules, and h's dial delay,
 // fallback, early data and close on GOAWAY. Only h3-streams-blocked may
 // be missing: quic.streamsBlocked is then not measured. A profile whose
@@ -469,6 +469,7 @@ func deriveEdge(s *edgeSet, q *profile.QUIC, h *profile.HTTP3, prev profile.QUIC
 	s.downloaded = s.downloads(e)
 
 	q.ZeroRTT = s.zeroRTT(q, e)
+	q.Tokens = s.tokens(q.Tokens, e)
 
 	q.Loss = s.loss(q, e)
 	q.KeepAlive = s.keepAlive(prev.KeepAlive.From, e)

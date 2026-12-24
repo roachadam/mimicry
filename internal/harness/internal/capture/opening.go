@@ -21,9 +21,11 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 	var (
 		traces []*h2trace.Trace
 		at     []string
-		// handed is whether the connection is its sample's first, which
-		// carries the navigation the capture tool opened.
+		// handed is whether the connection is the first of a sample on an
+		// iPhone, which carries the navigation devicectl handed the browser.
 		handed []bool
+		// navigations counts them, late those left out (lateNavigation).
+		navigations, late int
 	)
 
 	files, err := Files(dir, p, ".h2trace.json")
@@ -40,7 +42,7 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 		for i, tr := range loaded {
 			traces = append(traces, tr)
 			at = append(at, fmt.Sprintf("%s: sample %d", filepath.Base(f.Path), i+1))
-			handed = append(handed, true)
+			handed = append(handed, tr.Driver != "")
 		}
 	}
 
@@ -68,7 +70,7 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 			for j, tr := range page.H2 {
 				traces = append(traces, tr)
 				at = append(at, fmt.Sprintf("%s: sample %d, HTTP/2 connection %d", filepath.Base(f.Path), i+1, j+1))
-				handed = append(handed, j == 0)
+				handed = append(handed, j == 0 && page.Driver != "")
 			}
 		}
 	}
@@ -84,7 +86,17 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 			return nil, fmt.Errorf("%s: %w", at[i], err)
 		}
 
-		if !ready || p.Platform == "ios" && handed[i] && lateNavigation(got) {
+		if handed[i] {
+			navigations++
+
+			if ready && lateNavigation(got) {
+				late++
+
+				continue
+			}
+		}
+
+		if !ready {
 			continue
 		}
 
@@ -97,6 +109,10 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 		if !slices.EqualFunc(got, want, slices.Equal) {
 			return nil, fmt.Errorf("%s: opening records %v, %s's %v", at[i], got, wantAt, want)
 		}
+	}
+
+	if late > navigations/8 {
+		return nil, fmt.Errorf("the first request went in a record of its own on %d of the %d connections devicectl opened, more than chance (6%% at most so far): the browser may cut the opening otherwise now", late, navigations)
 	}
 
 	return want, nil
