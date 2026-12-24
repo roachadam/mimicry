@@ -109,6 +109,9 @@ the mechanical import rewrites.
      each datagram `maybeSendClient` sends).
    - `acks.go`: `ackState.maxDelay`, the full max_ack_delay the client
      sent (upstream: 25 ms less the timer granularity).
+   - `conn_send.go`: a client sends a close's reason only if it is the
+     profile's (`localTransportError.fromProfile`); this package's wording
+     stays in the error, since no browser sends it.
    - `conn_send.go`: a close reply (`closeReply`) carries an ACK and
      names the peer's frame type; the ACK Delay field is the profile's
      constant when it has one; ACK-only packets follow the profile's rule

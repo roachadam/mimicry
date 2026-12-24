@@ -239,8 +239,9 @@ func (c *Conn) clientPathAdvance(now time.Time) {
 	if cc.path.closeAfter > 0 && !now.Before(ps.quietSince.Add(cc.path.closeAfter)) {
 		c.setFinalError(ErrPathDegraded)
 		c.enterClosing(now, localTransportError{
-			code:   errNo,
-			reason: cc.path.closeReason,
+			code:        errNo,
+			reason:      cc.path.closeReason,
+			fromProfile: true,
 		})
 
 		return

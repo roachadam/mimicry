@@ -117,6 +117,27 @@ func (tc *testConn) readFlight() (versions []uint32) {
 	}
 }
 
+// readCloses reads every datagram the client has sent and returns their
+// transport CONNECTION_CLOSE frames.
+func (tc *testConn) readCloses() (closes []debugFrameConnectionCloseTransport) {
+	tc.t.Helper()
+
+	for {
+		d := tc.readDatagram()
+		if d == nil {
+			return closes
+		}
+
+		for _, p := range d.packets {
+			for _, f := range p.frames {
+				if c, ok := f.(debugFrameConnectionCloseTransport); ok {
+					closes = append(closes, c)
+				}
+			}
+		}
+	}
+}
+
 // serverFlight sends the server's Initial and Handshake CRYPTO data, and
 // releases the client's Finished (Dial's cork).
 func (tc *testConn) serverFlight() {
@@ -188,11 +209,17 @@ func TestVersionUpgradeMismatchedVersionInfo(t *testing.T) {
 				tc.readFlight()
 				tc.serverUpgrades()
 				tc.serverFlight()
-				tc.readFlight()
+
+				closes := tc.readCloses()
 
 				var e localTransportError
 				if err := tc.conn.waitReady(canceledContext()); !errors.As(err, &e) || e.code != tc.conn.client.downgradeErr {
 					t.Fatalf("waitReady = %v, want VERSION_NEGOTIATION_ERROR", err)
+				}
+
+				// Firefox's close has no reason phrase (capture h3-vn).
+				if want := (debugFrameConnectionCloseTransport{code: e.code}); len(closes) == 0 || closes[0] != want {
+					t.Fatalf("CONNECTION_CLOSE frames sent: %v, want %v", closes, want)
 				}
 			})
 		})

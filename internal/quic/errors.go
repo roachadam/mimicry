@@ -86,6 +86,9 @@ func (e transportError) String() string {
 type localTransportError struct {
 	code   transportError
 	reason string
+	// fromProfile: reason is the browser's, so a mimicry client sends it.
+	// Any other is this package's wording, kept to Error.
+	fromProfile bool
 }
 
 func (e localTransportError) Error() string {

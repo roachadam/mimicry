@@ -1,0 +1,29 @@
+[
+  [
+    {
+      "kind": "socks5",
+      "conn": 4,
+      "target": "capture.mimicry.test:19815",
+      "greeting": "050100",
+      "request": "0501000314636170747572652e6d696d696372792e746573744d67"
+    }
+  ],
+  [
+    {
+      "kind": "socks5",
+      "conn": 4,
+      "target": "capture.mimicry.test:19828",
+      "greeting": "050100",
+      "request": "0501000314636170747572652e6d696d696372792e746573744d74"
+    }
+  ],
+  [
+    {
+      "kind": "socks5",
+      "conn": 4,
+      "target": "capture.mimicry.test:19840",
+      "greeting": "050100",
+      "request": "0501000314636170747572652e6d696d696372792e746573744d80"
+    }
+  ]
+]

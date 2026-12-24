@@ -352,8 +352,9 @@ func (c *Conn) clientGiveUp(now time.Time) {
 		elapsed := strconv.FormatInt(now.Sub(cc.started).Microseconds(), 10)
 
 		err = localTransportError{
-			code:   errNo,
-			reason: strings.ReplaceAll(g.reason, "{elapsed_us}", elapsed),
+			code:        errNo,
+			reason:      strings.ReplaceAll(g.reason, "{elapsed_us}", elapsed),
+			fromProfile: true,
 		}
 	}
 
