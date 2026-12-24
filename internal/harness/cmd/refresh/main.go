@@ -363,6 +363,7 @@ func (r *refreshRun) cleanLeftovers(ctx context.Context) {
 
 	r.cleanMacs(ctx)
 	r.cleanWindows(ctx)
+
 	_ = r.unlockWindows(ctx)
 }
 

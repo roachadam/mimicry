@@ -97,6 +97,7 @@ func TestHTTP3MatchesBrowser(t *testing.T) {
 				want := h3Captures(t, p, sc)
 				got := runH3Page(t, p, sc, want[0])
 				skip, unused := gapsFor(t, capture.Source(p, sc.Name)+"/"+sc.Name)
+
 				skip = sideGaps(t, p, sc, skip)
 				compareH3Page(t, p, got, want, flightRefs(t, p), skip)
 				unused()
