@@ -197,7 +197,7 @@ var versionTokens = map[string][]string{
 // version, nil if from is nil or the same profile. Tokens come from each
 // profile's user-agent; sec-ch-ua, whose brand order also changes with the
 // major version, is mapped whole, and so is user-agent when from is on
-// another platform or another browser. accept-encoding is mapped where it
+// another platform or another browser, or on iOS, whose version it names too. accept-encoding is mapped where it
 // is the whole value of the navigation's (Safari 26.6.2 on the iPhone adds
 // zstd to macOS Safari 26.2's), not the other lists' (plain HTTP's has no
 // br).
@@ -217,7 +217,7 @@ func NewRewriter(from, to *profile.Spec) *Rewriter {
 	}
 	fromUA, toUA := headerValue(from, "user-agent"), headerValue(to, "user-agent")
 
-	if from.Platform != to.Platform || from.Browser != to.Browser {
+	if from.Platform != to.Platform || from.Browser != to.Browser || to.Platform == "ios" {
 		r.uaFrom, r.uaTo = fromUA, toUA
 	}
 

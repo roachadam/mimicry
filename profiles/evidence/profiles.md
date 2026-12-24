@@ -505,7 +505,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 - **Pinned gaps:**
   - `headers-order` as for `safari-27-ios` (`headersGaps`, `headersOrderGaps`).
   - In `h3EdgeGaps`: the edge test's times against these samples (not compared), the blackholed attempt's second Initial pair and the 0-RTT reconnections.
-  - One `h3-broken` connection's opening records (`openingGaps`).
+  - One `h3-broken` connection's opening records (`lateNavigation`).
   - One `redirects2` sample without the 25-redirect navigation (`redirectsSampleGaps`).
 
 ## chrome-157-ios
@@ -543,7 +543,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - **C: from safari-27-ios** (the profile it was derived from): the fallback's timing, `quic.ack` and `quic.credit`. Also the hand-written cookie, redirect, connection, WebSocket and proxy sections, each checked against Chrome's own captures where the iPhone set reaches.
   - **Not measured:** rows from any other scenario, as for `safari-27-ios`. Also as for `safari-27-ios`: the rest of QUIC loss, key update, 0-RTT, dial delays, the proxy 407 flow.
 - **Pinned gaps:**
-  - Three first connections whose navigation devicectl handed Chrome in the preface's millisecond (`openingGaps`).
+  - Three first connections whose navigation devicectl handed Chrome in the preface's millisecond (`lateNavigation`).
   - One `h3-broken` sample's keep-alive (h3gen's `sampleGaps`).
 
 ## firefox-159-ios
@@ -576,7 +576,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - The same 12 scenarios as `chrome-157-ios`, `I: from safari-27-macos`.
   - **C: from safari-27-ios**, as for `chrome-157-ios`.
 - **Pinned gaps:**
-  - Three first connections whose navigation devicectl handed Firefox in the preface's millisecond (`openingGaps`).
+  - Three first connections whose navigation devicectl handed Firefox in the preface's millisecond (`lateNavigation`).
   - In h3gen's `sampleGaps`: one `h3-page` Initial probe (a 1038-byte unpadded datagram, 35 ms in; also `h3Gaps`).
   - In h3gen's `sampleGaps`: one `h3-broken` request that reached the server on TCP 1 ms before the QUIC attempt it started.
   - In the e2e tests, the gaps `chrome-157-ios` shares with the Safari profiles: macOS Safari's headers-order list, the iPhone's Initial probes and 0-RTT reconnections, the beacon.

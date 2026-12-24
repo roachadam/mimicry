@@ -266,6 +266,7 @@ func checkEngineSource(p, from *profile.Spec, sc string, byName map[string]*prof
 var capturedOnIOS = map[string]string{
 	// Firefox 159.1 on an iPhone 15 Pro on iOS 27.2 (issue #58).
 	"firefox-159-ios": "27",
+	"firefox-162-ios": "27",
 }
 
 // webKitOf is p's WebKit generation: its user agent's iOS version, or

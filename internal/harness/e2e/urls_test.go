@@ -66,6 +66,12 @@ func TestURLsMatchBrowser(t *testing.T) {
 				sent := urlsSent(page, tlsPort, plainPort)
 
 				for _, c := range server.URLCases() {
+					if strings.HasSuffix(src, "-ios") && strings.HasPrefix(c.ID, "ip-") {
+						// Loopback, which on the iPhone is the phone itself:
+						// nothing reached the capture server.
+						continue
+					}
+
 					for _, kind := range []string{"f", "n"} {
 						b, m := sent[kind+"-"+c.ID], got["m-"+c.ID]
 						if b == m {

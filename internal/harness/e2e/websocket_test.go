@@ -573,7 +573,15 @@ func checkSocket(t *testing.T, p *profile.Spec, st server.WebSocketStep, steps [
 		return strings.Join(clientFrames(samples[i], true), "\n")
 	}, len(want))
 
-	switch problems := endProblems(g, samples); {
+	// The server sees an iPhone's transport end late by the Wi-Fi path.
+	early := int64(50)
+	if slices.ContainsFunc(want, func(page *capture.Page) bool {
+		return page.Driver != ""
+	}) {
+		early += networkSlackMillis
+	}
+
+	switch problems := endProblems(g, samples, early); {
 	case endGap == "":
 		for _, pr := range problems {
 			t.Error(pr)
@@ -1133,12 +1141,16 @@ func checkDATA(t *testing.T, p *profile.Spec, got *capture.Page, g *capture.WebS
 	}
 }
 
+// networkSlackMillis is how much later than over loopback the server may see
+// a phone's packets over Wi-Fi, as h3gen's.
+const networkSlackMillis = 200
+
 // endProblems is how mimicry's transport ended unlike every sample's: the
-// client should end it as long after its last frame as the browser (a
-// little later allowed, for a loaded machine), or, where no sample shows
+// client should end it as long after its last frame as the browser (up to
+// early ms sooner, and a little later for a loaded machine), or, where no sample shows
 // the client ending it, never; and the stream end should be one a sample
 // shows.
-func endProblems(g *capture.WebSocket, samples []*capture.WebSocket) []string {
+func endProblems(g *capture.WebSocket, samples []*capture.WebSocket, early int64) []string {
 	client := 0
 	low, high := int64(-1), int64(0)
 
@@ -1175,7 +1187,7 @@ func endProblems(g *capture.WebSocket, samples []*capture.WebSocket) []string {
 		}
 
 	case len(samples):
-		if d := endDelay(g); g.ClosedBy != "client" || d < low-50 || d > high+250 {
+		if d := endDelay(g); g.ClosedBy != "client" || d < low-early || d > high+250 {
 			problems = append(problems, fmt.Sprintf("transport ended by %q %d ms after the client's last frame, want the client after %d to %d ms", g.ClosedBy, d, low, high))
 		}
 

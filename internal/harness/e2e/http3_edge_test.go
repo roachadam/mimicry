@@ -454,7 +454,7 @@ var h3EdgeGaps = func() map[string]string {
 	// attempt, and so does Firefox on the iPhone. Firefox's samples differ
 	// on the first attempt's Initial packet number steps, so the test only
 	// logs them for it and it has no pin for them; the others keep theirs.
-	for _, name := range []string{"safari-26-ios", "chrome-157-ios", "firefox-159-ios"} {
+	for _, name := range []string{"safari-26-ios", "safari-27-ios", "chrome-157-ios", "firefox-159-ios"} {
 		gaps[name+"/h3-blackhole edge QUIC www.h3-a.test #1 datagrams"] = iosProbes
 
 		if name != "firefox-159-ios" {
@@ -472,6 +472,7 @@ var h3EdgeGaps = func() map[string]string {
 	}
 
 	gaps["chrome-157-ios/h3-blackhole edge QUIC www.h3-a.test #2 datagrams"] = iosProbes
+	gaps["safari-27-ios/h3-blackhole edge QUIC www.h3-a.test #2 datagrams"] = iosProbes
 	gaps["chrome-157-ios/h3-broken edge QUIC www.h3-b.test #3 datagrams"] = iosZeroRTT
 	gaps["firefox-159-ios/h3-blackhole edge QUIC www.h3-a.test #2 datagrams"] = iosProbes
 	gaps["firefox-159-ios/h3-blackhole edge QUIC www.h3-a.test #2 Initial packet number steps"] = iosProbes

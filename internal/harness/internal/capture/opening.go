@@ -15,12 +15,15 @@ import (
 // in p's captures in dir, and its own testing-build captures, whose
 // records were kept and whose first request was waiting as it opened
 // (h2trace.Opening): they must all agree. Connections the browser opened
-// ahead of their request are left out: mimicry never does; so are those
-// openingGaps pins. Nil when no connection measured it.
+// ahead of their request are left out: mimicry never does; so is an
+// iPhone's late navigation (lateNavigation). Nil when no connection measured it.
 func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 	var (
 		traces []*h2trace.Trace
 		at     []string
+		// handed is whether the connection is its sample's first, which
+		// carries the navigation the capture tool opened.
+		handed []bool
 	)
 
 	files, err := Files(dir, p, ".h2trace.json")
@@ -37,6 +40,7 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 		for i, tr := range loaded {
 			traces = append(traces, tr)
 			at = append(at, fmt.Sprintf("%s: sample %d", filepath.Base(f.Path), i+1))
+			handed = append(handed, true)
 		}
 	}
 
@@ -64,6 +68,7 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 			for j, tr := range page.H2 {
 				traces = append(traces, tr)
 				at = append(at, fmt.Sprintf("%s: sample %d, HTTP/2 connection %d", filepath.Base(f.Path), i+1, j+1))
+				handed = append(handed, j == 0)
 			}
 		}
 	}
@@ -73,20 +78,13 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 		wantAt string
 	)
 
-	pinned := map[string]bool{}
-
 	for i, tr := range traces {
 		got, ready, err := h2trace.Opening(tr)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", at[i], err)
 		}
 
-		if _, ok := openingGaps[at[i]]; ok {
-			pinned[at[i]] = true
-			continue
-		}
-
-		if !ready {
+		if !ready || p.Platform == "ios" && handed[i] && lateNavigation(got) {
 			continue
 		}
 
@@ -101,39 +99,18 @@ func OpeningRecords(dir string, p *profile.Spec) ([][]string, error) {
 		}
 	}
 
-	for key := range openingGaps {
-		file, _, _ := strings.Cut(key, ":")
-		if !pinned[key] && slices.ContainsFunc(at, func(a string) bool {
-			return strings.HasPrefix(a, file+":")
-		}) {
-			return nil, fmt.Errorf("openingGaps pins %q, which no longer appears: remove it", key)
-		}
-	}
-
 	return want, nil
 }
 
-// openingGaps are connections OpeningRecords leaves out, by capture file
-// and position, with why: a first request ready only just after the
-// opening was written, in the preface's millisecond, which the trace's
-// timing cannot tell from a waiting one.
-var openingGaps = map[string]string{
-	"safari-26-ios.h3-broken.pagetrace.json.gz: sample 1, HTTP/2 connection 1":      "the page's navigation, which devicectl hands Safari, went in a record of its own after the opening, in the preface's millisecond (the other samples' came 34 and 101 ms later); a waiting request goes with the opening (every other connection)",
-	"chrome-157-ios.cookies.pagetrace.json.gz: sample 1, HTTP/2 connection 1":       chromeIOSOpening,
-	"chrome-157-ios.h3-broken.pagetrace.json.gz: sample 1, HTTP/2 connection 1":     chromeIOSOpening,
-	"chrome-157-ios.h3-discovery.pagetrace.json.gz: sample 1, HTTP/2 connection 1":  chromeIOSOpening,
-	"firefox-159-ios.h2trace.json: sample 3":                                        firefoxIOSOpening,
-	"firefox-159-ios.resume.pagetrace.json.gz: sample 2, HTTP/2 connection 1":       firefoxIOSOpening,
-	"firefox-159-ios.websocket-h2.pagetrace.json.gz: sample 1, HTTP/2 connection 1": firefoxIOSOpening,
+// lateNavigation reports whether the first request went in a record of its
+// own after the opening. On an iPhone that is the navigation devicectl hands
+// the browser when it is ready only just after the opening was written, in
+// the preface's millisecond (in other samples 1 to 101 ms later), which the
+// trace's timing cannot tell from a waiting one. A waiting request goes with
+// the opening, as every connection the page itself opens shows.
+func lateNavigation(records [][]string) bool {
+	return len(records) == 2 && slices.Equal(records[1], []string{"HEADERS"})
 }
-
-// chromeIOSOpening is why openingGaps pins three first connections of
-// chrome-157-ios, as safari-26-ios's h3-broken sample 1.
-const chromeIOSOpening = "the navigation devicectl hands Chrome went in a record of its own after the opening, in the preface's millisecond (samples 2 and 3 of each: after the server's SETTINGS, 19 to 47 ms later); a waiting request goes with the opening (every other connection)"
-
-// firefoxIOSOpening is why openingGaps pins three first connections of
-// firefox-159-ios, as chromeIOSOpening.
-const firefoxIOSOpening = "the navigation devicectl hands Firefox went in a record of its own after the opening, in the preface's millisecond (the other samples' came 1 to 91 ms later); a waiting request goes with the opening (every other connection)"
 
 // testingPages lists the testing-build page captures in dir p is checked
 // against: its own for the scenarios it does not inherit, its sources'

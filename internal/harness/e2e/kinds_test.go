@@ -294,7 +294,12 @@ func checkConnections(t *testing.T, source string, got *capture.Page, want []*ca
 	t.Helper()
 
 	g := connGroups(got, labels)
+
 	known := partitionGaps[source]
+	if known == nil && strings.HasSuffix(source, "-ios") {
+		known = partitionGaps[gapSource(partitionGaps, source)]
+	}
+
 	seen := map[string]int{}
 
 	for i, page := range want {

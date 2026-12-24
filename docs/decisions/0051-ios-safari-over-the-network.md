@@ -378,4 +378,4 @@ The e2e edge test does not compare times against samples with a driver
 set, and lists (a), (b) and the 0-RTT reconnections as gaps. One
 `h3-broken` sample's first HTTP/2 connection has the navigation in a
 record of its own written within the preface's millisecond, so its
-opening records are pinned as a gap (`openingGaps`), not decided.
+opening records are left out (`lateNavigation`), not decided.
