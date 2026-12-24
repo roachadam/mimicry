@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
@@ -234,13 +235,27 @@ func closeReply(s *captureSet, e *collector) bool {
 }
 
 // ackOnly finds the run length of ACK-only 1-RTT packets after which the
-// browser makes the next ack-eliciting; none without such packets.
-func ackOnly(s *captureSet, e *collector) (int, string) {
+// browser makes the next ack-eliciting; none without such packets. Where
+// one counter numbers every packet (shared), it counts in that order, not
+// the one they arrived in, and a handshake message ends a run as any
+// ack-eliciting packet does: a 1-RTT ACK can leave before the client's
+// Finished. Numbers of separate spaces do not order one another.
+func ackOnly(s *captureSet, shared bool, e *collector) (int, string) {
 	limit, longest := -1, 0
 	for _, c := range s.done() {
+		packets := c.packets()
+		if shared {
+			packets = slices.Clone(packets)
+			slices.SortStableFunc(packets, func(a, b packet) int { return cmp.Compare(a.p.PN, b.p.PN) })
+		}
+
 		run := 0
-		for _, pk := range c.packets() {
+		for _, pk := range packets {
 			if pk.p.Type != quictrace.Packet1RTT {
+				if shared && slices.ContainsFunc(pk.p.Frames, func(f quictrace.Frame) bool { return f.Type == quictrace.FrameCrypto }) {
+					run = 0
+				}
+
 				continue
 			}
 

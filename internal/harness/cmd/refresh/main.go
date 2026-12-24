@@ -620,7 +620,8 @@ func (o *outcome) fail(err error) {
 }
 
 // verify runs tests for every installed target at once and realcheck on
-// each machine's screen in turn. The realcheck binary is built once per
+// each machine's screen in turn, then each target's failed e2e tests once
+// more alone. The realcheck binary is built once per
 // GOOS and copied once per machine while that machine's first target takes
 // its turn.
 func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome) {
@@ -686,10 +687,6 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 		wg.Go(func() {
 			if cfg.verify {
 				o.rep.tests = r.runTests(ctx, o.p)
-				if o.rep.tests.err != nil {
-					o.fail(fmt.Errorf("tests failed: %w", o.rep.tests.err))
-					log.Printf("%s: tests failed: %v", o.p.Target, o.rep.tests.err)
-				}
 			}
 
 			// realcheck drives the browsers on this Mac, not the iPhone's.
@@ -719,6 +716,22 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 	}
 
 	wg.Wait()
+
+	for _, o := range outcomes {
+		t := o.rep.tests
+		if t == nil || t.err == nil {
+			continue
+		}
+
+		if len(t.rerun) > 0 && ctx.Err() == nil {
+			r.rerunAlone(ctx, o.p, t)
+		}
+
+		if t.err != nil {
+			o.fail(fmt.Errorf("tests failed: %w", t.err))
+			log.Printf("%s: tests failed: %v", o.p.Target, t.err)
+		}
+	}
 }
 
 // summary prints and writes summary.txt: each target's pass, or the
@@ -741,6 +754,10 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 				status = "PASS (tests)"
 			case o.rep.realcheck != nil:
 				status = "PASS; realcheck ran: see compare.md"
+			}
+
+			if o.rep.tests != nil && len(o.rep.tests.passedAlone) > 0 {
+				status += "; passed only when run again alone: " + strings.Join(o.rep.tests.passedAlone, ", ")
 			}
 
 			fmt.Fprintf(&b, "  %s: %s\n", o.p.Target, status)

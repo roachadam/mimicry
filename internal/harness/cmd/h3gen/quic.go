@@ -39,7 +39,7 @@ func deriveQUIC(s *captureSet) (*profile.QUIC, error) {
 	q.TransportParameters, q.TransportParameterOrder = transportParameters(s, q.SCIDLength, e)
 	q.AckInitial, q.AckBeforeFinished, q.Coalesce = flight(s, e)
 	q.AckDelay, q.AckDelayConstant = ackDelay(s)
-	q.AckOnlyLimit, q.AckOnlyFrame = ackOnly(s, e)
+	q.AckOnlyLimit, q.AckOnlyFrame = ackOnly(s, profile.SharedPacketNumbers(q.PacketNumbers), e)
 	q.SpinBit = spinBit(s)
 	q.Tokens = tokens(s, e)
 	q.CloseReply = closeReply(s, e)

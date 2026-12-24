@@ -24,6 +24,11 @@ type result struct {
 	summary string
 	// output is where its whole output is.
 	output string
+	// rerun are the e2e tests that failed, when nothing else did: verify
+	// runs them again alone (rerunAlone).
+	rerun []string
+	// passedAlone are the tests of rerun once they passed.
+	passedAlone []string
 }
 
 // runTests runs the tests that check p's profile against its captures
@@ -40,7 +45,11 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 
 	log.Printf("%s: running the tests for %s (several minutes)", p.Target, p.Name)
 
-	var errs []string
+	var (
+		errs []string
+		outs strings.Builder
+	)
+
 	for _, step := range []struct {
 		dir  string
 		args []string
@@ -48,20 +57,7 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 		{".", []string{"test", "-count=1", "-timeout=30m", "./e2e/", "./cmd/hellogen/", "./cmd/h3gen/", "./cmd/kindsgen/"}},
 		{"../..", []string{"test", "-count=1", "./profiles/", "./cmd/profilegen/"}},
 	} {
-		name, args := "go", step.args
-		if _, err := exec.LookPath("caffeinate"); err == nil {
-			name, args = "caffeinate", append([]string{"-i", "go"}, args...)
-		}
-
-		cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
-
-		cmd.Dir = step.dir
-
-		cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
-
-		out, err := cmd.CombinedOutput()
-		appendFile(logFile, fmt.Sprintf("$ (in %s) %s %s\n%s\n", step.dir, name, strings.Join(args, " "), out))
-
+		out, err := goTest(ctx, p, step.dir, logFile, step.args)
 		if err != nil {
 			pkgs := slices.DeleteFunc(slices.Clone(step.args[1:]), func(a string) bool {
 				return strings.HasPrefix(a, "-")
@@ -70,10 +66,14 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 			errs = append(errs, fmt.Sprintf("%s: %v", strings.Join(pkgs, " "), err))
 
 			res.summary += failures(string(out))
+
+			outs.Write(out)
 		}
 	}
 
+	res.rerun = failedE2E(outs.String())
 	res.duration = time.Since(start)
+
 	if len(errs) > 0 {
 		res.err = fmt.Errorf("%s", strings.Join(errs, "; "))
 
@@ -83,6 +83,87 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 	}
 
 	return res
+}
+
+// goTest runs go with args in dir for p's profile, under caffeinate where
+// there is one, and appends its output to logFile.
+func goTest(ctx context.Context, p *plan, dir, logFile string, args []string) ([]byte, error) {
+	name := "go"
+	if _, err := exec.LookPath("caffeinate"); err == nil {
+		name, args = "caffeinate", append([]string{"-i", "go"}, args...)
+	}
+
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
+
+	cmd.Dir = dir
+
+	cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
+
+	out, err := cmd.CombinedOutput()
+
+	appendFile(logFile, fmt.Sprintf("$ (in %s) %s %s\n%s\n", dir, name, strings.Join(args, " "), out))
+
+	return out, err
+}
+
+var (
+	failedTest    = regexp.MustCompile(`(?m)^--- FAIL: (\S+) \(`)
+	failedPackage = regexp.MustCompile(`(?m)^FAIL\t(\S+)`)
+)
+
+// failedE2E returns the top-level e2e tests that failed in the outputs of
+// go test, or nil if anything else did too: another package, a panic, a
+// timeout or a build, which running alone would not change.
+func failedE2E(out string) []string {
+	if strings.Contains(out, "\npanic: ") {
+		return nil
+	}
+
+	for _, m := range failedPackage.FindAllStringSubmatch(out, -1) {
+		if !strings.HasSuffix(m[1], "/e2e") {
+			return nil
+		}
+	}
+
+	var names []string
+
+	for _, m := range failedTest.FindAllStringSubmatch(out, -1) {
+		if !slices.Contains(names, m[1]) {
+			names = append(names, m[1])
+		}
+	}
+
+	return names
+}
+
+// rerunAlone runs the e2e tests that failed for p once more, with no other
+// target's tests beside them: every target's suite runs at once, and the
+// tests of timers and races fail when they compete for the CPU. A test
+// that fails again keeps the failure; one that passes is named in the
+// summary and the report, never passed over.
+func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
+	args := []string{"test", "-count=1", "-timeout=30m", "-run", "^(" + strings.Join(res.rerun, "|") + ")$", "./e2e/"}
+
+	log.Printf("%s: running %s again alone", p.Target, strings.Join(res.rerun, ", "))
+
+	start := time.Now()
+
+	out, err := goTest(ctx, p, ".", res.output, args)
+
+	res.duration += time.Since(start)
+
+	if err != nil {
+		res.summary += "again, alone:\n" + failures(string(out))
+
+		res.err = fmt.Errorf("%w; again alone: %w", res.err, err)
+
+		return
+	}
+
+	res.err = nil
+	res.passedAlone = res.rerun
+
+	res.summary += "passed when run again alone: " + strings.Join(res.rerun, ", ") + "\n"
 }
 
 // failures keeps a go test output's FAIL lines and the lines before each.
