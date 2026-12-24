@@ -87,7 +87,7 @@ type config struct {
 	realcheck   bool
 }
 
-func run() error {
+func run() (retErr error) {
 	cfg := config{
 		apps:     map[string]string{},
 		versions: map[string]string{},
@@ -211,8 +211,11 @@ func run() error {
 		return errors.New("run refresh in internal/harness/")
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+
+	ctx, cancel := context.WithCancel(signalCtx)
+	defer cancel()
 
 	if cfg.resume != "" {
 		r, err := loadRun(cfg.resume)
@@ -221,12 +224,15 @@ func run() error {
 		}
 
 		r.Keep = cfg.keep
+		r.cancel = cancel
+
+		defer func() { retErr = joinLockError(r, retErr) }()
 
 		if err := r.lockWindows(ctx); err != nil {
 			return err
 		}
 
-		defer r.unlockWindows()
+		defer func() { _ = r.unlockWindows(ctx) }()
 		defer r.cleanWindows(ctx)
 		defer r.cleanMacs(ctx)
 
@@ -261,10 +267,13 @@ func run() error {
 		r.Apps = cfg.apps
 	}
 
+	r.cancel = cancel
+	defer func() { retErr = joinLockError(r, retErr) }()
+
 	// The Windows PCs' working directories go, and the capture CA with
 	// them, however the run ends; so do the Macs' client identities,
 	// while the Windows PCs' refresh locks stay held until after cleanup.
-	defer r.unlockWindows()
+	defer func() { _ = r.unlockWindows(ctx) }()
 	defer r.cleanWindows(ctx)
 	defer r.cleanMacs(ctx)
 
@@ -315,6 +324,15 @@ func runStamp(now time.Time, pid int) string {
 	return fmt.Sprintf("%s-%d", now.Format("20060102-150405"), pid)
 }
 
+// joinLockError adds a lost-lock error to err, if the run lost its lock.
+func joinLockError(r *refreshRun, err error) error {
+	if lerr := r.lockError(); lerr != nil {
+		return errors.Join(lerr, err)
+	}
+
+	return err
+}
+
 // captureFailures lists the targets whose capture failed.
 func (r *refreshRun) captureFailures() []string {
 	var out []string
@@ -360,6 +378,22 @@ func (r *refreshRun) cleanWindows(ctx context.Context) {
 		}
 
 		done[m.host] = true
+
+		if lock := r.lockFor(m); lock != nil {
+			vctx, vcancel := context.WithTimeout(ctx, 15*time.Second)
+
+			verr := lock.verify(vctx)
+
+			vcancel()
+
+			if verr != nil {
+				err := fmt.Errorf("%s: %w; leaving %s and its policy backup manifest in place; restore them after the other run finishes", m, verr, m.windowsDir())
+				log.Printf("%s", err)
+				r.setLockError(err)
+
+				continue
+			}
+		}
 
 		log.Printf("cleaning up on %s", m)
 

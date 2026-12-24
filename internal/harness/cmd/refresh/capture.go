@@ -107,7 +107,15 @@ func (r *refreshRun) prepareWindows(ctx context.Context) error {
 
 		done[m.host] = true
 
+		if err := r.verifyLock(ctx, m); err != nil {
+			return err
+		}
+
 		if err := m.recoverPolicies(ctx); err != nil {
+			return err
+		}
+
+		if err := r.verifyLock(ctx, m); err != nil {
 			return err
 		}
 

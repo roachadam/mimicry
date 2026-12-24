@@ -156,14 +156,12 @@ func TestWindowsRefreshLockScript(t *testing.T) {
 
 	for _, want := range []string{
 		"OpenOrCreate",
-		"FileShare]::None",
+		"FileShare]::Read",
 		"Flush($true)",
 		"LOCKED",
 		"BUSY another refresh holds the lock",
-		".refresh.heartbeat",
-		"GetLastWriteTimeUtc",
-		"$age -gt 6",
-		"Flush($true)",
+		"OpenStandardInput()",
+		"$in.Read($buf, 0, $buf.Length)",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("lock script lacks %q", want)
@@ -177,6 +175,30 @@ func TestWindowsRefreshLockScript(t *testing.T) {
 
 	if got := <-reader.ch; got != "LOCKED" {
 		t.Errorf("lock reader sent %q, want LOCKED", got)
+	}
+
+	verify := m.lockVerifyScript()
+	for _, want := range []string{"FileShare]::ReadWrite", "'MINE'", "'OTHER '", "'UNREADABLE '", "'MISSING'"} {
+		if !strings.Contains(verify, want) {
+			t.Errorf("lock verify script lacks %q", want)
+		}
+	}
+}
+
+func TestLockBusyLine(t *testing.T) {
+	for _, tc := range []struct {
+		line string
+		msg  string
+		ok   bool
+	}{
+		{line: "BUSY another refresh holds the lock\n", msg: "another refresh holds the lock", ok: true},
+		{line: "LOCKED\n"},
+		{line: ""},
+	} {
+		msg, ok := lockBusy(tc.line)
+		if msg != tc.msg || ok != tc.ok {
+			t.Errorf("lockBusy(%q) = %q, %v; want %q, %v", tc.line, msg, ok, tc.msg, tc.ok)
+		}
 	}
 }
 

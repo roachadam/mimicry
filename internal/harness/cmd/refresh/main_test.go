@@ -165,6 +165,31 @@ func TestFinishMarksCaptureFailureAndContinues(t *testing.T) {
 	}
 }
 
+// A lost lock aborts the run's context and is returned with any other
+// error.
+func TestLockErrorCancelsRun(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	r := &refreshRun{cancel: cancel}
+
+	lost := errors.New("lost the refresh lock")
+	r.setLockError(lost)
+
+	if ctx.Err() == nil {
+		t.Error("setLockError did not cancel the run context")
+	}
+
+	if !errors.Is(r.lockError(), lost) {
+		t.Errorf("lockError() = %v, want %v", r.lockError(), lost)
+	}
+
+	other := errors.New("capture failed")
+
+	err := joinLockError(r, other)
+	if !errors.Is(err, lost) || !errors.Is(err, other) {
+		t.Errorf("joinLockError = %v; want both errors", err)
+	}
+}
+
 // Two runs starting in the same second on one Mac get different staging
 // directories, because the name includes the process id.
 func TestRunStampUniquePerProcess(t *testing.T) {

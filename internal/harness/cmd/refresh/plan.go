@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -73,13 +74,66 @@ type refreshRun struct {
 	port443   map[string]*sync.Mutex
 	port443Mu sync.Mutex
 
-	// locks release each Windows PC's refresh lock, held from preflight
+	// locks are the Windows PCs' refresh locks, held from preflight
 	// through cleanWindows.
-	locks []func()
+	locks []*machineLock
+	// cancel stops the run if a lock is lost; lockErr is why.
+	cancel  context.CancelFunc
+	lockMu  sync.Mutex
+	lockErr error
+}
+
+// lockFor is m's held refresh lock, nil when m is not a Windows PC of this
+// run or the run holds no lock (dry-run).
+func (r *refreshRun) lockFor(m *machine) *machineLock {
+	for _, l := range r.locks {
+		if l.m != nil && l.m.host == m.host {
+			return l
+		}
+	}
+
+	return nil
+}
+
+// setLockError records a lost lock and aborts the run.
+func (r *refreshRun) setLockError(err error) {
+	r.lockMu.Lock()
+
+	if r.lockErr == nil {
+		r.lockErr = err
+	}
+
+	cancel := r.cancel
+
+	r.lockMu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// lockError is why the run lost its lock, nil if it did not.
+func (r *refreshRun) lockError() error {
+	r.lockMu.Lock()
+	defer r.lockMu.Unlock()
+
+	return r.lockErr
+}
+
+// verifyLock checks that this run still owns m's refresh lock, when it
+// holds one.
+func (r *refreshRun) verifyLock(ctx context.Context, m *machine) error {
+	l := r.lockFor(m)
+	if l == nil {
+		return nil
+	}
+
+	return l.verify(ctx)
 }
 
 // lockWindows takes the exclusive refresh lock on each Windows PC the run
-// uses, refusing to start while another refresh holds one.
+// uses, refusing to start while another refresh holds one, and aborts the
+// run if a lock is lost later.
 func (r *refreshRun) lockWindows(ctx context.Context) error {
 	done := map[string]bool{}
 
@@ -91,26 +145,47 @@ func (r *refreshRun) lockWindows(ctx context.Context) error {
 
 		done[m.host] = true
 
-		release, err := m.lockRefresh(ctx)
+		lock, err := m.lockRefresh(ctx)
 		if err != nil {
-			r.unlockWindows()
+			_ = r.unlockWindows(ctx)
 
 			return err
 		}
 
-		r.locks = append(r.locks, release)
+		r.locks = append(r.locks, lock)
+
+		go func(l *machineLock) {
+			select {
+			case <-l.lost:
+				err := fmt.Errorf("lost the refresh lock on %s: another refresh may have taken it; leaving its policy backup manifest in place", l.m)
+				log.Printf("%s", err)
+				r.setLockError(err)
+
+			case <-ctx.Done():
+			}
+		}(lock)
 	}
 
 	return nil
 }
 
-// unlockWindows releases every Windows PC's refresh lock.
-func (r *refreshRun) unlockWindows() {
-	for _, release := range slices.Backward(r.locks) {
-		release()
+// unlockWindows releases every Windows PC's refresh lock, verifying
+// ownership first.
+func (r *refreshRun) unlockWindows(ctx context.Context) error {
+	var errs []error
+
+	for _, lock := range slices.Backward(r.locks) {
+		if err := lock.release(ctx); err != nil {
+			log.Printf("%s: %v; not releasing another run's refresh lock", lock.m, err)
+			r.setLockError(err)
+
+			errs = append(errs, err)
+		}
 	}
 
 	r.locks = nil
+
+	return errors.Join(errs...)
 }
 
 // port443Lock is the lock a capture step on host holds while its

@@ -196,20 +196,9 @@ func untrust(ctx context.Context, certutil, thumb string) error {
 func cleanUp(dataDir string) error {
 	ctx := context.Background()
 
-	// While a refresh holds the PC's lock, its own cleanup restores its
-	// manifest and sibling manifests wait for the next run.
-	var rerr error
-
-	if held, herr := refreshLockHeld(ctx); herr != nil {
-		rerr = fmt.Errorf("checking the refresh lock: %w", herr)
-	} else if !held {
-		var restored []string
-
-		restored, rerr = restorePolicyBackups(ctx)
-
-		for _, d := range restored {
-			log.Print(d)
-		}
+	restored, rerr := restorePolicyBackups(ctx)
+	for _, d := range restored {
+		log.Print(d)
 	}
 
 	done, err := browser.Cleanup(ctx, dataDir)
@@ -250,70 +239,47 @@ func cleanUp(dataDir string) error {
 	return errors.Join(err, removeClientCerts(ctx))
 }
 
-// activeCaptureDirs are the directories of capture.exe processes running on
-// this PC right now, lowercased for path comparison.
-func activeCaptureDirs(ctx context.Context) (map[string]bool, error) {
-	out, err := browser.PowerShell(ctx, `foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='capture.exe'" -ErrorAction SilentlyContinue)) {
-  if ($p.ExecutablePath) { [Console]::Out.WriteLine($p.ExecutablePath) }
-}`)
-	if err != nil {
-		return nil, err
-	}
-
-	dirs := map[string]bool{}
-
-	for line := range strings.SplitSeq(out, "\n") {
-		p := strings.TrimSpace(line)
-		if p == "" {
-			continue
-		}
-
-		dirs[strings.ToLower(filepath.Clean(filepath.Dir(p)))] = true
-	}
-
-	return dirs, nil
-}
-
-// refreshLockHeld reports whether a refresh currently holds this PC's
-// refresh lock beside the run directory, so recovery waits for it.
-func refreshLockHeld(ctx context.Context) (bool, error) {
+// refreshLockOwner reports the run directory named by this PC's active
+// refresh lock, if a refresh holds it. A stale lock file (no live holder)
+// is FREE. An active holder whose owner cannot be read is an error.
+func refreshLockOwner(ctx context.Context) (owner string, held bool, err error) {
 	out, err := browser.PowerShell(ctx, `$paths = @((Join-Path (Get-Location) '.refresh.lock'), (Join-Path (Split-Path -Parent (Get-Location)) '.refresh.lock'))
 foreach ($p in $paths) {
   if (-not (Test-Path -LiteralPath $p)) { continue }
   try {
     $s = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
     $s.Close()
-  } catch { [Console]::Out.WriteLine('HELD'); exit 0 }
+    [Console]::Out.WriteLine('FREE'); exit 0
+  } catch {
+    try {
+      $s = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+      $r = New-Object System.IO.StreamReader($s)
+      $t = $r.ReadToEnd().Trim()
+      $r.Close(); $s.Close()
+      [Console]::Out.WriteLine('HELD:' + $t); exit 0
+    } catch {
+      [Console]::Out.WriteLine('UNREADABLE:' + $p); exit 0
+    }
+  }
 }
 [Console]::Out.WriteLine('FREE')`)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 
-	return strings.TrimSpace(out) == "HELD", nil
+	return parseLockOwnerResult(out)
 }
 
 // restorePolicyBackups restores absent browser policy values from
 // policy-backup manifests under this run directory and its refresh-*
-// siblings, oldest first. It skips a sibling with a capture.exe process
-// running under it; the current directory ignores the active capture check
-// so `capture -restore-policies` works after a hard kill. Each manifest is
-// renamed .restored; forensic .reg exports are never imported.
+// siblings, oldest first. It skips only the manifest of the refresh that
+// currently holds the PC's lock; any manifest it leaves un-restored is an
+// error naming it. Each manifest is renamed .restored; forensic .reg
+// exports are never imported.
 func restorePolicyBackups(ctx context.Context) ([]string, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, err
-	}
-
-	current, err := filepath.Abs(filepath.Join(cwd, "policy-backup", "manifest.json"))
-	if err != nil {
-		return nil, err
-	}
-
 	var (
 		manifests []string
 		seen      = map[string]bool{}
-		siblings  = false
 	)
 
 	for _, pattern := range []string{
@@ -337,10 +303,6 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 
 			seen[abs] = true
 			manifests = append(manifests, abs)
-
-			if !strings.EqualFold(abs, current) {
-				siblings = true
-			}
 		}
 	}
 
@@ -348,31 +310,17 @@ func restorePolicyBackups(ctx context.Context) ([]string, error) {
 		return nil, nil
 	}
 
-	var active map[string]bool
-
-	if siblings {
-		if active, err = activeCaptureDirs(ctx); err != nil {
-			return nil, fmt.Errorf("listing running captures: %w", err)
-		}
+	owner, held, err := refreshLockOwner(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w; leaving these policy backup manifests in place: %s", err, strings.Join(manifests, ", "))
 	}
 
-	filtered := make([]string, 0, len(manifests))
-
-	for _, m := range manifests {
-		if !strings.EqualFold(m, current) {
-			runDir := strings.ToLower(filepath.Clean(filepath.Dir(filepath.Dir(m))))
-			if active[runDir] {
-				continue
-			}
-		}
-
-		filtered = append(filtered, m)
+	filtered, skipped := filterPolicyManifests(manifests, owner, held)
+	if len(filtered) == 0 {
+		return nil, fmt.Errorf("policy backup manifest left in place for the running refresh: %s", strings.Join(skipped, ", "))
 	}
 
 	manifests = filtered
-	if len(manifests) == 0 {
-		return nil, nil
-	}
 
 	sort.Slice(manifests, func(i, j int) bool {
 		di := filepath.Base(filepath.Dir(filepath.Dir(manifests[i])))
@@ -424,6 +372,17 @@ if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
 		return done, fmt.Errorf("restoring browser policies failed: %s", out)
 	}
 
+	var left []string
+	for _, m := range skipped {
+		if _, err := os.Stat(m); err == nil {
+			left = append(left, m)
+		}
+	}
+
+	if len(left) > 0 {
+		return done, fmt.Errorf("policy backup manifests left in place for the running refresh: %s", strings.Join(left, ", "))
+	}
+
 	return done, nil
 }
 
@@ -431,11 +390,6 @@ if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
 // values from manifests here and in sibling refresh-* directories.
 func restorePoliciesOnly() error {
 	ctx := context.Background()
-	if held, err := refreshLockHeld(ctx); err != nil {
-		return fmt.Errorf("checking the refresh lock: %w", err)
-	} else if held {
-		return errors.New("a refresh is running on this PC; wait for it to finish before restoring policy backups")
-	}
 
 	done, err := restorePolicyBackups(ctx)
 	for _, d := range done {

@@ -229,9 +229,13 @@ Only one refresh runs on a Windows PC at a time: the run takes an exclusive
 lock file (`mimicry-capture\.refresh.lock`) during preflight and keeps it
 through cleanup, so a second run refuses to start with a clear message
 until the first finishes; a crashed run's handle is released with its
-connection, and the next run reclaims the lock. `-dry-run` takes no lock.
-Staging directories on the Mac are named with the start time and process
-id, so two runs starting in the same second do not share one.
+connection, and the next run reclaims the lock. The lock file names the
+run directory that holds it; before setting policies aside, before
+cleanup restores them, and before releasing, a run checks it still owns
+the lock and aborts without restoring over another run if it does not.
+`-dry-run` takes no lock. Staging directories on the Mac are named with
+the start time and process id, so two runs starting in the same second do
+not share one.
 
 The tool cross-compiles for windows/amd64, copies the binaries to
 `%USERPROFILE%\mimicry-capture\refresh-<stamp>\` and runs each step there
