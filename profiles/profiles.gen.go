@@ -32,11 +32,11 @@ func ChromeMacOS() profile.Profile {
 	return load("chrome-159-macos")
 }
 
-// ChromeIOS returns the newest chrome profile on ios, now chrome-157-ios (chrome 157 on ios).
+// ChromeIOS returns the newest chrome profile on ios, now chrome-160-ios (chrome 160 on ios).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func ChromeIOS() profile.Profile {
-	return load("chrome-157-ios")
+	return load("chrome-160-ios")
 }
 
 // ChromeLinux returns the newest chrome profile on linux, now chrome-159-linux (chrome 159 on linux).
@@ -81,11 +81,11 @@ func FirefoxMacOS() profile.Profile {
 	return load("firefox-162-macos")
 }
 
-// FirefoxIOS returns the newest firefox profile on ios, now firefox-159-ios (firefox 159 on ios).
+// FirefoxIOS returns the newest firefox profile on ios, now firefox-162-ios (firefox 162 on ios).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func FirefoxIOS() profile.Profile {
-	return load("firefox-159-ios")
+	return load("firefox-162-ios")
 }
 
 // FirefoxLinux returns the newest firefox profile on linux, now firefox-162-linux (firefox 162 on linux).
@@ -226,6 +226,11 @@ func Chrome159Windows() profile.Profile {
 	return load("chrome-159-windows")
 }
 
+// Chrome160IOS returns the chrome-160-ios profile (chrome 160 on ios).
+func Chrome160IOS() profile.Profile {
+	return load("chrome-160-ios")
+}
+
 // Edge157Linux returns the edge-157-linux profile (edge 157 on linux).
 func Edge157Linux() profile.Profile {
 	return load("edge-157-linux")
@@ -336,6 +341,11 @@ func Firefox161Windows() profile.Profile {
 	return load("firefox-161-windows")
 }
 
+// Firefox162IOS returns the firefox-162-ios profile (firefox 162 on ios).
+func Firefox162IOS() profile.Profile {
+	return load("firefox-162-ios")
+}
+
 // Firefox162Linux returns the firefox-162-linux profile (firefox 162 on linux).
 func Firefox162Linux() profile.Profile {
 	return load("firefox-162-linux")
@@ -394,6 +404,7 @@ var names = []string{
 	"chrome-159-linux",
 	"chrome-159-macos",
 	"chrome-159-windows",
+	"chrome-160-ios",
 	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
@@ -416,6 +427,7 @@ var names = []string{
 	"firefox-161-linux",
 	"firefox-161-macos",
 	"firefox-161-windows",
+	"firefox-162-ios",
 	"firefox-162-linux",
 	"firefox-162-macos",
 	"firefox-162-windows",
@@ -448,6 +460,7 @@ var supported = []string{
 	"chrome-159-linux",
 	"chrome-159-macos",
 	"chrome-159-windows",
+	"chrome-160-ios",
 	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
@@ -470,6 +483,7 @@ var supported = []string{
 	"firefox-161-linux",
 	"firefox-161-macos",
 	"firefox-161-windows",
+	"firefox-162-ios",
 	"firefox-162-linux",
 	"firefox-162-macos",
 	"firefox-162-windows",

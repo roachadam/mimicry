@@ -11713,6 +11713,7 @@
       "max": 27
     },
     "spinBit": "spin",
+    "tokens": true,
     "zeroRtt": true,
     "loss": {
       "fresh": {},

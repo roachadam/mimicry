@@ -130,6 +130,44 @@ func IOSScenarios() []Planned {
 	return out
 }
 
+// iosSafariOnly are the scenarios a refresh captures of Safari alone among an
+// iPhone's browsers, which take them from it: they differ between macOS and
+// iOS (27.2 on macOS reordered a plain-HTTP navigation's headers, 27.3.1 on
+// iOS did not), not between WebKit's browsers there.
+var iosSafariOnly = []string{
+	"cookies-edge2",
+	"nav-redirect-so",
+	"nav-redirect-so-cookies",
+	"nav-redirect-ss",
+	"nav-redirect-ss-cookies",
+	"nav-redirect-cs",
+	"nav-redirect-cs-cookies",
+	"nav-redirect-http",
+	"nav-redirect-http-cookies",
+	"set-cookie",
+	"slow-idle",
+	"urls",
+}
+
+// IOSSafariScenarios are IOSScenarios and those only Safari's captures hold
+// (iosSafariOnly), three samples each, the proxy ones last.
+func IOSSafariScenarios() []Planned {
+	out := make([]Planned, 0, len(iosSafariOnly)+len(IOSScenarios()))
+	for _, name := range iosSafariOnly {
+		out = append(out, Planned{
+			Scenario: scenarioNamed(name),
+			Samples:  3,
+		})
+	}
+
+	ios := IOSScenarios()
+	i := slices.IndexFunc(ios, func(p Planned) bool {
+		return p.Scenario.Proxy != ""
+	})
+
+	return slices.Insert(ios, i, out...)
+}
+
 // IOSQuickScenarios are the QuickScenarios an iPhone takes (those in
 // IOSScenarios), none of them through a proxy: what a quick refresh
 // recaptures where the browser has an older profile on iOS to inherit the

@@ -592,6 +592,9 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **Browsers**: Chrome.
   - **What differs**: Chrome often omits a token it has (3 of 9); mimicry always presents it.
   - **Detection**: Low.
+  - **Lead** (2026-12-24): on the pages of failed connections Chrome, Edge and Firefox send no token on
+    the connection after one nobody answered (`h3-broken`, the third to `www.h3-b.test`), where mimicry sends
+    the last one again. A token used once would explain it ([INFERENCE]). WebKit sends it again.
   - **To close**: Token-cache captures (`sampleGaps`).
 - **Edge's second Initial in 1 byte**
   - **Browsers**: Edge and Brave.

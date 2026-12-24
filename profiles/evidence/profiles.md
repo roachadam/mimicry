@@ -440,14 +440,16 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 
 ## safari-27-ios
 
-- **Captured:** 2026-11-01, Safari 27.2 on an iPhone 15 Pro, iOS 27.2, over Wi-Fi ([report](../../internal/harness/reports/refresh-safari-27-ios-2026-11-01.md); [decision 0051](../../docs/decisions/0051-ios-safari-over-the-network.md)).
+- **Captured:** 2026-12-24, Safari 27.3.1 on an iPhone 15 Pro, iOS 27.3.1, over Wi-Fi ([report](../../internal/harness/reports/refresh-safari-27-ios-2026-12-24.md); [decision 0051](../../docs/decisions/0051-ios-safari-over-the-network.md)). First on 2026-11-01, Safari 27.2 ([report](../../internal/harness/reports/refresh-safari-27-ios-2026-11-01.md)).
+- **27.3.1 against 27.2:** no header list differs but for the version. The failure pair, captured for the first time, gives `quic.loss.pathDegrading` (close after 12 s, "keepalive limit reached"), `http3.closeOnGoaway` and `quic.keepAlive`, and checks the fallback's structure. `quic.ackDelay` is constant (26–38 ms), where one 27.2 sample's 68 s idle had made it `actual`.
 - **Column:** none of its own. Its own rows have the class of `safari-27-macos`'s column.
-- **Own captures:** rows whose evidence is one of the iPhone's scenarios (`server.IOSScenarios`).
+- **Own captures:** rows whose evidence is one of the iPhone's scenarios (`server.IOSSafariScenarios`).
   - The scenarios: `page`, `kinds`, `kinds-http1`, `kinds-plain`, `cookies`, `cors`, `cors-edge` and its twin, `redirects2` and its twin, `headers-order`, `http1`, `h3-discovery`, `h3-page`, `resume`, `websocket`, `websocket-h2`, `proxy-connect`, `proxy-plain`.
   - Three samples each, in the phone's own Safari but for the default page's scenarios.
-  - `h3-blackhole` and `h3-broken` came after its run.
+  - `h3-blackhole` and `h3-broken`.
+  - On Safari alone, for the iPhone's other browsers to inherit: `cookies-edge2`, `nav-redirect-{so,ss,cs,http}` and their twins, `set-cookie`, `slow-idle` and `urls`. In `urls`, loopback addresses are the phone itself, so nothing was captured for them.
 - **Differs from safari-27-macos:**
-  - **The platform:** `user-agent` is `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1` in every list.
+  - **The platform:** `user-agent` is `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Mobile/15E148 Safari/604.1` in every list.
   - **Accept, Sec-Fetch-Site, Origin:** added in that order in every request but preflights.
     - macOS Safari 27.0.1 adds Sec-Fetch-Site first in GETs, and Origin before Sec-Fetch-Site in same-origin requests with a body.
     - Every kind's lists and variants are the iPhone's (kindsgen).
@@ -461,21 +463,18 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
     - The first request of a full handshake goes with the Finished (`requestsAfterConfirmed` false).
   - **Connections:** credential-less requests on connections of their own (`context.anonymousConnections`, as Chrome's).
 - **Inherited / copied:**
-  - `I: from safari-27-macos`: rows from `cookies-edge`, `cookies-edge2`, `nav-redirect-{so,ss,cs,http}` and their twins, `set-cookie` and `slow-idle`.
-  - **C: from safari-27-macos:** `http3.discovery.fallback`, `quic.keepAlive`, `quic.ack` and `quic.credit`.
-    - h3gen keeps them without edge captures for a profile sharing macOS's network stack (`internal/platform.Stack`).
-    - The iPhone's success path agrees: after the server's GOAWAY, the next request on a new QUIC connection, no TCP raced, 3 of 3.
-    - Its failure handling was never captured. An iPhone `h3-blackhole` and `h3-broken` run through devicectl replaces them.
+  - `I: from safari-27-macos`: rows from `cookies-edge`, whose page goes to `localhost`, the phone itself.
+  - **C: from safari-27-macos:** the fallback's timing, `quic.ack` and `quic.credit`: the phone's timing over Wi-Fi includes the path.
   - **Not measured:**
     - Rows from any other scenario: their tests skip it (`missingWhy` in the e2e tests).
-    - QUIC loss, key update, 0-RTT, dial delays and close on GOAWAY (no edge captures).
+    - The rest of QUIC loss, key update, 0-RTT and dial delays.
     - The proxy 407 flow (`connectCredentials`, `forwardCredentials` empty: `BrowserProxyAuth` is `ErrNotMeasured`). Credentials keep macOS Safari 27's placement, the iPhone's proxy requests being otherwise byte-identical.
 - **Pinned gaps:**
   - The beacon on the credential-less connection (`partitionGaps`) and over HTTP/3 (`h3Gaps`).
   - `headers-order` steps with 26 or more page-set names and XHR's repeated name (kindsgen's `headersGaps`, `headersOrderGaps`).
   - Markup image priorities raised by layout (`redirectsLineGaps`).
   - Two `redirects2` samples whose Safari skipped the 25-redirect navigation it had just failed (`redirectsSampleGaps`).
-  - One `h3-discovery` sample whose idle ran 69 s (h3gen's `sampleGaps`).
+  - The blackholed attempt's Initial probes and the 0-RTT reconnections (`h3EdgeGaps`), as for `safari-26-ios`.
 - **Checks:** realcheck does not run for it: it drives browsers on the Mac.
 
 ## safari-26-ios
@@ -505,7 +504,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 - **Pinned gaps:**
   - `headers-order` as for `safari-27-ios` (`headersGaps`, `headersOrderGaps`).
   - In `h3EdgeGaps`: the edge test's times against these samples (not compared), the blackholed attempt's second Initial pair and the 0-RTT reconnections.
-  - One `h3-broken` connection's opening records (`openingGaps`).
+  - One `h3-broken` connection's opening records (`lateNavigation`).
   - One `redirects2` sample without the 25-redirect navigation (`redirectsSampleGaps`).
 
 ## chrome-157-ios
@@ -543,7 +542,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - **C: from safari-27-ios** (the profile it was derived from): the fallback's timing, `quic.ack` and `quic.credit`. Also the hand-written cookie, redirect, connection, WebSocket and proxy sections, each checked against Chrome's own captures where the iPhone set reaches.
   - **Not measured:** rows from any other scenario, as for `safari-27-ios`. Also as for `safari-27-ios`: the rest of QUIC loss, key update, 0-RTT, dial delays, the proxy 407 flow.
 - **Pinned gaps:**
-  - Three first connections whose navigation devicectl handed Chrome in the preface's millisecond (`openingGaps`).
+  - Three first connections whose navigation devicectl handed Chrome in the preface's millisecond (`lateNavigation`).
   - One `h3-broken` sample's keep-alive (h3gen's `sampleGaps`).
 
 ## firefox-159-ios
@@ -576,7 +575,20 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - The same 12 scenarios as `chrome-157-ios`, `I: from safari-27-macos`.
   - **C: from safari-27-ios**, as for `chrome-157-ios`.
 - **Pinned gaps:**
-  - Three first connections whose navigation devicectl handed Firefox in the preface's millisecond (`openingGaps`).
+  - Three first connections whose navigation devicectl handed Firefox in the preface's millisecond (`lateNavigation`).
   - In h3gen's `sampleGaps`: one `h3-page` Initial probe (a 1038-byte unpadded datagram, 35 ms in; also `h3Gaps`).
   - In h3gen's `sampleGaps`: one `h3-broken` request that reached the server on TCP 1 ms before the QUIC attempt it started.
   - In the e2e tests, the gaps `chrome-157-ios` shares with the Safari profiles: macOS Safari's headers-order list, the iPhone's Initial probes and 0-RTT reconnections, the beacon.
+
+## chrome-160-ios and firefox-162-ios
+
+- **Captured:** 2026-12-24, Chrome 160.0.8195.43 and Firefox 162.1.1 on the iPhone 15 Pro, iOS 27.3.1, over Wi-Fi through devicectl. Quick refreshes (`server.IOSQuickScenarios`; [Chrome](../../internal/harness/reports/refresh-chrome-160-ios-2026-12-24.md), [Firefox](../../internal/harness/reports/refresh-firefox-162-ios-2026-12-24.md)).
+- **Against `chrome-157-ios` and `firefox-159-ios`:** the user agent and the measured range of `quic.ackDelayConstant`. Nothing else.
+- **Inherited:** the iPhone's other captures from those two, `cookies-edge` from `safari-27-macos`, the rest from `safari-27-ios`.
+  - `chrome-160-ios` inherits `kinds-plain` too. Its own sample was a retake, after a page on which nobody tapped "Send anyway" and whose cookies the phone still held. It matched but for that `Cookie` header, and is not committed.
+- **Pinned gaps:** as theirs.
+
+## quic.tokens on WebKit
+
+- **W, on every Safari profile and every one on iOS:** a connection to a host visited before carries the token the server gave (`h3-broken`, 3 of 3 later connections in every sample of `safari-26-ios`, `safari-27-ios`, `safari-26-macos`, `safari-27-macos`, `chrome-157-ios` and `firefox-159-ios`).
+- Until 2026-12-24 the profiles said it did not: h3gen read `h3-discovery` and `h3-page` alone, where WebKit never goes back to a host over QUIC. It reads `h3-broken` where those cannot tell, and the edge tests compare it.

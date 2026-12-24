@@ -11872,6 +11872,7 @@
       "max": 29
     },
     "spinBit": "spin",
+    "tokens": true,
     "zeroRtt": true,
     "loss": {
       "fresh": {},

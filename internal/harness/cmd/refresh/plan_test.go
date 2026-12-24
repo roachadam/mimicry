@@ -40,24 +40,24 @@ func TestInheritOnlyCapturedScenarios(t *testing.T) {
 	}
 }
 
-// A quick iPhone refresh captures what the older profile lacks too:
-// safari-27-ios has no QUIC failure pair, chrome-157-ios has every one.
+// A quick iPhone refresh captures what the older profile has no iPhone's
+// captures of too: safari-26-ios takes nav-redirect-so and others from macOS.
 func TestQuickWithMissing(t *testing.T) {
 	t.Chdir("../..") // capturesDir is relative to internal/harness
 
 	quick := server.IOSQuickScenarios()
 
-	for previous, want := range map[string][]string{
-		"chrome-157-ios": nil,
-		"safari-27-ios":  {"h3-blackhole", "h3-broken"},
+	for _, c := range []struct {
+		previous string
+		full     []server.Planned
+		added    int
+	}{
+		{"chrome-157-ios", server.IOSScenarios(), 0},
+		{"safari-27-ios", server.IOSSafariScenarios(), 0},
+		{"safari-26-ios", server.IOSSafariScenarios(), len(server.IOSSafariScenarios()) - len(server.IOSScenarios())},
 	} {
-		var got []string
-		for _, s := range withMissing(slices.Clone(quick), previous)[len(quick):] {
-			got = append(got, s.Scenario.Name)
-		}
-
-		if !slices.Equal(got, want) {
-			t.Errorf("beside the quick set, from %s: %v, want %v", previous, got, want)
+		if got := withMissing(slices.Clone(quick), c.full, c.previous)[len(quick):]; len(got) != c.added {
+			t.Errorf("from %s: %d scenarios beside the quick set, want %d", c.previous, len(got), c.added)
 		}
 	}
 }
@@ -96,7 +96,7 @@ func TestInheritOnIPhone(t *testing.T) {
 		{"headers-order", "chrome-157-ios", ""},
 		{"kinds-http1", "chrome-157-ios", ""},
 		{"proxy-plain", "chrome-157-ios", "safari-27-macos"},
-		{"urls", "safari-27-macos", "safari-27-macos"},
+		{"urls", "safari-27-ios", "safari-27-macos"},
 	} {
 		if ios[c.scenario] != c.fromIOS || mac[c.scenario] != c.fromMac {
 			t.Errorf("capturesFrom[%q] = %q from chrome-157-ios, %q from safari-27-macos; want %q, %q",

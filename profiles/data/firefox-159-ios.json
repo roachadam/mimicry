@@ -5,18 +5,18 @@
   "platform": "ios",
   "capturesFrom": {
     "cookies-edge": "safari-27-macos",
-    "cookies-edge2": "safari-27-macos",
-    "nav-redirect-cs": "safari-27-macos",
-    "nav-redirect-cs-cookies": "safari-27-macos",
-    "nav-redirect-http": "safari-27-macos",
-    "nav-redirect-http-cookies": "safari-27-macos",
-    "nav-redirect-so": "safari-27-macos",
-    "nav-redirect-so-cookies": "safari-27-macos",
-    "nav-redirect-ss": "safari-27-macos",
-    "nav-redirect-ss-cookies": "safari-27-macos",
-    "set-cookie": "safari-27-macos",
-    "slow-idle": "safari-27-macos",
-    "urls": "safari-27-macos"
+    "cookies-edge2": "safari-27-ios",
+    "nav-redirect-cs": "safari-27-ios",
+    "nav-redirect-cs-cookies": "safari-27-ios",
+    "nav-redirect-http": "safari-27-ios",
+    "nav-redirect-http-cookies": "safari-27-ios",
+    "nav-redirect-so": "safari-27-ios",
+    "nav-redirect-so-cookies": "safari-27-ios",
+    "nav-redirect-ss": "safari-27-ios",
+    "nav-redirect-ss-cookies": "safari-27-ios",
+    "set-cookie": "safari-27-ios",
+    "slow-idle": "safari-27-ios",
+    "urls": "safari-27-ios"
   },
   "tls": {
     "recordVersion": "0x0301",
@@ -10851,6 +10851,7 @@
       "max": 32
     },
     "spinBit": "random",
+    "tokens": true,
     "loss": {
       "fresh": {},
       "resumed": {},

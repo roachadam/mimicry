@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
@@ -178,6 +179,48 @@ func tokens(s *captureSet, e *collector) bool {
 	}
 
 	return true
+}
+
+// tokens is q.Tokens where no connection of h3-discovery and h3-page could
+// have carried one, as WebKit's never goes to a host again there: from
+// h3-broken's, all of whose later connections to a host must agree. measured
+// is what those two pages gave.
+func (s *edgeSet) tokens(measured bool, e *collector) bool {
+	if slices.ContainsFunc(s.set.conns, func(c *conn) bool {
+		return earlierToken(s.set, c) && !afterSide(s.set, c)
+	}) {
+		return measured
+	}
+
+	with, without := 0, ""
+
+	for _, p := range s.scenario(scenarioBroken) {
+		done := map[string]bool{}
+
+		for _, a := range p.attempts {
+			switch {
+			case !done[a.c.Host]:
+			case slices.ContainsFunc(a.c.Datagrams, func(d quictrace.Datagram) bool {
+				return slices.ContainsFunc(d.Packets, func(p quictrace.Packet) bool {
+					return p.TokenLength != nil && *p.TokenLength > 0
+				})
+			}):
+				with++
+			default:
+				without = fmt.Sprintf("%s, QUIC connection %d", p.at, a.index+1)
+			}
+
+			if i, _ := a.c.FinishedDatagram(); i >= 0 {
+				done[a.c.Host] = true
+			}
+		}
+	}
+
+	if with > 0 && without != "" {
+		edgeErr(e, without, "no token, though %d other connections to a host visited before carry one", with)
+	}
+
+	return with > 0
 }
 
 func token(c *conn) int {

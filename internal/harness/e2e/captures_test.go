@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/h2trace"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
@@ -120,10 +121,20 @@ func loadPages(t testing.TB, p *profile.Spec, scenario, rest string) ([]*capture
 
 // gapSource is the source whose entries of gaps, a list by the profile that
 // took a capture, apply to source: its own, or for a desktop Firefox without
-// any, firefox-158-macos's, whose gaps every later version shows too.
+// any, firefox-158-macos's, whose gaps every later version shows too, and
+// for Chrome or Firefox on an iPhone their first version's there.
 func gapSource[V any](gaps map[string]V, source string) string {
-	if _, ok := gaps[source]; !ok && desktopFirefox(source) {
+	if _, ok := gaps[source]; ok {
+		return source
+	}
+
+	switch {
+	case desktopFirefox(source):
 		return "firefox-158-macos"
+	case gaprule.Match("chrome-*-ios", source):
+		return "chrome-157-ios"
+	case gaprule.Match("firefox-*-ios", source):
+		return "firefox-159-ios"
 	}
 
 	return source
@@ -300,7 +311,15 @@ func missingWhy(file string) (string, bool) {
 	}
 
 	scenario, _, _ := strings.Cut(rest, ".")
-	if slices.ContainsFunc(server.IOSScenarios(), func(s server.Planned) bool {
+
+	set := server.IOSScenarios()
+	if strings.HasPrefix(name, "safari-") && name != "safari-26-ios" {
+		// Safari 26 was captured before its set had the scenarios only
+		// Safari's captures hold.
+		set = server.IOSSafariScenarios()
+	}
+
+	if slices.ContainsFunc(set, func(s server.Planned) bool {
 		return s.Scenario.Name == scenario
 	}) {
 		return "", false
@@ -353,10 +372,6 @@ var missingCaptures = withClientCertMissing(withTwinsMissing(map[string]string{
 	testprofiles.InheritingName + ".h3-streams-blocked.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
 	"chrome-156-windows.h3-streams-blocked.pagetrace.json.gz":             "h3-streams-blocked was captured on macOS only (2026-10-31); not yet on the Windows PC",
 	"safari-26-macos.h3-streams-blocked.pagetrace.json.gz":                "h3-streams-blocked was captured with Safari 27 only (2026-10-31); not yet on the macOS 26 Mac",
-	// The iPhone set gained the failure pair after Safari 27's run;
-	// safari-27-ios's fallback rules are copied (decision 0051).
-	"safari-27-ios.h3-blackhole.pagetrace.json.gz": "the iPhone took h3-blackhole from Safari 26 on, after Safari 27's run (decision 0051)",
-	"safari-27-ios.h3-broken.pagetrace.json.gz":    "the iPhone took h3-broken from Safari 26 on, after Safari 27's run (decision 0051)",
 	// bodiless (2026-11-03) was captured on the capture Macs only, from
 	// the newest macOS versions.
 	"chrome-155-macos.bodiless.pagetrace.json.gz":               "bodiless came after Chrome 155, no longer installable as branded Chrome",

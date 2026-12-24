@@ -1111,12 +1111,12 @@ func (r *refreshRun) planCaptures(p *plan, rep *preflightReport, cfg config) err
 	case r.machine(p).iphone && r.Mode == modeQuick && !p.NewPlatform && p.Previous != p.Name:
 		// The fingerprint layer, as elsewhere; the other iPhone captures
 		// are the older version's.
-		set = withMissing(server.IOSQuickScenarios(), p.Previous)
+		set = withMissing(server.IOSQuickScenarios(), iosScenarios(p), p.Previous)
 	case r.machine(p).iphone:
 		// The fingerprint layer and the rules checked against macOS
 		// Safari's captures, which the rest is inherited from (decision
 		// 0051).
-		set = server.IOSScenarios()
+		set = iosScenarios(p)
 	case r.Mode == modeQuick && !p.NewPlatform:
 		set = server.QuickScenarios
 	default:
@@ -1288,20 +1288,29 @@ func (r *refreshRun) planCaptures(p *plan, rep *preflightReport, cfg config) err
 	return nil
 }
 
-// withMissing is quick and the other IOSScenarios that previous, the iPhone
-// profile to inherit from, has no captures of (safari-27-ios: the QUIC
-// failure pair).
-func withMissing(quick []server.Planned, previous string) []server.Planned {
-	prev, err := profiles.ByName(previous)
-	if err != nil {
-		return server.IOSScenarios()
+// iosScenarios is the full set of p, a browser on an iPhone.
+func iosScenarios(p *plan) []server.Planned {
+	if p.Browser == "safari" {
+		return server.IOSSafariScenarios()
 	}
 
-	for _, s := range server.IOSScenarios() {
+	return server.IOSScenarios()
+}
+
+// withMissing is quick and the others of full that previous, the iPhone
+// profile to inherit from, has no iPhone's captures of (safari-26-ios takes
+// some from macOS).
+func withMissing(quick, full []server.Planned, previous string) []server.Planned {
+	prev, err := profiles.ByName(previous)
+	if err != nil {
+		return full
+	}
+
+	for _, s := range full {
 		src := capture.Source(prev.Spec(), s.Scenario.Name)
 
 		files, err := filepath.Glob(filepath.Join(capturesDir, src+"."+s.Scenario.Name+".*"))
-		if err == nil && len(files) > 0 || slices.ContainsFunc(quick, func(q server.Planned) bool {
+		if strings.HasSuffix(src, "-"+platformIOS) && err == nil && len(files) > 0 || slices.ContainsFunc(quick, func(q server.Planned) bool {
 			return q.Scenario == s.Scenario
 		}) {
 			continue

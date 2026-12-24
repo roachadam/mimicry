@@ -139,7 +139,7 @@ sample (the twin with every tab closed too).
   samples 1 and 3 and the cadence of 2.
 - **devicectl timing:** in sample 1 of `cookies`, `h3-discovery` and
   `h3-broken` the navigation went in a record of its own after the
-  HTTP/2 opening, in the preface's millisecond (`openingGaps`), as in
+  HTTP/2 opening, in the preface's millisecond (`lateNavigation`), as in
   `safari-26-ios`'s `h3-broken`.
 
 ## Consequences
@@ -223,7 +223,7 @@ above extends to it, unchanged but for how its WebKit generation is known.
   `http1` trace does not record ALPN, so it is listed in EVIDENCE's Not
   covered, not modelled.
 - **Pinned:** three first connections whose navigation devicectl handed
-  Firefox in the preface's millisecond (`openingGaps`); one `h3-page`
+  Firefox in the preface's millisecond (`lateNavigation`); one `h3-page`
   Initial probe and one `h3-broken` request that reached the server on
   TCP before its QUIC attempt (h3gen's `sampleGaps`).
 

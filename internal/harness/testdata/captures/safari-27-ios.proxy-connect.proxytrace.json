@@ -2,16 +2,16 @@
   [
     {
       "kind": "connect",
-      "conn": 2,
+      "conn": 1,
       "status": 200,
-      "target": "capture.mimicry.test:62650",
+      "target": "capture.mimicry.test:62536",
       "lines": [
-        "CONNECT capture.mimicry.test:62650 HTTP/1.1",
-        "Host: capture.mimicry.test:62650",
+        "CONNECT capture.mimicry.test:62536 HTTP/1.1",
+        "Host: capture.mimicry.test:62536",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive"
       ],
-      "driver": "safaridriver"
+      "driver": "devicectl"
     }
   ],
   [
@@ -19,14 +19,14 @@
       "kind": "connect",
       "conn": 1,
       "status": 200,
-      "target": "capture.mimicry.test:62694",
+      "target": "capture.mimicry.test:62541",
       "lines": [
-        "CONNECT capture.mimicry.test:62694 HTTP/1.1",
-        "Host: capture.mimicry.test:62694",
+        "CONNECT capture.mimicry.test:62541 HTTP/1.1",
+        "Host: capture.mimicry.test:62541",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive"
       ],
-      "driver": "safaridriver"
+      "driver": "devicectl"
     }
   ],
   [
@@ -34,14 +34,14 @@
       "kind": "connect",
       "conn": 1,
       "status": 200,
-      "target": "capture.mimicry.test:62736",
+      "target": "capture.mimicry.test:62545",
       "lines": [
-        "CONNECT capture.mimicry.test:62736 HTTP/1.1",
-        "Host: capture.mimicry.test:62736",
+        "CONNECT capture.mimicry.test:62545 HTTP/1.1",
+        "Host: capture.mimicry.test:62545",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive"
       ],
-      "driver": "safaridriver"
+      "driver": "devicectl"
     }
   ]
 ]
