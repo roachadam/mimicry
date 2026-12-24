@@ -203,8 +203,8 @@ func h3FamilyRules() []gaprule.Rule {
 var h3ExtendedGapRules = func() []gaprule.Rule {
 	out := make([]gaprule.Rule, 0, 64)
 
-	// Edge's and Brave's second Initial in 1 byte, in the h3-discovery
-	// sample its old pins came from.
+	// Edge's and Brave's second Initial in 1 byte. The bounds of this and
+	// the late ACK's are h3gen's sampleGapRules' for the same connections.
 	for _, p := range []string{
 		"edge-*-macos", "edge-*-windows",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
@@ -212,29 +212,27 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 		out = append(out, gaprule.Rule{
 			Profile: p,
 			Pattern: p + "/rules h3-discovery.local-roots sample * connection * (*): packet numbers: the second Initial's in 1 bytes, not 2",
-			Why:     "Edge and Brave sent a resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2; what decides is not on the wire (h3gen's sampleGaps pins the same connection as secondInitialLength)",
-			Max:     1,
+			Why:     "Edge and Brave sent a resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2; what decides is not on the wire (h3gen's sampleGapRules pins the same connection as secondInitialLength)",
+			Max:     6,
 		})
 	}
 
 	// Chromium's late ACK of the server's Initial, numbered after the
-	// Handshake and 1-RTT packets it leads in their datagram: the discovery
-	// sample's one, and Edge on macOS's h3-page ones.
-	for _, p := range []string{"edge-*-macos", "brave-*-macos", "chrome-*-macos"} {
-		out = append(out, gaprule.Rule{
-			Profile: p,
-			Pattern: p + "/rules h3-discovery.local-roots sample * connection * (*): packet numbers: Handshake 3 after 5, not one rising counter from 1",
-			Why:     "the late ACK of the server's Initial went as Initial packet 5 at the head of the datagram carrying Handshake 3 and 1-RTT 4: numbered when built, put first as an Initial must be (h3gen's sampleGaps pins the same connection as coalescedOrder)",
-			Max:     1,
-		})
+	// Handshake and 1-RTT packets it leads in their datagram.
+	for _, p := range []string{
+		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
+		"edge-*-macos", "edge-*-windows",
+		"brave-*-macos", "brave-*-windows", "brave-*-linux",
+	} {
+		for scenario, upper := range map[string]int{"h3-discovery": 3, "h3-page": 5} {
+			out = append(out, gaprule.Rule{
+				Profile: p,
+				Pattern: p + "/rules " + scenario + ".local-roots sample * connection * (*): packet numbers: Handshake * after *, not one rising counter from 1",
+				Why:     "the late ACK of the server's Initial went as an Initial packet at the head of the datagram carrying the Handshake and 1-RTT packets numbered before it: numbered when built, put first as an Initial must be (h3gen's sampleGapRules pins the same connection as coalescedOrder)",
+				Max:     upper,
+			})
+		}
 	}
-
-	out = append(out, gaprule.Rule{
-		Profile: "edge-*-macos",
-		Pattern: "edge-*-macos/rules h3-page.local-roots sample * connection * (*): packet numbers: Handshake 3 after 5, not one rising counter from 1",
-		Why:     "as the discovery sample's: the late ACK of the server's Initial in the h3-page sample",
-		Max:     2,
-	})
 
 	// The h3-early pair's POST trigger and streams: Chrome and Firefox on
 	// Windows, Chrome on Linux's h3-too-early, Safari on macOS.

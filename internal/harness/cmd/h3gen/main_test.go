@@ -48,8 +48,8 @@ func TestRegenerateReproducesProfiles(t *testing.T) {
 func TestTokenGapRuleBound(t *testing.T) {
 	set := gaprule.New(nil, sampleGapRules)
 
-	for i := range 9 {
-		key := fmt.Sprintf("chrome-160-linux.h3-discovery.local-roots: sample %d, QUIC connection %d: tokens", i/3+1, i%3+2)
+	for i := range 11 {
+		key := fmt.Sprintf("chrome-160-linux.h3-discovery.local-roots: sample %d, QUIC connection %d: tokens", i/4+1, i%4+2)
 		if _, ok := set.Lookup(key); !ok {
 			t.Fatalf("sampleGaps rules do not pin %q", key)
 		}
@@ -57,9 +57,9 @@ func TestTokenGapRuleBound(t *testing.T) {
 
 	errs := set.Violations([]string{"chrome-160-linux"})
 	if !slices.ContainsFunc(errs, func(err error) bool {
-		return strings.Contains(err.Error(), "more than its 7")
+		return strings.Contains(err.Error(), "more than its 10")
 	}) {
-		t.Fatalf("9 token gaps did not trip Chrome Linux's bound: %v", errs)
+		t.Fatalf("11 token gaps did not trip Chrome Linux's bound: %v", errs)
 	}
 }
 
