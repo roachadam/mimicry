@@ -96,9 +96,11 @@ func goTest(ctx context.Context, p *plan, dir, logFile string, args []string) ([
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
 
 	cmd.Dir = dir
+
 	cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
 
 	out, err := cmd.CombinedOutput()
+
 	appendFile(logFile, fmt.Sprintf("$ (in %s) %s %s\n%s\n", dir, name, strings.Join(args, " "), out))
 
 	return out, err
@@ -160,6 +162,7 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 
 	res.err = nil
 	res.passedAlone = res.rerun
+
 	res.summary += "passed when run again alone: " + strings.Join(res.rerun, ", ") + "\n"
 }
 
