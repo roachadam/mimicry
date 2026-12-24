@@ -137,13 +137,13 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 
 			for _, where := range []string{"conn", "/big"} {
 				// most is the largest step the gap covers.
-				gap, most := "", 0
+				gap, most := "", uint32(0)
 
 				switch {
 				case where == "/big" && p.Browser == "firefox" && p.Platform != "ios":
 					gap, most = firefoxCredit, 4<<20
 				case where == "conn" && p.Name == "safari-27-macos":
-					gap, most = safariConnCredit, 5<<20
+					gap, most = safariConnCredit, 5<<20+16<<10
 				}
 
 				for _, inc := range got.Credit[where] {

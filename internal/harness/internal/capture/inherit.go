@@ -2,7 +2,6 @@ package capture
 
 import (
 	"fmt"
-	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -31,11 +30,6 @@ func Source(p *profile.Spec, scenario string) string {
 func Inherited(p *profile.Spec, scenario string) (string, *Rewriter, error) {
 	source := Source(p, scenario)
 	if source == p.Name {
-		// An in-place refresh keeps the captures of scenarios it cannot
-		// recapture (clicks, proxy credentials, SOCKS4) from the previous
-		// patch version. Rewrite their version tokens to the profile's, as
-		// for an inherited capture; tokens of other major versions (another
-		// client's user agent in the page) stay.
 		return source, newSelfRewriter(p), nil
 	}
 
@@ -177,18 +171,18 @@ func Files(dir string, p *profile.Spec, suffix string) ([]File, error) {
 type Rewriter struct {
 	tokens  *regexp.Regexp
 	replace map[string]string
-	// sameMajor matches this browser's version tokens of the profile's
-	// major version, for a profile's own older captures (in-place refresh).
-	sameMajor *regexp.Regexp
-	majorTo   map[string]string
-	chFrom    string
-	chTo      string
-	uaFrom    string
-	uaTo      string
-	aeFrom    string
-	aeTo      string
-	fromName  string
-	toName    string
+	// patch matches any patch version of the profile's own, patchTo's
+	// (newSelfRewriter).
+	patch    *regexp.Regexp
+	patchTo  string
+	chFrom   string
+	chTo     string
+	uaFrom   string
+	uaTo     string
+	aeFrom   string
+	aeTo     string
+	fromName string
+	toName   string
 }
 
 // versionTokens are the parts of each browser's user agent that carry its
@@ -204,65 +198,28 @@ var versionTokens = map[string][]string{
 	"safari":  {`Version/[0-9][0-9.]*`},
 }
 
-// newSelfRewriter normalizes version tokens of p's own major version (a
-// skipped scenario kept from the previous patch of the same profile).
+// newSelfRewriter returns the Rewriter for a Safari profile's own captures.
+// Its refresh in place keeps those it cannot take again (clicks, proxy
+// credentials) from an earlier patch version: Version/27.0.1 becomes the
+// profile's Version/27.2. Another major version, as another client's in the
+// page, stays. Nil for other browsers, whose refreshes take every scenario.
 func newSelfRewriter(p *profile.Spec) *Rewriter {
 	if p.Browser != "safari" {
 		return nil
 	}
 
-	toUA := headerValue(p, "user-agent")
-	if toUA == "" {
+	to := regexp.MustCompile(versionTokens["safari"][0]).FindString(headerValue(p, "user-agent"))
+
+	major, _, ok := strings.Cut(to, ".")
+	if !ok {
 		return nil
 	}
-
-	targets := map[string]string{}
-	seen := map[string]bool{}
-
-	for _, pattern := range versionTokens[p.Browser] {
-		re := regexp.MustCompile(pattern)
-
-		cur := re.FindString(toUA)
-		if cur == "" {
-			continue
-		}
-
-		// Separate the version token's prefix (Version/, Chrome/, rv:,
-		// Firefox/, Edg/) and its first component. Rewrite only tokens of
-		// the same major version, as an in-place refresh keeps skipped
-		// scenarios from an older patch of this profile; another client's
-		// user agent in a page keeps its version.
-		i := strings.LastIndexAny(cur, "/:")
-		if i < 0 {
-			continue
-		}
-
-		prefix, ver := cur[:i+1], cur[i+1:]
-
-		major, _, hasDot := strings.Cut(ver, ".")
-		if !hasDot || major == "" {
-			continue
-		}
-
-		pat := regexp.QuoteMeta(prefix+major) + `[0-9.]*`
-		if seen[pat] {
-			continue
-		}
-
-		seen[pat] = true
-
-		targets[pat] = cur
-	}
-
-	if len(targets) == 0 {
-		return nil
-	}
-
-	alts := slices.Sorted(maps.Keys(targets))
 
 	return &Rewriter{
-		sameMajor: regexp.MustCompile(strings.Join(alts, "|")),
-		majorTo:   targets,
+		patch:    regexp.MustCompile(regexp.QuoteMeta(major) + `\.[0-9.]+`),
+		patchTo:  to,
+		fromName: p.Name,
+		toName:   p.Name,
 	}
 }
 
@@ -369,16 +326,8 @@ func (r *Rewriter) Value(s string) string {
 		})
 	}
 
-	if r.sameMajor != nil {
-		s = r.sameMajor.ReplaceAllStringFunc(s, func(m string) string {
-			for pat, to := range r.majorTo {
-				if strings.HasPrefix(m, strings.TrimSuffix(pat, `[0-9.]*`)) {
-					return to
-				}
-			}
-
-			return m
-		})
+	if r.patch != nil {
+		s = r.patch.ReplaceAllString(s, r.patchTo)
 	}
 
 	return s
