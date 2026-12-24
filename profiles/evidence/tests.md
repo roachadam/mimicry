@@ -265,7 +265,7 @@ Failed attempts in a row (`brokenAfter`):
 Version Negotiation:
 
 - Firefox answers it with a new connection in v2 at once.
-- It closes that connection with 0x53f8 when the server's transport parameters lack `version_information`.
+- It closes that connection with 0x53f8 (0x11 from 162 on) when the server's transport parameters lack `version_information`.
 - That counts as one failed attempt.
 
 Not modelled:

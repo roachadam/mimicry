@@ -194,8 +194,8 @@ the mechanical import rewrites.
      version is not the one in use or was not offered, or it sent none
      after an upgrade or after a Version Negotiation packet, or (after
      one) Available Versions that would not have led to the same
-     version. The error code is 0x53f8, the draft codepoint Firefox
-     sends (capture h3-vn), not RFC 9368's 0x11 (`errors.go` names it).
+     version. The error code is the profile's: 0x53f8, the draft codepoint
+     Firefox up to 161 sends (capture h3-vn), or RFC 9368's 0x11 (`errors.go` names it).
      A Version Negotiation packet (hook in `conn_recv.go`'s
      `handleVersionNegotiation`) ends a profile client at once with a
      `VersionNegotiationError` carrying its versions (`errors.Is`
