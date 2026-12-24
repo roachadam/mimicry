@@ -872,7 +872,7 @@ function Read-PolicyValues([string]$keyPath, [Microsoft.Win32.RegistryKey]$key) 
         $data = [Convert]::ToBase64String([byte[]]$raw)
       }
       default {
-        [Console]::Out.WriteLine("cannot set aside $keyPath\$v: unsupported registry value type $kind")
+        [Console]::Out.WriteLine("cannot set aside ${keyPath}\${v}: unsupported registry value type ${kind}")
         $script:ok = $false
         return
       }
@@ -883,7 +883,7 @@ function Read-PolicyValues([string]$keyPath, [Microsoft.Win32.RegistryKey]$key) 
   foreach ($child in $key.GetSubKeyNames()) {
     $sub = $key.OpenSubKey($child, $true)
     if ($null -eq $sub) {
-      [Console]::Out.WriteLine("cannot set aside subkey $keyPath\$child: cannot open it")
+      [Console]::Out.WriteLine("cannot set aside subkey ${keyPath}\${child}: cannot open it")
       $script:ok = $false
       return
     }

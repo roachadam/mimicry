@@ -47,16 +47,71 @@ func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error
 		return c.edgeWindows(ctx, w.exact)
 	}
 
+	releases, err := c.edgeReleases(ctx, platform, arch, goos)
+	if err != nil {
+		return nil, err
+	}
+
+	l, err := selectEdgeRelease(releases, w, goos)
+	if err != nil {
+		return nil, err
+	}
+
+	if goos == "windows" {
+		return c.edgeWindows(ctx, l.version)
+	}
+
+	return &Release{
+		Browser: Edge,
+		OS:      goos,
+		Version: l.version,
+		URL:     l.url,
+		SHA256:  l.sha256,
+		Kind:    "pkg",
+	}, nil
+}
+
+// EdgeWindowsVersion is the Edge version Windows should have for want,
+// from Microsoft's release feed alone: the content service's certificate
+// chain is incomplete, and resolving the version needs no installer
+// lookup. An exact want is returned as given; otherwise it is the current
+// stable release the feed lists for Windows.
+func (c *Client) EdgeWindowsVersion(ctx context.Context, want string) (string, error) {
+	w, err := parseWant(want)
+	if err != nil {
+		return "", err
+	}
+
+	if w.exact != "" {
+		return w.exact, nil
+	}
+
+	releases, err := c.edgeReleases(ctx, "Windows", "x64", "windows")
+	if err != nil {
+		return "", fmt.Errorf("%s %s for windows: %w", Edge, w, err)
+	}
+
+	l, err := selectEdgeRelease(releases, w, "windows")
+	if err != nil {
+		return "", fmt.Errorf("%s %s for windows: %w", Edge, w, err)
+	}
+
+	return l.version, nil
+}
+
+type edgeRelease struct {
+	version, url, sha256 string
+}
+
+// edgeReleases are the Edge releases Microsoft's feed lists for platform
+// and arch, newest first.
+func (c *Client) edgeReleases(ctx context.Context, platform, arch, goos string) ([]edgeRelease, error) {
 	var feed edgeProducts
 	if err := c.getJSON(ctx, c.edgeProducts, &feed); err != nil {
 		return nil, err
 	}
 
-	type listed struct {
-		version, url, sha256 string
-	}
-
-	var releases []listed
+	var releases []edgeRelease
 
 	for _, p := range feed {
 		if p.Product != "Stable" {
@@ -68,7 +123,7 @@ func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error
 				continue
 			}
 
-			l := listed{version: r.ProductVersion}
+			l := edgeRelease{version: r.ProductVersion}
 
 			for _, a := range r.Artifacts {
 				if a.ArtifactName == "pkg" && a.HashAlgorithm == "SHA256" {
@@ -85,10 +140,16 @@ func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error
 		}
 	}
 
-	slices.SortFunc(releases, func(a, b listed) int {
+	slices.SortFunc(releases, func(a, b edgeRelease) int {
 		return compareVersions(b.version, a.version)
 	})
 
+	return releases, nil
+}
+
+// selectEdgeRelease picks the release w asks for from releases, or
+// returns the versions the feed listed in its error.
+func selectEdgeRelease(releases []edgeRelease, w want, goos string) (edgeRelease, error) {
 	var versions []string
 
 	for _, l := range releases {
@@ -97,25 +158,14 @@ func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error
 			continue
 		}
 
-		if goos == "windows" {
-			return c.edgeWindows(ctx, l.version)
-		}
-
-		return &Release{
-			Browser: Edge,
-			OS:      goos,
-			Version: l.version,
-			URL:     l.url,
-			SHA256:  l.sha256,
-			Kind:    "pkg",
-		}, nil
+		return l, nil
 	}
 
 	if goos == "windows" && w.major != 0 {
-		return nil, fmt.Errorf("the Edge feed on Windows lists only Microsoft's current stable (%s): name an older build as an exact version (-version edge-windows=%d.0.x.y)", strings.Join(versions, ", "), w.major)
+		return edgeRelease{}, fmt.Errorf("the Edge feed on Windows lists only Microsoft's current stable (%s): name an older build as an exact version (-version edge-windows=%d.0.x.y)", strings.Join(versions, ", "), w.major)
 	}
 
-	return nil, fmt.Errorf("only %s in Microsoft's Edge feed", strings.Join(versions, ", "))
+	return edgeRelease{}, fmt.Errorf("only %s in Microsoft's Edge feed", strings.Join(versions, ", "))
 }
 
 // edgeFile is a file the content service offers for a version.

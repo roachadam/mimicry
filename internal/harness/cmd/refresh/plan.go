@@ -438,12 +438,7 @@ const fetchedBrowsers = "../browsers"
 // resolveEdgeWindows is the Edge version dist would fetch for Windows,
 // without fetching or installing it; tests replace it.
 var resolveEdgeWindows = func(ctx context.Context, want string) (string, error) {
-	rel, err := dist.New().Resolve(ctx, dist.Edge, "windows", want)
-	if err != nil {
-		return "", err
-	}
-
-	return rel.Version, nil
+	return dist.New().EdgeWindowsVersion(ctx, want)
 }
 
 // fetch has the capture tool on m fetch each browser it captures for the
