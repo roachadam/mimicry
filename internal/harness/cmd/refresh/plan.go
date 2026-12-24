@@ -25,6 +25,7 @@ import (
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/platform"
 	"github.com/roachadam/mimicry/profile"
+	"github.com/roachadam/mimicry/profiles"
 )
 
 const (
@@ -732,7 +733,7 @@ func (r *refreshRun) planTarget(p *plan, rep *preflightReport, builtins map[stri
 
 	if p.Installed == "" {
 		if m.iphone {
-			p.Problems = append(p.Problems, fmt.Sprintf("no paired iPhone with %s installed is connected to this Mac (xcrun devicectl list devices; -ios-device picks one by UDID): connect it by cable, unlock it and trust this Mac", browser.IOSApp(p.tool())))
+			p.Problems = append(p.Problems, fmt.Sprintf("no paired iPhone with %s installed is connected to this Mac (xcrun devicectl list devices; -ios-device picks one by UDID), or it does not answer: unlock it, on this Mac's Wi-Fi or connected by cable, and trust this Mac", browser.IOSApp(p.tool())))
 		} else {
 			p.Problems = append(p.Problems, fmt.Sprintf("%s is not installed on %s", p.Browser, m))
 		}
@@ -1067,7 +1068,7 @@ func (r *refreshRun) checkIPhone(p *plan) {
 	p.Manual = append(p.Manual,
 		once,
 		fmt.Sprintf("before capturing: the iPhone on this Mac's Wi-Fi network, Limit IP Address Tracking off for it, and its DNS (Settings > Wi-Fi > (i) > Configure DNS > Manual) %s alone; afterwards, DNS back to Automatic: without the capture tool running the iPhone has no DNS", r.Listen),
-		fmt.Sprintf("while capturing: the iPhone connected by cable, unlocked, Auto-Lock Never, on power and left alone but for the proxy settings; devicectl opens each sample's URL in the phone's own %s, bringing it to the front, and its tabs stay open (close them afterwards)", app),
+		fmt.Sprintf("while capturing: the iPhone paired with this Mac by cable or over Wi-Fi, unlocked, Auto-Lock Never, on power and left alone but for the proxy settings; devicectl opens each sample's URL in the phone's own %s, bringing it to the front, and its tabs stay open (close them afterwards)", app),
 	)
 }
 
@@ -1107,10 +1108,14 @@ func (r *refreshRun) planCaptures(p *plan, rep *preflightReport, cfg config) err
 			})
 		}
 
+	case r.machine(p).iphone && r.Mode == modeQuick && !p.NewPlatform && p.Previous != p.Name:
+		// The fingerprint layer, as elsewhere; the other iPhone captures
+		// are the older version's.
+		set = withMissing(server.IOSQuickScenarios(), p.Previous)
 	case r.machine(p).iphone:
-		// Whatever -mode: the fingerprint layer and the rules checked
-		// against macOS Safari's captures, which the rest is inherited
-		// from (decision 0051).
+		// The fingerprint layer and the rules checked against macOS
+		// Safari's captures, which the rest is inherited from (decision
+		// 0051).
 		set = server.IOSScenarios()
 	case r.Mode == modeQuick && !p.NewPlatform:
 		set = server.QuickScenarios
@@ -1283,6 +1288,31 @@ func (r *refreshRun) planCaptures(p *plan, rep *preflightReport, cfg config) err
 	return nil
 }
 
+// withMissing is quick and the other IOSScenarios that previous, the iPhone
+// profile to inherit from, has no captures of (safari-27-ios: the QUIC
+// failure pair).
+func withMissing(quick []server.Planned, previous string) []server.Planned {
+	prev, err := profiles.ByName(previous)
+	if err != nil {
+		return server.IOSScenarios()
+	}
+
+	for _, s := range server.IOSScenarios() {
+		src := capture.Source(prev.Spec(), s.Scenario.Name)
+
+		files, err := filepath.Glob(filepath.Join(capturesDir, src+"."+s.Scenario.Name+".*"))
+		if err == nil && len(files) > 0 || slices.ContainsFunc(quick, func(q server.Planned) bool {
+			return q.Scenario == s.Scenario
+		}) {
+			continue
+		}
+
+		quick = append(quick, s)
+	}
+
+	return quick
+}
+
 // scenarioFor is the scenario named name: a built-in one or
 // replay-<site> for testdata/pages/<site>.json.
 func scenarioFor(name string) (*server.Scenario, error) {
@@ -1351,7 +1381,7 @@ func estimate(sc *server.Scenario, tool string, samples int) time.Duration {
 // of it, where that profile has captures of it (SOCKS4 was captured from
 // some profiles only). The default scenario is always captured; on iOS a
 // scenario whose macOS captures differ from the iPhone's
-// (Scenario.NotInheritedOnIOS) is not inherited.
+// (Scenario.NotInheritedOnIOS) is inherited from an iPhone's captures only.
 func inherit(p *plan, builtins map[string]*profile.Spec) map[string]string {
 	prev := builtins[p.Previous]
 	if prev == nil {
@@ -1365,23 +1395,12 @@ func inherit(p *plan, builtins map[string]*profile.Spec) map[string]string {
 
 	names := make([]string, 0, len(server.Scenarios))
 	for _, sc := range server.Scenarios {
-		if p.Platform == platformIOS && sc.NotInheritedOnIOS() != "" {
-			continue
-		}
-
 		names = append(names, sc.Name)
 	}
 
 	if replays, err := filepath.Glob(filepath.Join(pagesDir, "*.json")); err == nil {
 		for _, f := range replays {
-			name := "replay-" + strings.TrimSuffix(filepath.Base(f), ".json")
-			if p.Platform == platformIOS {
-				if sc, err := scenarioFor(name); err != nil || sc.NotInheritedOnIOS() != "" {
-					continue
-				}
-			}
-
-			names = append(names, name)
+			names = append(names, "replay-"+strings.TrimSuffix(filepath.Base(f), ".json"))
 		}
 	}
 
@@ -1394,6 +1413,12 @@ func inherit(p *plan, builtins map[string]*profile.Spec) map[string]string {
 		src := capture.Source(prev, name)
 		if src == p.Name {
 			continue
+		}
+
+		if from := builtins[src]; p.Platform == platformIOS && (from == nil || from.Platform != platformIOS) {
+			if sc, err := scenarioFor(name); err != nil || sc.NotInheritedOnIOS() != "" {
+				continue
+			}
 		}
 
 		if files, err := filepath.Glob(filepath.Join(capturesDir, src+"."+name+".*")); err != nil || len(files) == 0 {
@@ -1433,7 +1458,7 @@ func (r *refreshRun) planText() string {
 
 		switch stack := platform.Stack(p.Browser, p.Platform); {
 		case stack != "":
-			fmt.Fprintf(&w, "  %s on %s shares %s's network stack (decision 0051): it captures the %s set whatever -mode, and inherits every other scenario and replay from %s %s's captures\n",
+			fmt.Fprintf(&w, "  %s on %s shares %s's network stack (decision 0051): what the %s set leaves out is inherited from %s %s's captures\n",
 				p.Browser, p.Platform, stack, p.Platform, stack, p.Browser)
 
 		case p.NewPlatform && r.Scenarios == "":

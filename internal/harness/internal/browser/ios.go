@@ -343,15 +343,110 @@ func (s *iosBrowser) launch(ctx context.Context, url string, restart bool) error
 		args = append(args, "--terminate-existing")
 	}
 
+	out, err := devicectl(ctx, append(args, s.app.bundle)...)
+	if err == nil {
+		return nil
+	}
+
+	err = fmt.Errorf("devicectl could not open %s on the iPhone: %w: %s", s.app.title, err, strings.TrimSpace(string(out)))
+	if ready := phoneReady(ctx, s.launchID); !errors.Is(ready, ErrPhoneAway) {
+		// The phone answers, unlocked: it is not the connection.
+		return err
+	}
+
+	return errors.Join(err, awaitPhone(ctx, s.launchID))
+}
+
+// ErrPhoneAway is a page not opened, as far as devicectl tells, because the
+// iPhone was locked or did not answer. Open returns it once the phone is
+// back: the page may have opened after all, so another sample, with a
+// server of its own, is taken rather than the same URL opened again.
+var ErrPhoneAway = errors.New("the iPhone was away")
+
+// devicectl runs xcrun devicectl with args.
+func devicectl(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, devicectlLaunch)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, "xcrun", append(args, s.app.bundle)...).CombinedOutput() //nolint:gosec // a system tool; the device and URL are ours
-	if err != nil {
-		return fmt.Errorf("devicectl could not open %s on the iPhone (connected by cable, unlocked?): %w: %s", s.app.title, err, strings.TrimSpace(string(out)))
+	return exec.CommandContext(ctx, "xcrun", args...).CombinedOutput() //nolint:gosec // a system tool; the device and URL are ours
+}
+
+// phoneReady is why the phone with CoreDevice identifier id cannot open a
+// page now: ErrPhoneAway if it does not answer (off this Mac's Wi-Fi, or
+// asleep) or is locked. nil if it can.
+func phoneReady(ctx context.Context, id string) error {
+	out, err := devicectl(ctx, "devicectl", "device", "info", "lockState", "--device", id, "--timeout", "15", "--quiet", "--json-output", "-")
+
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(err, exec.ErrNotFound):
+		return err
+	case err != nil:
+		return fmt.Errorf("%w: it does not answer: wake it, on this Mac's Wi-Fi or connected by cable", ErrPhoneAway)
+	}
+
+	return lockedPhone(out)
+}
+
+// lockedPhone reads devicectl's lockState answer: ErrPhoneAway if the phone
+// is locked.
+func lockedPhone(out []byte) error {
+	var state struct {
+		Result struct {
+			PasscodeRequired *bool `json:"passcodeRequired"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(out, &state); err != nil {
+		return fmt.Errorf("xcrun devicectl device info lockState: %w", err)
+	}
+
+	switch locked := state.Result.PasscodeRequired; {
+	case locked == nil:
+		return errors.New("xcrun devicectl device info lockState: no passcodeRequired")
+	case *locked:
+		return fmt.Errorf("%w: it is locked: unlock it, and set Auto-Lock to Never", ErrPhoneAway)
 	}
 
 	return nil
+}
+
+// phoneWait is how long a run waits for a phone that is locked or stopped
+// answering, phonePoll how often it looks.
+const (
+	phoneWait = 10 * time.Minute
+	phonePoll = 5 * time.Second
+)
+
+// awaitPhone waits until the phone with CoreDevice identifier id can open a
+// page again, saying what it waits for whenever that changes, and returns
+// ErrPhoneAway; another error if it cannot tell or phoneWait runs out.
+func awaitPhone(ctx context.Context, id string) error {
+	said := ""
+
+	for deadline := time.Now().Add(phoneWait); ; {
+		err := phoneReady(ctx, id)
+
+		switch {
+		case err == nil:
+			return ErrPhoneAway
+		case !errors.Is(err, ErrPhoneAway):
+			return err
+		case time.Now().After(deadline):
+			return fmt.Errorf("waited %s for the iPhone, in vain: %s", phoneWait, err) //nolint:errorlint // not ErrPhoneAway: the sample is not retaken
+		}
+
+		if said != err.Error() {
+			said = err.Error()
+			log.Printf("%s (waiting up to %s)", said, phoneWait)
+		}
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(phonePoll):
+		}
+	}
 }
 
 // IPhoneVersion is the version of the browser name (IOSNames) on the

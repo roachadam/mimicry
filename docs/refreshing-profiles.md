@@ -179,8 +179,8 @@ never installs or updates it.
 | `firefox-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `firefox-<major>-linux`, for `profiles.FirefoxLinux()`; Mozilla's own build; the first one captures the full set |
 | `edge-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `edge-<major>-linux`, for `profiles.EdgeLinux()`; Microsoft's own build from its apt repository; the first one captures the full set |
 | `brave-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `brave-<major>-linux`, for `profiles.BraveLinux()`; Brave's own build from its apt repository; the first one captures the full set |
-| `safari-ios` | the iPhone, served from this Mac (`-listen`) | profiles `safari-<major>-ios`; the iPhone set whatever `-mode`, the rest inherited from macOS Safari |
-| `chrome-ios` | the iPhone, served from this Mac (`-listen`) | profiles `chrome-<major>-ios`; the iPhone set whatever `-mode`; one after the other with `safari-ios` when both are named, never at once |
+| `safari-ios` | the iPhone, served from this Mac (`-listen`) | profiles `safari-<major>-ios`; the iPhone set ([The iPhone](#the-iphone)), the rest inherited from macOS Safari |
+| `chrome-ios` | the iPhone, served from this Mac (`-listen`) | profiles `chrome-<major>-ios`; the iPhone set, or its quick part; one after the other with `safari-ios` when both are named, never at once |
 | `firefox-ios` | the iPhone, served from this Mac (`-listen`) | profiles `firefox-<major>-ios`; as `chrome-ios` |
 
 Edge (`edge`, `edge-windows`, `edge-linux`; profiles `edge-<major>-macos`,
@@ -409,11 +409,13 @@ take about 90 s a sample there.
 ### The iPhone
 
 Safari on iOS is captured from an iPhone (not an iPad, whose Safari sends
-a Mac user agent) connected to this Mac by cable and on the same Wi-Fi
+a Mac user agent) paired with this Mac, by cable or over Wi-Fi, and on the same Wi-Fi
 network ([decision 0051](decisions/0051-ios-safari-over-the-network.md)).
 The capture tool runs here, serving the captures on `-listen` with a DNS
 stub on port 53 for the run, and opens each sample's URL in the phone's
-own Safari through devicectl over USB. Its one-time setup (the capture
+own Safari through devicectl. If the phone locks or stops answering, the
+tool says so, waits up to 10 minutes and goes on; the sample it was on is taken
+again. Its one-time setup (the capture
 CA, Safari's settings) and what each run needs (the phone's DNS pointed
 at this Mac, unlocked, Auto-Lock Never) are in
 [Capturing browsers](capturing/iphone.md#safari-on-an-iphone); the plan lists
@@ -421,8 +423,15 @@ them. Safari's version is the phone's iOS version, which the preflight
 reads with `xcrun devicectl list devices` (`-ios-device <udid>` picks one
 of several iPhones).
 
-Whatever `-mode`, the iPhone captures `server.IOSScenarios`, three
-samples each: the fingerprint layer, the scenarios the generators derive
+A new version of a browser that has an older profile on iOS captures
+`server.IOSQuickScenarios` in quick mode: the fingerprint layer, with no
+proxy to set on the phone. It inherits the iPhone's other captures from the
+older profile. iOS brings the network stack of all three browsers, so after an
+iOS update refresh Safari too, whose profile keeps its name within a major
+version and is captured in full.
+
+In full mode, for a first profile and for one refreshed in place, the iPhone
+captures `server.IOSScenarios`, three samples each: the fingerprint layer, the scenarios the generators derive
 from and the HTTP/3 failure pair (`h3-blackhole`, `h3-broken`; h3gen
 takes their structure, not their timing over Wi-Fi), unattended, then
 `proxy-connect` and `proxy-plain`, for which the capture tool asks

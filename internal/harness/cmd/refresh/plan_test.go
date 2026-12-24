@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 	"github.com/roachadam/mimicry/profiles"
 )
@@ -35,6 +36,71 @@ func TestInheritOnlyCapturedScenarios(t *testing.T) {
 	} {
 		if got[scenario] != want {
 			t.Errorf("capturesFrom[%q] = %q, want %q", scenario, got[scenario], want)
+		}
+	}
+}
+
+// A quick iPhone refresh captures what the older profile lacks too:
+// safari-27-ios has no QUIC failure pair, chrome-157-ios has every one.
+func TestQuickWithMissing(t *testing.T) {
+	t.Chdir("../..") // capturesDir is relative to internal/harness
+
+	quick := server.IOSQuickScenarios()
+
+	for previous, want := range map[string][]string{
+		"chrome-157-ios": nil,
+		"safari-27-ios":  {"h3-blackhole", "h3-broken"},
+	} {
+		var got []string
+		for _, s := range withMissing(slices.Clone(quick), previous)[len(quick):] {
+			got = append(got, s.Scenario.Name)
+		}
+
+		if !slices.Equal(got, want) {
+			t.Errorf("beside the quick set, from %s: %v, want %v", previous, got, want)
+		}
+	}
+}
+
+// On an iPhone, what macOS Safari's captures cannot stand for
+// (Scenario.NotInheritedOnIOS) is inherited from an iPhone's captures only.
+func TestInheritOnIPhone(t *testing.T) {
+	t.Chdir("../..") // capturesDir is relative to internal/harness
+
+	builtins := map[string]*profile.Spec{}
+
+	for _, name := range []string{"chrome-157-ios", "safari-26-macos", "safari-27-macos"} {
+		p, err := profiles.ByName(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		builtins[name] = p.Spec()
+	}
+
+	ios := inherit(&plan{
+		Name:     "chrome-160-ios",
+		Previous: "chrome-157-ios",
+		Platform: platformIOS,
+	}, builtins)
+	mac := inherit(&plan{
+		Name:     "safari-28-ios",
+		Previous: "safari-27-macos",
+		Platform: platformIOS,
+	}, builtins)
+
+	for _, c := range []struct {
+		scenario         string
+		fromIOS, fromMac string
+	}{
+		{"headers-order", "chrome-157-ios", ""},
+		{"kinds-http1", "chrome-157-ios", ""},
+		{"proxy-plain", "chrome-157-ios", "safari-27-macos"},
+		{"urls", "safari-27-macos", "safari-27-macos"},
+	} {
+		if ios[c.scenario] != c.fromIOS || mac[c.scenario] != c.fromMac {
+			t.Errorf("capturesFrom[%q] = %q from chrome-157-ios, %q from safari-27-macos; want %q, %q",
+				c.scenario, ios[c.scenario], mac[c.scenario], c.fromIOS, c.fromMac)
 		}
 	}
 }

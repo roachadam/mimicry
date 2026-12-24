@@ -1,5 +1,7 @@
 package server
 
+import "slices"
+
 // Planned is a scenario a refresh captures (cmd/refresh), with its number
 // of samples.
 type Planned struct {
@@ -126,6 +128,20 @@ func IOSScenarios() []Planned {
 	}
 
 	return out
+}
+
+// IOSQuickScenarios are the QuickScenarios an iPhone takes (those in
+// IOSScenarios), none of them through a proxy: what a quick refresh
+// recaptures where the browser has an older profile on iOS to inherit the
+// other IOSScenarios from.
+func IOSQuickScenarios() []Planned {
+	ios := IOSScenarios()
+
+	return slices.DeleteFunc(slices.Clone(QuickScenarios), func(q Planned) bool {
+		return !slices.ContainsFunc(ios, func(p Planned) bool {
+			return p.Scenario == q.Scenario
+		})
+	})
 }
 
 // scenarioNamed is ScenarioByName for a name Scenarios is known to hold.
