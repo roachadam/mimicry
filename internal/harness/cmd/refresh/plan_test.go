@@ -43,7 +43,8 @@ func TestInheritOnlyCapturedScenarios(t *testing.T) {
 // first there from the browser's macOS one, and the first of a Chromium
 // browser (Edge) from Chrome's on its platform, else on macOS, capturing
 // everything and inheriting nothing (NewPlatform). A browser older than
-// its newest profile, or one with nothing to start from, is a problem.
+// its newest profile is a problem unless -version asked for it, when it
+// starts from the newest older one; one with nothing to start from always is.
 func TestChoosePrevious(t *testing.T) {
 	spec := func(name string) *profile.Spec {
 		parts := strings.Split(name, "-")
@@ -73,6 +74,7 @@ func TestChoosePrevious(t *testing.T) {
 		browser     string
 		platform    string
 		version     int
+		want        string
 		previous    string
 		newPlatform bool
 		problem     string
@@ -93,6 +95,33 @@ func TestChoosePrevious(t *testing.T) {
 			version:  155,
 			previous: "chrome-156-windows",
 			problem:  "older than the newest profile",
+		},
+		{
+			name:     "a gap asked for, from the newest older one",
+			builtins: builtins("chrome-156-windows", "chrome-158-windows", "chrome-159-windows", "chrome-157-macos"),
+			browser:  "chrome",
+			platform: platformWindows,
+			version:  157,
+			want:     "157",
+			previous: "chrome-156-windows",
+		},
+		{
+			name:     "asked for, older than every profile",
+			builtins: builtins("chrome-158-windows", "chrome-159-windows"),
+			browser:  "chrome",
+			platform: platformWindows,
+			version:  155,
+			want:     "155.0.1.2",
+			problem:  "inherits captures from older versions only",
+		},
+		{
+			name:     "asked for, newer than the newest",
+			builtins: chrome,
+			browser:  "chrome",
+			platform: platformMacOS,
+			version:  158,
+			want:     "158",
+			previous: "chrome-156-macos",
 		},
 		{
 			name:        "first on a platform, from macOS",
@@ -177,6 +206,7 @@ func TestChoosePrevious(t *testing.T) {
 			p := &plan{
 				Browser:   c.browser,
 				Platform:  c.platform,
+				Want:      c.want,
 				Installed: strconv.Itoa(c.version) + ".0.1.2",
 				Version:   strconv.Itoa(c.version),
 				Name:      c.browser + "-" + strconv.Itoa(c.version) + "-" + c.platform,
