@@ -14,13 +14,13 @@ import (
 )
 
 // deriveHTTP3 derives the http3 section, Headers aside, from every
-// connection that completed its handshake, but those pinned "http3":
-// closed before their control stream reached the server, they show
-// nothing of it.
+// connection that completed its handshake, but Firefox's side connections
+// closed before their control stream reached the server and those pinned
+// "http3" for the same: they show nothing of it.
 func deriveHTTP3(s *captureSet) (*profile.HTTP3, error) {
 	e := &collector{}
 	done := slices.DeleteFunc(s.done(), func(c *conn) bool {
-		return controlStream(c) == nil && s.gap(c, "http3")
+		return controlStream(c) == nil && (c.side || s.gap(c, "http3"))
 	})
 
 	if len(done) == 0 {
@@ -37,7 +37,9 @@ func deriveHTTP3(s *captureSet) (*profile.HTTP3, error) {
 	h.EarlyRequestFirst = earlyRequestFirst(done, e)
 	h.RequestsAfterConfirmed = requestsAfterConfirmed(done, e)
 	h.QPACK = qpackRules(done, e)
-	h.PriorityUpdate = priorityUpdate(s, done, e)
+	h.PriorityUpdateAfterHeaders, h.PriorityUpdateCompact = priorityUpdateForm(done, e)
+	h.PriorityUpdateEarly = priorityUpdateEarly(done, e)
+	h.PriorityUpdate = priorityUpdate(s, done, h, e)
 	h.FirstDataFrame, h.MaxDataFrame = dataFrames(done, e)
 	h.Discovery = discovery(s, e)
 
@@ -637,13 +639,141 @@ func huffman(done []*conn, e *collector) profile.HuffmanRule {
 	return profile.HuffmanShorter
 }
 
+// priorityUpdates are the PRIORITY_UPDATE frames of c's control stream, by
+// request stream.
+func priorityUpdates(c *conn) map[uint64]quictrace.H3Frame {
+	updates := map[uint64]quictrace.H3Frame{}
+
+	if cs := controlStream(c); cs != nil {
+		for _, f := range cs.Frames {
+			if f.Type == quictrace.FrameH3PriorityUpdateRequest && f.ID != nil {
+				updates[*f.ID] = f
+			}
+		}
+	}
+
+	return updates
+}
+
+// priorityUpdateForm derives where PRIORITY_UPDATEs go and how their values
+// are written: in every packet that starts a request with one and carries
+// control stream data, that data follows the request's (after) or leads it;
+// and every value whose header has a space after a comma drops it (compact)
+// or keeps it.
+func priorityUpdateForm(done []*conn, e *collector) (after, compact bool) {
+	var follows, leads, drops, keeps int
+
+	for _, c := range done {
+		updates := priorityUpdates(c)
+		if len(updates) == 0 {
+			continue
+		}
+
+		stream := controlStream(c).ID
+		started := map[uint64]bool{}
+
+		for _, pk := range c.packets() {
+			control, request := -1, -1
+
+			for i, f := range pk.p.Frames {
+				if f.Type != quictrace.FrameStream || f.Stream == nil {
+					continue
+				}
+
+				if *f.Stream == stream {
+					control = i
+				} else if _, ok := updates[*f.Stream]; ok && !started[*f.Stream] {
+					started[*f.Stream] = true
+					request = i
+				}
+			}
+
+			switch {
+			case control < 0 || request < 0:
+			case control > request:
+				follows++
+			default:
+				leads++
+			}
+		}
+
+		for _, q := range c.c.H3.Requests {
+			u, ok := updates[q.Stream]
+			value := priorityOf(q)
+
+			switch {
+			case !ok || !strings.Contains(value, ", "):
+			case u.Priority == value:
+				keeps++
+			case u.Priority == strings.ReplaceAll(value, ", ", ","):
+				drops++
+			}
+		}
+
+		if follows > 0 && leads > 0 {
+			e.add(c, "control stream data after the request in %d packets, before it in %d", follows, leads)
+
+			break
+		}
+
+		if drops > 0 && keeps > 0 {
+			e.add(c, "PRIORITY_UPDATE values without the header's space in %d requests, with it in %d", drops, keeps)
+
+			break
+		}
+	}
+
+	return follows > 0, drops > 0
+}
+
+// earlyRequest reports whether q's stream started in a 0-RTT packet of c.
+func earlyRequest(c *conn, q quictrace.H3Request) bool {
+	for _, pk := range c.packets() {
+		if slices.ContainsFunc(pk.p.Frames, func(f quictrace.Frame) bool {
+			return f.Type == quictrace.FrameStream && f.Stream != nil && *f.Stream == q.Stream
+		}) {
+			return pk.p.Type == quictrace.Packet0RTT
+		}
+	}
+
+	return false
+}
+
+// priorityUpdateEarly is the one PRIORITY_UPDATE value every 0-RTT request
+// without a priority header got, or "" if none got one.
+func priorityUpdateEarly(done []*conn, e *collector) string {
+	value, first := "", true
+
+	for _, c := range done {
+		updates := priorityUpdates(c)
+
+		for _, q := range c.c.H3.Requests {
+			if hasPriority(q) || !earlyRequest(c, q) {
+				continue
+			}
+
+			got := updates[q.Stream].Priority
+			if first {
+				value, first = got, false
+			}
+
+			if got != value {
+				e.add(c, "%s: PRIORITY_UPDATE %q for a 0-RTT request without a priority header, another's %q", q.Path, got, value)
+			}
+		}
+	}
+
+	return value
+}
+
 // priorityUpdate: each request with a priority header gets a matching
-// PRIORITY_UPDATE no later than its HEADERS (unless sampleGaps pins
-// "priorityUpdate <path>"), or no connection sends any; a connection that
+// PRIORITY_UPDATE in h's form (priorityUpdateForm, priorityUpdateEarly), no
+// later than its HEADERS unless h's follow them, or sampleGaps pins
+// "priorityUpdate <path>"; or no connection sends any; a connection that
 // differs from most is pinned ("priorityUpdate"). A connection that sent
 // neither a request with a priority header nor a PRIORITY_UPDATE measures
 // nothing and is left out.
-func priorityUpdate(s *captureSet, done []*conn, e *collector) bool {
+func priorityUpdate(s *captureSet, done []*conn, h *profile.HTTP3, e *collector) bool {
 	var (
 		vs    []bool
 		conns []*conn
@@ -657,14 +787,7 @@ func priorityUpdate(s *captureSet, done []*conn, e *collector) bool {
 			continue
 		}
 
-		updates := map[uint64]quictrace.H3Frame{}
-
-		for _, f := range cs.Frames {
-			if f.Type == quictrace.FrameH3PriorityUpdateRequest && f.ID != nil {
-				updates[*f.ID] = f
-			}
-		}
-
+		updates := priorityUpdates(c)
 		if len(updates) == 0 {
 			if !slices.ContainsFunc(c.c.H3.Requests, hasPriority) {
 				continue
@@ -683,22 +806,27 @@ func priorityUpdate(s *captureSet, done []*conn, e *collector) bool {
 		matched := 0
 
 		for _, q := range c.c.H3.Requests {
-			value, ok := "", false
-			for _, f := range q.Section.Fields {
-				if f.Name == "priority" {
-					value, ok = f.Value, true
-				}
+			value, ok := priorityOf(q), hasPriority(q)
+			want := value
+
+			if h.PriorityUpdateCompact {
+				want = strings.ReplaceAll(value, ", ", ",")
 			}
 
 			u, has := updates[q.Stream]
+			late := u.Millis > q.Millis && !h.PriorityUpdateAfterHeaders
+
 			switch {
+			case !ok && has && earlyRequest(c, q):
+				// priorityUpdateEarly checked its value.
+				matched++
 			case ok != has:
 				e.add(c, "%s: priority header %v, PRIORITY_UPDATE %v", q.Path, ok, has)
-			case ok && u.Priority == value && u.Millis > q.Millis && s.gap(c, "priorityUpdate "+q.Path):
+			case ok && u.Priority == want && late && s.gap(c, "priorityUpdate "+q.Path):
 				matched++
-			case ok && u.Priority == value && u.Millis > q.Millis:
+			case ok && u.Priority == want && late:
 				e.addPin(c, "priorityUpdate "+q.Path, "%s: PRIORITY_UPDATE %q at %d ms for priority %q at %d ms", q.Path, u.Priority, u.Millis, value, q.Millis)
-			case ok && (u.Priority != value || u.Millis > q.Millis):
+			case ok && (u.Priority != want || late):
 				e.add(c, "%s: PRIORITY_UPDATE %q at %d ms for priority %q at %d ms", q.Path, u.Priority, u.Millis, value, q.Millis)
 			case ok:
 				matched++
@@ -711,6 +839,17 @@ func priorityUpdate(s *captureSet, done []*conn, e *collector) bool {
 	}
 
 	return majority(s, vs, conns, "priorityUpdate", e)
+}
+
+// priorityOf is q's priority header value, "" without one.
+func priorityOf(q quictrace.H3Request) string {
+	for _, f := range q.Section.Fields {
+		if f.Name == "priority" {
+			return f.Value
+		}
+	}
+
+	return ""
 }
 
 // hasPriority reports whether q carried a priority header.

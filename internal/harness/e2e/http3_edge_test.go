@@ -387,26 +387,6 @@ var h3EdgeGaps = func() map[string]string {
 
 	gaps["firefox-159-windows/h3-resume-table edge TCP www.h3-a.test declined"] = "as firefox-158-windows's on h3-too-early: Firefox on Windows opened a TCP connection to the host and closed it before any request (1 per sample, 3 of 3); no profile field holds when Firefox opens these"
 
-	// Firefox on Linux's side connections on the h3-streams-blocked page,
-	// in every sample: each one's start, close and trigger time, and its
-	// trigger where the samples agree (the 3rd to 6th's differ, as does
-	// whether the 7th resumed: not compared).
-	const firefoxSide = "as firefox-159-macos's and firefox-159-windows's short-lived side connections (h3gen's sampleGaps; EVIDENCE.md, Not covered): in every Linux sample of this page (3 of 3) Firefox opened 6 QUIC connections beside the page's, none carrying a request, each within 4 ms of one of the page's fetches (fetch1.so, two in each burst, last.so; the first resumed with 0-RTT) and closed by Firefox 1–13 ms after it started (H3_NO_ERROR); mimicry opens none. firefox-158's captures of the page, which the macOS and Windows 159 profiles inherit, have none"
-	for i := 2; i <= 7; i++ {
-		k := fmt.Sprintf("firefox-159-linux/h3-streams-blocked edge QUIC www.h3-a.test #%d", i)
-
-		gaps[k+" closed by"] = firefoxSide
-		gaps[k+" after its trigger ms"] = firefoxSide
-
-		if i < 7 {
-			gaps[k] = firefoxSide
-		}
-	}
-
-	gaps["firefox-159-linux/h3-streams-blocked edge QUIC www.h3-a.test #2 trigger"] = firefoxSide
-	gaps["firefox-159-linux/h3-streams-blocked edge QUIC www.h3-a.test #7 trigger"] = firefoxSide
-	gaps["firefox-159-linux/h3-streams-blocked edge QUIC www.h3-a.test #2 encoder stream"] = firefoxSide
-
 	// Safari's OPTIONS fetch: the h3-early pages make one, its kinds
 	// captures none.
 	for _, name := range []string{"safari-26-macos", "safari-27-macos"} {

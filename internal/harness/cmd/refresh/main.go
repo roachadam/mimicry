@@ -228,13 +228,17 @@ func run() (retErr error) {
 
 		defer func() { retErr = joinLockError(r, retErr) }()
 
-		if err := r.lockWindows(ctx); err != nil {
-			return err
-		}
+		// Only realcheck needs the browsers' machines; without it a run
+		// derives and tests beside another run's captures.
+		if cfg.realcheck && !cfg.deriveOnly {
+			if err := r.lockWindows(ctx); err != nil {
+				return err
+			}
 
-		defer func() { _ = r.unlockWindows(ctx) }()
-		defer r.cleanWindows(ctx)
-		defer r.cleanMacs(ctx)
+			defer func() { _ = r.unlockWindows(ctx) }()
+			defer r.cleanWindows(ctx)
+			defer r.cleanMacs(ctx)
+		}
 
 		if err := r.checkCaptured(); err != nil {
 			return err

@@ -136,15 +136,15 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 			}
 
 			for _, where := range []string{"conn", "/big"} {
-				gap := creditGaps[capture.Source(p, capture.DefaultScenario)+" "+where]
-				outside := false
+				gap := ""
+				if where == "/big" && p.Browser == "firefox" && p.Platform != "ios" {
+					gap = firefoxCredit
+				}
 
 				for _, inc := range got.Credit[where] {
 					if inc+frame >= low[where] && inc <= high[where]+frame {
 						continue
 					}
-
-					outside = true
 
 					if gap == "" {
 						t.Errorf("%s credit increment %d, outside the browser's %d..%d (± one frame)", where, inc, low[where], high[where])
@@ -152,21 +152,11 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 						t.Logf("known gap: %s credit increment %d, outside the browser's %d..%d: %s", where, inc, low[where], high[where], gap)
 					}
 				}
-
-				if gap != "" && !outside {
-					t.Errorf("known gap %q no longer appears", gap)
-				}
 			}
 		})
 	}
 }
 
-// creditGaps are credit increments mimicry sends outside the browser's
-// range, by "<profile> <where>" (the profile that took the capture), with
-// why: logged, not failed. A listed gap that no longer appears fails.
-var creditGaps = map[string]string{
-	"firefox-158-windows /big": "Firefox returns /big's stream credit as the page reads it: its largest increment was 3.56 MB in 3 Windows samples (with 16–557 KB steps between), while 2 of 3 macOS samples of the same Firefox sent 4 MiB, mimicry's step; how fast the page reads is the machine's, not a rule",
-	"firefox-159-macos /big":   "as firefox-158-windows's: Firefox returns /big's stream credit as the page reads it; its largest increment was 2.36 MB in 3 macOS samples of Firefox 159 (Firefox 158 on macOS: 4 MiB in 2 of 3), mimicry's step 4 MiB; how fast the page reads is the machine's, not a rule",
-	"firefox-159-windows /big": "as firefox-158-windows's: its largest increment was 2.67 MB in 3 Windows samples of Firefox 159, mimicry's step 4 MiB",
-	"firefox-159-linux /big":   "as firefox-158-windows's: its largest increment was 3.16 MB in 3 Linux samples of Firefox 159 (2.90 and 0.80 MB in the other two, each followed by 16–492 KB steps), mimicry's step 4 MiB",
-}
+// firefoxCredit is desktop Firefox's /big credit, which may exceed the
+// browser's samples' largest step or not.
+const firefoxCredit = "Firefox returns /big's stream credit as the page reads it: its largest increment was 4 MiB, mimicry's step, in 2 of 3 macOS samples of Firefox 158, and 2.36 to 3.95 MB in those of other versions and platforms, with 16-557 KB steps between; how fast the page reads is the machine's, not a rule"

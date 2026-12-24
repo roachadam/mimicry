@@ -25,6 +25,7 @@ import (
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/h2trace"
+	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/harness/internal/testprofiles"
 	"github.com/roachadam/mimicry/profile"
@@ -112,8 +113,25 @@ func loadPages(t testing.TB, p *profile.Spec, scenario, rest string) ([]*capture
 
 	rw.Pages(pages)
 	capture.UnfarblePages(p.Browser, pages)
+	dropSideConnections(p, pages)
 
 	return pages, nil
+}
+
+// dropSideConnections leaves out the pages' QUIC connections mimicry has no
+// counterpart of (capture.SideConnection).
+func dropSideConnections(p *profile.Spec, pages []*capture.Page) {
+	for _, page := range pages {
+		kept := make([]*quictrace.Conn, 0, len(page.QUIC))
+
+		for _, q := range page.QUIC {
+			if !capture.SideConnection(p, page, q) {
+				kept = append(kept, q)
+			}
+		}
+
+		page.QUIC = kept
+	}
 }
 
 // loadH2Traces reads p's HTTP/2 traces of scenario, rewritten to p's version
@@ -155,6 +173,8 @@ func loadSamples[T any](t *testing.T, p *profile.Spec, scenario, rest string) []
 
 		pages, err = capture.LoadPages(path)
 		if err == nil {
+			dropSideConnections(p, pages)
+
 			data, err = json.Marshal(pages)
 		}
 	} else {

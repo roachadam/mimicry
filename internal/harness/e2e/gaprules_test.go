@@ -49,7 +49,7 @@ func h3FamilyRules() []gaprule.Rule {
 		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
 		"edge-*-macos", "edge-*-windows",
 		"brave-*-macos", "brave-*-windows", "brave-*-linux",
-		"firefox-*-macos", "firefox-*-linux",
+		"firefox-*-macos", "firefox-*-windows", "firefox-*-linux",
 		"safari-*-macos",
 	} {
 		out = append(out,
@@ -250,18 +250,6 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 			Max:     1,
 		},
 		gaprule.Rule{
-			Profile: "firefox-*-windows",
-			Pattern: "firefox-*-windows/h3-*early edge QUIC www.h3-a.test #6 trigger",
-			Why:     "Firefox on Windows made the pair's POST 4 ms after its GET: the POST went in 1-RTT after the Finished; mimicry's replay makes both in the same millisecond and which is the later trigger is this process's scheduling",
-			Max:     1,
-		},
-		gaprule.Rule{
-			Profile: "firefox-*-windows",
-			Pattern: "firefox-*-windows/h3-*early edge request /h3/pair-post.so streams",
-			Why:     "as the trigger: mimicry's replay makes both in the same millisecond, so its POST is held for the handshake and goes with the Finished, and which is the later trigger is this process's scheduling",
-			Max:     1,
-		},
-		gaprule.Rule{
 			Profile: "chrome-*-linux",
 			Pattern: "chrome-*-linux/h3-too-early edge QUIC www.h3-a.test #6 trigger",
 			Why:     "as chrome-156-windows's: Chrome on Linux made the pair's POST 4–5 ms after its GET, so the GET is the trigger and the POST went in 1-RTT or held for the Finished; mimicry's replay makes both in the same millisecond (this process's scheduling)",
@@ -303,8 +291,41 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 		)
 	}
 
-	// Which of h3-resume-table's pair starts Firefox's resumed connection.
+	// Firefox's first side connection to a host takes its session, so the
+	// page's later connections start fresh where mimicry's resume.
 	for _, platform := range desktopPlatforms {
+		p := "firefox-*-" + platform
+		for _, key := range []string{
+			"transport /h3/after-goaway.so", "transport /h3/after-idle.so", "transport /done",
+			"TCP www.h3-a.test #2 goaway", "connection 0-RTT", "connection 0-RTT packets", "connection resumed",
+			"packets sends STREAM", "HTTP/3 requests", "HTTP/3 /h3/after-idle.so PRIORITY_UPDATE",
+		} {
+			out = append(out, gaprule.Rule{Profile: p, Pattern: p + "/h3-discovery " + key, Why: firefoxSideFresh, Max: 1})
+		}
+
+		// The fetch after the server's close is on the raced TCP connection
+		// in mimicry, so nothing of it is on the QUIC one.
+		out = append(out, gaprule.Rule{Profile: p, Pattern: p + "/h3-discovery HTTP/3 /h3/after-goaway.so *", Why: firefoxSideFresh, Max: 8})
+	}
+
+	// The h3-early and h3-resume-table pages' pairs on Firefox: which of the
+	// two requests starts the resumed connection, and which flight the
+	// second shares.
+	for _, platform := range desktopPlatforms {
+		p := "firefox-*-" + platform
+		for _, key := range []string{
+			"/h3-*early edge QUIC www.h3-a.test #6 trigger",
+			"/h3-*early edge request /h3/pair-post.so streams",
+			"/h3-resume-table edge request /h3/pair-b.so streams",
+		} {
+			out = append(out, gaprule.Rule{
+				Profile: p,
+				Pattern: p + key,
+				Why:     "Firefox made the pair's second request 0-4 ms after its first, so it went after the Finished; mimicry's replay makes both in the same millisecond, so which is the later trigger, and which flight the second shares, is this process's scheduling",
+				Max:     1,
+			})
+		}
+
 		out = append(out, gaprule.Rule{
 			Profile: "firefox-*-" + platform,
 			Pattern: "firefox-*-" + platform + "/h3-resume-table edge QUIC www.h3-a.test #5 trigger",

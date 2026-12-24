@@ -1,17 +1,36 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 )
 
-// sampleGapRules are the recurring per-connection sampleGaps pins of
-// Chromium browsers (Chrome, Edge and Brave), independent of the browser
-// version. Each rule names one browser, desktop platform and capture
+// sampleGapRules are the recurring per-connection sampleGaps pins,
+// independent of the browser version: chromiumGapRules and firefoxGapRules.
+var sampleGapRules = slices.Concat(chromiumGapRules(), firefoxGapRules())
+
+// firefoxGapRules are Firefox's, on every desktop platform.
+func firefoxGapRules() []gaprule.Rule {
+	const ackWhy = "Firefox's resumed handshake acknowledged the server's Initial before its Finished: timing, as Chrome's ackInitial"
+
+	platforms := []string{"firefox-*-macos", "firefox-*-windows", "firefox-*-linux"}
+	out := make([]gaprule.Rule, 0, len(platforms))
+
+	for _, p := range platforms {
+		out = append(out,
+			gaprule.Rule{Profile: p, Pattern: p + ".h3-*.local-roots: sample *, QUIC connection *: resumedAckBeforeFinished", Why: ackWhy, Max: 4},
+		)
+	}
+
+	return out
+}
+
+// chromiumGapRules are those of Chrome, Edge and Brave. Each rule names one browser, desktop platform and capture
 // scenario. The gaps are Chromium's, and which browser and platform shows
 // one in a given run is chance, so they share their bounds.
-var sampleGapRules = func() []gaprule.Rule {
+func chromiumGapRules() []gaprule.Rule {
 	const (
 		ackWhy      = "quiche acknowledges the server's Initial only if it arrives before it drops its Initial keys (timing)"
 		beforeWhy   = "a consequence of a late Initial ACK on a full handshake"
@@ -79,4 +98,4 @@ var sampleGapRules = func() []gaprule.Rule {
 	}
 
 	return out
-}()
+}

@@ -1176,9 +1176,8 @@ func (c *Conn) start(ctx context.Context, hd head, end, mayEarly bool) (s *quic.
 	}
 
 	pu := c.h3.PriorityUpdate && hd.priority != ""
-	if pu && opened {
-		_, _ = c.control.Write(priorityUpdate(id, hd.priority))
-		_ = c.control.Flush()
+	if pu && opened && !c.h3.PriorityUpdateAfterHeaders {
+		c.writePriorityUpdate(id, hd.priority)
 	}
 
 	if c.h3.QPACK.InsertsFirst {
@@ -1202,11 +1201,13 @@ func (c *Conn) start(ctx context.Context, hd head, end, mayEarly bool) (s *quic.
 
 	if !opened {
 		c.openStreams()
+	}
 
-		if pu {
-			_, _ = c.control.Write(priorityUpdate(id, hd.priority))
-			_ = c.control.Flush()
-		}
+	switch {
+	case pu && (!opened || c.h3.PriorityUpdateAfterHeaders):
+		c.writePriorityUpdate(id, hd.priority)
+	case early && hd.priority == "" && c.h3.PriorityUpdateEarly != "":
+		c.writePriorityUpdate(id, c.h3.PriorityUpdateEarly)
 	}
 
 	if !c.h3.QPACK.InsertsFirst {
@@ -1233,6 +1234,17 @@ func (c *Conn) start(ctx context.Context, hd head, end, mayEarly bool) (s *quic.
 	}
 
 	return s, early, nil
+}
+
+// writePriorityUpdate sends the PRIORITY_UPDATE for request stream id, of
+// priority v, on the control stream.
+func (c *Conn) writePriorityUpdate(id uint64, v string) {
+	if c.h3.PriorityUpdateCompact {
+		v = strings.ReplaceAll(v, ", ", ",")
+	}
+
+	_, _ = c.control.Write(priorityUpdate(id, v))
+	_ = c.control.Flush()
 }
 
 // awaitHandshake holds a request the profile does not send in 0-RTT

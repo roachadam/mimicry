@@ -1015,8 +1015,7 @@ func mapEach[S, T any](in []S, f func(S) T) []T {
 // labels it): the feature is not compared. A listed gap that no longer
 // appears fails.
 var h3Gaps = map[string]string{
-	"firefox-159-windows/h3-discovery transport /h3/after-goaway.so":                                                                             "in 2 of 3 samples Firefox's burst of side connections (h3gen's sampleGaps) left no TCP race after the server's close and this fetch went on a fresh QUIC connection; in the third, as in all of firefox-158-windows's, on the raced TCP connection (#3, behind the unused opening connection); mimicry races as the profile says, on TCP #2",
-	"safari-27-macos/h3-page TCP www.h3-a.test #2 goaway":                                                                                        "not the page's traffic: a second TCP connection repeating GET /h3/kinds.so with another user agent (Mac OS X 10_11_1), no referer and sec-fetch-site none, another system client (report http3-2026-10-25, section 4)",
+	"safari-27-macos/h3-page TCP www.h3-a.test #2 goaway": "not the page's traffic: a second TCP connection repeating GET /h3/kinds.so with another user agent (Mac OS X 10_11_1), no referer and sec-fetch-site none, another system client (report http3-2026-10-25, section 4)",
 	"firefox-159-ios/rules h3-page sample 1 connection 1 (www.h3-a.test): padding: datagram 3 carries an Initial packet in 1038 bytes, not 1200": "the iPhone's Initial probe (iosProbes): the server's first flight reached Firefox over Wi-Fi too late, so 35 ms in it resent its ClientHello as a 1038-byte unpadded datagram and a 1200-byte one; every other Initial of its h3-discovery and h3-page samples is 1200 bytes (h3gen's sampleGaps pins the same datagram)",
 	// Safari's kinds over HTTP/3 are measured for fetch() only.
 }
@@ -1041,6 +1040,10 @@ const echEarlySpare = "Chrome opened its second connection to www.ech.test 4-46 
 // noWidth is Chrome's Width gap on the client-hints page (h3Gaps), Edge's
 // too: its header list is otherwise the browser's (compareHintRequests).
 const noWidth = "Chrome sent width and sec-ch-width (the image's layout width from its sizes, 100 on macOS, 50 on Windows and Linux; 3 of 3 samples each; Edge on macOS 100, 3 of 3) on the <img srcset sizes> of an origin that opted in; mimicry has no sizes or layout width, so sends neither, and the rest of the header list is Chrome's"
+
+// firefoxSideFresh is the gap Firefox's side connections leave
+// (capture.SideConnection; h3GapRules).
+const firefoxSideFresh = "in every sample with Firefox's side connections the first took the host's session ticket, so after the server's close Firefox raced no TCP and dialled a fresh QUIC connection, and after the idle one more, neither resumed; mimicry opens no side connections, so it races TCP and resumes, as Firefox does in the samples without them"
 
 // firefoxFont is Firefox's FontFace gap (h3Gaps), on macOS, Windows and Linux.
 const firefoxFont = "FontFace loads are no request kind of mimicry's (the kinds test skips them too): its Font kind is a stylesheet's @font-face load, which Firefox sends with accept-encoding identity"

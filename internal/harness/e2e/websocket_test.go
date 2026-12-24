@@ -21,6 +21,7 @@ import (
 	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/diff"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/h2trace"
 	"github.com/roachadam/mimicry/internal/harness/internal/proxy"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
@@ -99,9 +100,17 @@ func runWebSocketScenario(t *testing.T, name string, sc *server.Scenario, browse
 	got, seen := runWebSocketPage(t, s, sockets, steps)
 	for _, st := range sockets {
 		t.Run(st.Label, func(t *testing.T) {
-			gap, ok := webSocketEndGaps[p.Name+"/"+sc.Name+" "+st.Label]
+			source := capture.Source(p, sc.Name)
+			label := "/" + sc.Name + " " + st.Label
+
+			gap, ok := webSocketEndGaps[p.Name+label]
+			if !ok && source == "firefox-158-macos" && p.Name != source {
+				// Every later Firefox that inherits these, as 159.
+				gap, ok = webSocketEndGaps["firefox-159-macos"+label]
+			}
+
 			if !ok {
-				gap = webSocketEndGaps[capture.Source(p, sc.Name)+"/"+sc.Name+" "+st.Label]
+				gap = webSocketEndGap(source + label)
 			}
 
 			checkSocket(t, p, st, steps, got, want, seen[st.Label], gap)
@@ -583,10 +592,7 @@ func checkSocket(t *testing.T, p *profile.Spec, st server.WebSocketStep, steps [
 // with why: endProblems' findings are logged, not failed. A listed gap
 // that no longer appears fails.
 var webSocketEndGaps = map[string]string{
-	"firefox-158-windows/websocket-h2 cs-protocols":        "Firefox on Windows put this cross-site socket on an HTTP/2 connection of its own (no top-level-site partition in mimicry) and ended its stream with RST_STREAM CANCEL 1.0 s after the close handshake (every sample), its other HTTP/2 sockets never (the server ended them at 3 s); no profile field holds a stream end that depends on the connection, so closeH2 stays unmeasured and mimicry leaves the stream to the server",
-	"firefox-159-macos/websocket-h2 cs-protocols":          "as firefox-158-windows's, now also on macOS (Firefox 159): its own HTTP/2 connection and RST_STREAM CANCEL 1.0 s after the close handshake, the other HTTP/2 sockets ended by the server at 3 s",
-	"firefox-159-windows/websocket-h2 cs-protocols":        "as firefox-158-windows's (Firefox 159, 1 sample)",
-	"firefox-159-linux/websocket-h2 cs-protocols":          "as firefox-158-windows's, now also on Linux (Firefox 159, 3 of 3 samples): its own HTTP/2 connection and RST_STREAM CANCEL 1.0 s after the close handshake, the other 11 HTTP/2 sockets ended by the server at 3 s",
+	"firefox-161-windows/websocket-h2 so-basic":            "in its one sample Firefox also ended this socket's stream, the page's first, with RST_STREAM CANCEL 1.0 s after the close handshake, as it does its cross-site one's (firefoxCrossSiteEnd); Firefox 159, 160 and 162 on Windows left it to the server, as they do the other same-site ones",
 	"firefox-159-macos/proxy-websocket px-h1":              firefox159ProxyEnd,
 	"firefox-159-macos/proxy-websocket px-h1-again":        firefox159ProxyEnd,
 	"firefox-159-macos/proxy-websocket px-plain":           firefox159ProxyEnd,
@@ -595,6 +601,25 @@ var webSocketEndGaps = map[string]string{
 	"firefox-159-macos/proxy-websocket-auth px-plain":      firefox159ProxyEnd,
 	"firefox-159-macos/proxy-websocket-socks5 px-h1":       firefox159ProxyEnd,
 	"firefox-159-macos/proxy-websocket-socks5 px-h1-again": firefox159ProxyEnd,
+}
+
+// firefoxCrossSiteEnd is every desktop Firefox's cross-site socket over
+// HTTP/2 (webSocketEndGaps), but Firefox 158's on macOS, whose capture
+// recorded no transport end.
+const firefoxCrossSiteEnd = "Firefox puts this cross-site socket on an HTTP/2 connection of its own (no top-level-site partition in mimicry) and ends its stream with RST_STREAM CANCEL 1.0 s after the close handshake, its other HTTP/2 sockets never (the server ends them at 3 s); no profile field holds a stream end that depends on the connection, so closeH2 stays the others'"
+
+// webSocketEndGap is why the socket at key ends unlike the browser's:
+// webSocketEndGaps, or the cross-site one of any Firefox; "" if it does not.
+func webSocketEndGap(key string) string {
+	if gap, ok := webSocketEndGaps[key]; ok {
+		return gap
+	}
+
+	if gaprule.Match("firefox-*/websocket-h2 cs-protocols", key) && !strings.HasPrefix(key, "firefox-158-macos/") && !gaprule.Match("firefox-*-ios/*", key) {
+		return firefoxCrossSiteEnd
+	}
+
+	return ""
 }
 
 // firefox159ProxyEnd: firefox-159-macos inherits its proxied sockets from
