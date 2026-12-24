@@ -1603,10 +1603,10 @@ func sampleContext(reqs []*request, sample int) (*profile.Context, error) {
 
 	corsSO := find("image-cors.so")
 	fetchSO, omitSO := find("fetch.so"), find("fetch-omit.so")
-	frameCS, scriptCS := find("iframe.cs"), find("script.cs")
+	frameCS, scriptCS, fetchCS := find("iframe.cs"), find("script.cs"), find("fetch.cs")
 	cssFont := find("font-css.so")
 
-	if corsSO == nil || fetchSO == nil || omitSO == nil || frameCS == nil || scriptCS == nil || cssFont == nil {
+	if corsSO == nil || fetchSO == nil || omitSO == nil || frameCS == nil || scriptCS == nil || fetchCS == nil || cssFont == nil {
 		return nil, errors.New("the captures lack the requests that show it")
 	}
 
@@ -1616,7 +1616,10 @@ func sampleContext(reqs []*request, sample int) (*profile.Context, error) {
 
 	c.StylesheetReferrer = strings.HasSuffix(ref, "/k/style-fonts.so")
 	c.AnonymousConnections = omitSO.conn != fetchSO.conn
-	c.FrameConnections = frameCS.conn != scriptCS.conn
+	// Firefox may open two connections to the host and move every request to
+	// the second from some point on: the frame's is its own only if neither
+	// the script before it nor the fetch after it went there.
+	c.FrameConnections = frameCS.conn != scriptCS.conn && frameCS.conn != fetchCS.conn
 
 	sent := func(label string) bool {
 		return slices.ContainsFunc(reqs, func(r *request) bool {

@@ -12,13 +12,15 @@ import (
 // one of the QUIC connections desktop Firefox opens beside those carrying a
 // page's requests, one for nearly every request: in some samples captured by
 // November 2026, and in every one of December 24, 2026, of 158 on Linux as
-// of 160 to 162. So the version does not decide it. It carries no request, and Firefox closes it
-// itself (H3_NO_ERROR) 1 to 13 ms after opening it, often before its last
-// NEW_CONNECTION_ID or its control stream left. The first to a host takes
-// its session ticket and token, so later connections to the host in the
-// sample start fresh. The one beside the page's last request may still be in
-// its first flight when the sample ends (cutOff). What opens them is not
-// captured, and mimicry opens none.
+// of 160 to 162. So the version does not decide it. It carries no request,
+// and Firefox closes it itself (H3_NO_ERROR) 1 to 13 ms after opening it,
+// often before its last NEW_CONNECTION_ID or its control stream left. The
+// first to a host takes its session ticket and token, so later connections
+// to the host in the sample start fresh. The one beside the page's last
+// request may still be in its first flight when the sample ends (cutOff).
+// Firefox's Happy Eyeballs opens them (network.http.happy_eyeballs_enabled:
+// none with it off); mimicry opens none, and the capture tool turns it off
+// where the session matters (decision 0072).
 func SideConnection(p *profile.Spec, page *Page, q *quictrace.Conn) bool {
 	if p.Browser != "firefox" || p.Platform == "ios" {
 		return false

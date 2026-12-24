@@ -122,6 +122,10 @@ var resumeCountGaps = map[string]resumeCount{
 		mimicry: "www.kinds-a.test 5/2, static.kinds-a.test 2/1, h1.kinds-a.test 5/1",
 		why:     "Firefox's unused opening connection (unusedOpenings) made a full handshake too, so it held two single-use TLS 1.2 tickets for the page's host where mimicry holds one, and one more of its connections there resumed (every sample; macOS's 5/2 is mimicry's)",
 	},
+	"firefox-158-linux/resume-tls12": {
+		mimicry: "www.kinds-a.test 5/2, static.kinds-a.test 2/1, h1.kinds-a.test 5/1",
+		why:     "Firefox resumed 2 of its 5 parallel HTTP/1.1 connections to h1.kinds-a.test (every sample): one more opened after the first one's ticket came, which is timing (as clientCertH1Resumes)",
+	},
 }
 
 // resumedX25519Reuse reports whether the browser's resumed ClientHellos

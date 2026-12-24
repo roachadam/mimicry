@@ -138,6 +138,10 @@ func (b *Browser) Conditions(t Target) []string {
 		)
 
 	case b.Name == "firefox":
+		if t.withoutHappyEyeballs() {
+			conditions = append(conditions, "network.http.happy_eyeballs_enabled=false: Firefox's Happy Eyeballs opens and drops a QUIC connection beside nearly every request, using up the host's session (decision 0072)")
+		}
+
 		return append(conditions,
 			`network.http.http3.disable_when_third_party_roots_found=false: Firefox abandons an HTTP/3 connection whose certificate chain ends at a root that is not built in (Http3Session::Authenticated), as the capture CA's, trusted through security.enterprise_roots.enabled`,
 		)

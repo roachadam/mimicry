@@ -1,0 +1,551 @@
+[
+  [
+    {
+      "kind": "connect",
+      "conn": 8,
+      "status": 407,
+      "target": "www.kinds-a.test:44181",
+      "lines": [
+        "CONNECT www.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:44181"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 8,
+      "status": 200,
+      "target": "www.kinds-a.test:44181",
+      "lines": [
+        "CONNECT www.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 14,
+      "status": 200,
+      "target": "www.kinds-a.test:44181",
+      "lines": [
+        "CONNECT www.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 25,
+      "status": 200,
+      "target": "www.kinds-a.test:44181",
+      "lines": [
+        "CONNECT www.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 43,
+      "status": 200,
+      "target": "www.kinds-a.test:44181",
+      "lines": [
+        "CONNECT www.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 57,
+      "status": 200,
+      "target": "static.kinds-a.test:44181",
+      "lines": [
+        "CONNECT static.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: static.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 75,
+      "status": 200,
+      "target": "static.kinds-a.test:44181",
+      "lines": [
+        "CONNECT static.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: static.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 76,
+      "status": 200,
+      "target": "h1.kinds-a.test:44181",
+      "lines": [
+        "CONNECT h1.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 77,
+      "status": 200,
+      "target": "h1.kinds-a.test:44181",
+      "lines": [
+        "CONNECT h1.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 78,
+      "status": 200,
+      "target": "h1.kinds-a.test:44181",
+      "lines": [
+        "CONNECT h1.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 79,
+      "status": 200,
+      "target": "h1.kinds-a.test:44181",
+      "lines": [
+        "CONNECT h1.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 80,
+      "status": 200,
+      "target": "h1.kinds-a.test:44181",
+      "lines": [
+        "CONNECT h1.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 81,
+      "status": 200,
+      "target": "www.kinds-a.test:44181",
+      "lines": [
+        "CONNECT www.kinds-a.test:44181 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:44181",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 9,
+      "status": 407,
+      "target": "www.kinds-a.test:38949",
+      "lines": [
+        "CONNECT www.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:38949"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 9,
+      "status": 200,
+      "target": "www.kinds-a.test:38949",
+      "lines": [
+        "CONNECT www.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 15,
+      "status": 200,
+      "target": "www.kinds-a.test:38949",
+      "lines": [
+        "CONNECT www.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 27,
+      "status": 200,
+      "target": "www.kinds-a.test:38949",
+      "lines": [
+        "CONNECT www.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 45,
+      "status": 200,
+      "target": "www.kinds-a.test:38949",
+      "lines": [
+        "CONNECT www.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 58,
+      "status": 200,
+      "target": "static.kinds-a.test:38949",
+      "lines": [
+        "CONNECT static.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: static.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 75,
+      "status": 200,
+      "target": "static.kinds-a.test:38949",
+      "lines": [
+        "CONNECT static.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: static.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 76,
+      "status": 200,
+      "target": "h1.kinds-a.test:38949",
+      "lines": [
+        "CONNECT h1.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 77,
+      "status": 200,
+      "target": "h1.kinds-a.test:38949",
+      "lines": [
+        "CONNECT h1.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 78,
+      "status": 200,
+      "target": "h1.kinds-a.test:38949",
+      "lines": [
+        "CONNECT h1.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 79,
+      "status": 200,
+      "target": "h1.kinds-a.test:38949",
+      "lines": [
+        "CONNECT h1.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 80,
+      "status": 200,
+      "target": "h1.kinds-a.test:38949",
+      "lines": [
+        "CONNECT h1.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 81,
+      "status": 200,
+      "target": "www.kinds-a.test:38949",
+      "lines": [
+        "CONNECT www.kinds-a.test:38949 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:38949",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 8,
+      "status": 407,
+      "target": "www.kinds-a.test:34121",
+      "lines": [
+        "CONNECT www.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:34121"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 8,
+      "status": 200,
+      "target": "www.kinds-a.test:34121",
+      "lines": [
+        "CONNECT www.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 15,
+      "status": 200,
+      "target": "www.kinds-a.test:34121",
+      "lines": [
+        "CONNECT www.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 27,
+      "status": 200,
+      "target": "www.kinds-a.test:34121",
+      "lines": [
+        "CONNECT www.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 46,
+      "status": 200,
+      "target": "www.kinds-a.test:34121",
+      "lines": [
+        "CONNECT www.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 57,
+      "status": 200,
+      "target": "static.kinds-a.test:34121",
+      "lines": [
+        "CONNECT static.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: static.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 73,
+      "status": 200,
+      "target": "static.kinds-a.test:34121",
+      "lines": [
+        "CONNECT static.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: static.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 74,
+      "status": 200,
+      "target": "h1.kinds-a.test:34121",
+      "lines": [
+        "CONNECT h1.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 75,
+      "status": 200,
+      "target": "h1.kinds-a.test:34121",
+      "lines": [
+        "CONNECT h1.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 76,
+      "status": 200,
+      "target": "h1.kinds-a.test:34121",
+      "lines": [
+        "CONNECT h1.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 77,
+      "status": 200,
+      "target": "h1.kinds-a.test:34121",
+      "lines": [
+        "CONNECT h1.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 78,
+      "status": 200,
+      "target": "h1.kinds-a.test:34121",
+      "lines": [
+        "CONNECT h1.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 79,
+      "status": 200,
+      "target": "www.kinds-a.test:34121",
+      "lines": [
+        "CONNECT www.kinds-a.test:34121 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.kinds-a.test:34121",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    }
+  ]
+]

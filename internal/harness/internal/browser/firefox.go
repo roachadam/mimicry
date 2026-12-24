@@ -32,6 +32,10 @@ func firefoxProfile(dir string, t Target, headless bool) ([]string, error) {
 	prefs := []string{
 		`user_pref("network.dns.localDomains", "` + strings.Join(local, ",") + `");`,
 		`user_pref("network.dns.disableIPv6", true);`,
+		// Its check for a login page at startup closes every open connection
+		// (nsHttpConnectionMgr's shift-reload cleanup): from 160 on that hit
+		// the page's, seconds in, through a SOCKS proxy.
+		`user_pref("network.captive-portal-service.enabled", false);`,
 		`user_pref("browser.shell.checkDefaultBrowser", false);`,
 		`user_pref("browser.startup.homepage_override.mstone", "ignore");`,
 		`user_pref("browser.aboutwelcome.enabled", false);`,
@@ -44,6 +48,10 @@ func firefoxProfile(dir string, t Target, headless bool) ([]string, error) {
 
 	if t.H3LocalRoots {
 		prefs = append(prefs, `user_pref("network.http.http3.disable_when_third_party_roots_found", false);`)
+	}
+
+	if t.withoutHappyEyeballs() {
+		prefs = append(prefs, `user_pref("network.http.happy_eyeballs_enabled", false);`)
 	}
 
 	if t.Resolve && runtime.GOOS != "darwin" {
@@ -169,4 +177,19 @@ func firefoxPAC(proxy string) string {
 	script := "function FindProxyForURL(url, host) { return '" + proxy + "'; }"
 
 	return "data:application/x-ns-proxy-autoconfig," + url.PathEscape(script)
+}
+
+// withoutHappyEyeballs reports whether Firefox goes to t with its Happy
+// Eyeballs off. It races a QUIC connection beside nearly every request and
+// drops it (capture.SideConnection), which uses up the session that the
+// connections these pages measure would resume. It also decides the
+// PRIORITY_UPDATE of a 0-RTT request (from 162 on), so every other page has
+// it on, as Firefox does (decision 0072).
+func (t Target) withoutHappyEyeballs() bool {
+	switch t.Scenario {
+	case "h3-early", "h3-too-early", "h3-resume-table", "h3-broken", "h3-streams-blocked", "h3-v2", "h3-vn":
+		return t.H3LocalRoots
+	default:
+		return false
+	}
 }

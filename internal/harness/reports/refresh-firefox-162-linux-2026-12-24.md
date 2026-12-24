@@ -1,6 +1,6 @@
 # Refresh of firefox-162-linux, 2026-12-24
 
-firefox 162.0.2 on the Linux machine (WSL2 on the Windows PC), quick mode: new profile, copied from firefox-159-linux. Made by `go run ./cmd/refresh` (staging `.refresh/p162`).
+firefox 162.0.2 on the Linux machine (WSL2 on the Windows PC), full mode: refreshed in place. Made by `go run ./cmd/refresh` (staging `.refresh/20261224-111001-21993`).
 
 ## Captures
 
@@ -10,132 +10,118 @@ User agent: `Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/16
 
 | Scenario | Samples | Measured | Estimated |
 |---|---|---|---|
-| page | 3 | 4s | 42s |
-| http1 | 1 | 1s | 14s |
-| kinds | 1 | 3s | 26s |
-| kinds-http1 | 1 | 3s | 26s |
-| kinds-plain | 1 | 3s | 26s |
-| websocket | 1 | 3s | 2m6s |
-| websocket-h2 | 1 | 4s | 2m6s |
+| page | 3 | 3s | 42s |
+| set-cookie | 3 | 3s | 42s |
+| large-settings | 3 | 3s | 42s |
+| small-limits | 3 | 3s | 42s |
+| huge-table | 3 | 3s | 42s |
+| explicit-table | 3 | 3s | 42s |
+| slow-idle | 3 | 1m20s | 1m48s |
+| http1 | 3 | 3s | 42s |
+| http1-upload | 3 | 5s | 42s |
+| h2-upload | 3 | 3s | 42s |
+| proxy-connect | 3 | 3s | 42s |
+| proxy-socks5 | 3 | 3s | 42s |
+| proxy-socks4 | 3 | 3s | 42s |
+| proxy-socks4a | 3 | 3s | 42s |
+| proxy-plain | 3 | 3s | 42s |
+| proxy-auth | 3 | 13s | 1m18s |
+| proxy-plain-auth | 3 | 4s | 42s |
+| proxy-https | 3 | 4s | 42s |
+| proxy-https-h1 | 3 | 3s | 42s |
+| proxy-https-auth | 3 | 13s | 1m18s |
+| proxy-https-h1-auth | 3 | 13s | 1m18s |
+| kinds | 3 | 9s | 1m18s |
+| kinds-http1 | 3 | 9s | 1m18s |
+| kinds-plain | 3 | 9s | 1m18s |
+| cors | 3 | 21s | 1m48s |
+| cookies | 3 | 4s | 2m18s |
+| resume | 3 | 12s | 1m18s |
+| resume-tls12 | 3 | 12s | 1m18s |
+| cookies-edge | 3 | 4s | 1m48s |
+| cors-edge | 3 | 4s | 1m18s |
+| cors-edge-cookies | 3 | 4s | 1m18s |
+| connections | 3 | 13s | 1m3s |
+| headers-order | 3 | 4s | 1m33s |
+| cookies-edge2 | 3 | 4s | 1m48s |
+| redirects2 | 3 | 37s | 2m33s |
+| redirects2-cookies | 3 | 37s | 2m33s |
+| nav-redirect-so | 3 | 3s | 48s |
+| nav-redirect-ss | 3 | 3s | 48s |
+| nav-redirect-cs | 3 | 3s | 48s |
+| nav-redirect-http | 3 | 3s | 48s |
+| nav-redirect-page | 3 | 5s | 1m18s |
+| nav-redirect-form | 3 | 10s | 3m18s |
+| nav-redirect-click | 3 | 22s | 6m18s |
+| nav-redirect-so-cookies | 3 | 3s | 48s |
+| nav-redirect-ss-cookies | 3 | 3s | 48s |
+| nav-redirect-cs-cookies | 3 | 3s | 48s |
+| nav-redirect-http-cookies | 3 | 3s | 48s |
+| nav-redirect-page-cookies | 3 | 5s | 1m18s |
+| nav-redirect-form-cookies | 3 | 10s | 3m18s |
+| nav-redirect-click-cookies | 3 | 21s | 6m18s |
+| websocket | 3 | 9s | 6m18s |
+| websocket-h2 | 3 | 15s | 6m18s |
+| proxy-websocket | 3 | 14s | 3m18s |
+| proxy-websocket-auth | 3 | 14s | 3m18s |
+| proxy-websocket-socks5 | 3 | 12s | 3m18s |
 | h3-discovery | 3 | 2m33s | 3m33s |
 | h3-page | 3 | 27s | 1m48s |
+| h3-blackhole | 3 | 2m33s | 3m18s |
 | hrr | 3 | 8s | 1m3s |
 | ech | 3 | 9s | 1m18s |
+| urls | 3 | 20s | 4m48s |
+| client-cert-ec | 3 | 12s | 9m18s |
+| client-cert-rsa | 3 | 12s | 9m18s |
+| client-cert-ec-tls12 | 3 | 12s | 9m18s |
+| client-cert-rsa-tls12 | 3 | 12s | 9m18s |
+| replay-github.com | 3 | 40s | 40s |
+| replay-nike.com | 3 | 1m12s | 1m11s |
+| replay-nytimes.com | 3 | 1m19s | 1m18s |
+| replay-ticketmaster.com | 3 | 1m17s | 1m16s |
+| replay-walmart.com | 3 | 1m13s | 1m13s |
+| replay-zillow.com | 3 | 59s | 59s |
 | h3-discovery.local-roots | 3 | 2m33s | 3m33s |
 | h3-page.local-roots | 3 | 27s | 1m48s |
+| h3-broken.local-roots | 3 | 3m39s | 4m33s |
+| h3-v2.local-roots | 3 | 2m12s | 2m48s |
+| h3-vn.local-roots | 3 | 1m6s | 1m48s |
+| h3-download.local-roots | 3 | 41s | 2m33s |
+| h3-early.local-roots | 3 | 2m25s | 3m48s |
+| h3-too-early.local-roots | 3 | 2m26s | 3m48s |
+| h3-resume-table.local-roots | 3 | 1m44s | 2m33s |
+| h3-streams-blocked.local-roots | 3 | 27s | 1m18s |
+| bodiless.local-roots | 3 | 17s | 1m18s |
 | ech-h3.local-roots | 3 | 8s | 1m3s |
-| client-hints.local-roots | 3 | 57s | 3m18s |
-| redirects2 | 3 | not captured | 2m33s |
-| redirects2-cookies | 3 | not captured | 2m33s |
-| headers-order | 3 | not captured | 1m33s |
-| cors | 3 | not captured | 1m48s |
-| cors-edge | 3 | not captured | 1m18s |
-| cors-edge-cookies | 3 | not captured | 1m18s |
-| proxy-plain | 3 | not captured | 42s |
-| proxy-websocket | 1 | not captured | 1m6s |
-| proxy-websocket-auth | 1 | not captured | 1m6s |
-| proxy-websocket-socks5 | 1 | not captured | 1m6s |
-| bodiless.local-roots | 3 | not captured | 1m18s |
-| total | | 7m52s | 40m11s |
+| client-hints.local-roots | 3 | 56s | 3m18s |
+| total | | 42m3s | 3h6m35s |
 
-Wall time of the capture run (launches, copies and checks included): 7m59s.
+Wall time of the capture run (launches, copies and checks included): 42m12s.
 
 ## Inherited scenarios
 
-Checked against these profiles' captures, version tokens rewritten (`capturesFrom`, decision 0035):
+None: the profile is checked against its own captures only.
 
-- client-cert-ec: firefox-159-linux
-- client-cert-ec-tls12: firefox-159-linux
-- client-cert-rsa: firefox-159-linux
-- client-cert-rsa-tls12: firefox-159-linux
-- connections: firefox-159-linux
-- cookies: firefox-159-linux
-- cookies-edge: firefox-159-linux
-- cookies-edge2: firefox-159-linux
-- explicit-table: firefox-159-linux
-- h2-upload: firefox-159-linux
-- h3-blackhole: firefox-159-linux
-- h3-broken: firefox-159-linux
-- h3-download: firefox-159-linux
-- h3-early: firefox-159-linux
-- h3-resume-table: firefox-159-linux
-- h3-streams-blocked: firefox-159-linux
-- h3-too-early: firefox-159-linux
-- h3-v2: firefox-159-linux
-- h3-vn: firefox-159-linux
-- http1-upload: firefox-159-linux
-- huge-table: firefox-159-linux
-- large-settings: firefox-159-linux
-- nav-redirect-click: firefox-159-linux
-- nav-redirect-click-cookies: firefox-159-linux
-- nav-redirect-cs: firefox-159-linux
-- nav-redirect-cs-cookies: firefox-159-linux
-- nav-redirect-form: firefox-159-linux
-- nav-redirect-form-cookies: firefox-159-linux
-- nav-redirect-http: firefox-159-linux
-- nav-redirect-http-cookies: firefox-159-linux
-- nav-redirect-page: firefox-159-linux
-- nav-redirect-page-cookies: firefox-159-linux
-- nav-redirect-so: firefox-159-linux
-- nav-redirect-so-cookies: firefox-159-linux
-- nav-redirect-ss: firefox-159-linux
-- nav-redirect-ss-cookies: firefox-159-linux
-- proxy-auth: firefox-159-linux
-- proxy-connect: firefox-159-linux
-- proxy-https: firefox-159-linux
-- proxy-https-auth: firefox-159-linux
-- proxy-https-h1: firefox-159-linux
-- proxy-https-h1-auth: firefox-159-linux
-- proxy-plain-auth: firefox-159-linux
-- proxy-socks4: firefox-159-linux
-- proxy-socks4a: firefox-159-linux
-- proxy-socks5: firefox-159-linux
-- replay-github.com: firefox-159-linux
-- replay-nike.com: firefox-159-linux
-- replay-nytimes.com: firefox-159-linux
-- replay-ticketmaster.com: firefox-159-linux
-- replay-walmart.com: firefox-159-linux
-- replay-zillow.com: firefox-159-linux
-- resume: firefox-159-linux
-- resume-tls12: firefox-159-linux
-- set-cookie: firefox-159-linux
-- slow-idle: firefox-159-linux
-- small-limits: firefox-159-linux
-- urls: firefox-159-linux
-
-## Changes from firefox-159-linux
+## Changes from firefox-162-linux
 
 Version strings and the navigation's accept-encoding, rewritten in the previous profile before comparing (`capture.NewRewriter`):
 
-- user-agent: `Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0` → `Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0`
+- user-agent: `Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0` → `Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0`
 - accept-encoding: `gzip, deflate, br, zstd` → `gzip, deflate, br, zstd`
 
 Lists the browser shuffles on every connection (the QUIC transport parameters, their shuffled versions) are compared as sets.
 
 ### Name, version, inheritance
 
-- `capturesFrom`: (none) → `{"client-cert-ec":"firefox-159-linux","client-cert-ec-tls12":"firefox-159-linux","client-cert-rsa":"firefox-159-linux","client-cert-rsa-tls12":"firefox-159-linux","connections":"firefox-159-linux","cookies":"firefox-159-linux","cookies-edge":"firefox-159-linux","cookies-edge2":"firefox-159-linux","e…`
-- `name`: `"firefox-159-linux"` → `"firefox-162-linux"`
-- `version`: `"159"` → `"162"`
+No change.
 
 ### From the new captures (cmd/refresh: tls base, http2 preface, headers, http1.headers)
 
-- `tls.realEch.altSvcIgnored`: (none) → `true`
+No change.
 
 ### Generated (hellogen: the hello's shape, tls.websocketH1, tls.quic, tls.helloRetry, tls.x25519Reuse, tls.trailingDotSni, tls.clientAuth, http2.openingRecords, http2.goawayReply, http1.uploadRecords; h3gen: quic, http3; kindsgen: kinds, context, variants, emptyBody, clientHints, urls, http3 headers and priorities)
 
-- `http3.firstDataFrame`: `32238` → `32253`
-- `http3.priorityUpdate`: (none) → `true`
-- `http3.priorityUpdateAfterHeaders`: (none) → `true`
-- `http3.priorityUpdateCompact`: (none) → `true`
-- `http3.priorityUpdateEarly`: (none) → `"u=4"`
-- `kinds.fetch.headers[14].value`: `"u=4"` → (none)
-- `kinds.fetch.high.priority`: (none) → `"u=2"`
-- `kinds.fetch.http1[16].value`: `"u=4"` → (none)
-- `kinds.fetch.low.priority`: `"u=5"` → `"u=4"`
-- `kinds.fetch.variants[20].http1[8].value`: `"u=4"` → (none)
-- `kinds.fetch.variants[23].http1[9].value`: `"u=4"` → (none)
-- `kinds.fetch.variants[27].http1[8].value`: `"u=4"` → (none)
+No change.
 
 ### Hand-written, copied from the previous profile
 
@@ -147,9 +133,9 @@ No firefox profile beyond the newest 5 supported ones; none deprecated.
 
 ## Verification
 
-Tests: not run.
+Tests (`MIMICRY_PROFILES=firefox-162-linux go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)`, 3m35s): passed. Output: `.refresh/20261224-111001-21993/firefox-linux/tests.log`.
 
-realcheck (`realcheck -browsers firefox -profiles firefox-162-linux (on the Linux machine (WSL2 on the Windows PC))`, 1m20s): ran. Output: `.refresh/p162/firefox-linux/realcheck/compare.md`.
+realcheck (`realcheck -browsers firefox -profiles firefox-162-linux (on the Linux machine (WSL2 on the Windows PC))`, 1m25s): ran. Output: `.refresh/20261224-111001-21993/firefox-linux/realcheck/compare.md`.
 
 ```
 # Echo endpoints: browser vs mimicry
@@ -158,11 +144,11 @@ realcheck (`realcheck -browsers firefox -profiles firefox-162-linux (on the Linu
 
 | Endpoint | Browser proto (tries) | mimicry proto (tries) | Fields | Same | Random by design | Differ | One side only |
 |---|---|---|---|---|---|---|---|
-| peet | h2 (1) | h2 (1) | 56 | 54 | 0 | 2 | 0 |
+| peet | h2 (1) | h2 (1) | 56 | 56 | 0 | 0 | 0 |
 | browserleaks-tls |  (1) |  (1) | 11 | 11 | 0 | 0 | 0 |
 | browserleaks-h2 |  (1) |  (1) | 22 | 22 | 0 | 0 | 0 |
 | impersonate-h2 | h2 (1) | h2 (1) | 49 | 48 | 1 | 0 | 0 |
-| impersonate-h3 | h3 (2) | h3 (2) | 48 | 45 | 3 | 0 | 0 |
+| impersonate-h3 | h3 (2) | h3 (2) | 48 | 44 | 4 | 0 | 0 |
 
 | Field | Browser | mimicry | |
 |---|---|---|---|
@@ -180,18 +166,16 @@ realcheck (`realcheck -browsers firefox -profiles firefox-162-linux (on the Linu
 
 Random by design (the browser's value among the profile's choices):
 
-- GREASE ECH cipher suite, one of 0x0001/0x0001, 0x0001/0x0003: impersonate-h2 ext ECH cipher suite
+- GREASE ECH cipher suite, one of 0x0001/0x0001, 0x0001/0x0003: impersonate-h2 ext ECH cipher suite, impersonate-h3 ext ECH cipher suite
 - random first packet number: impersonate-h3 quic.initial_packet_number
 - extension order, shuffled per connection: impersonate-h3 tls.ja3.text, impersonate-h3 tls.ja3.hash
 
 Differences:
 
-- peet `tcpip.p0f` (differs): browser `4:45+?:0:1240:64480,10:mss,sok,ts,nop,ws:df,id+:0`, mimicry `4:41+?:0:1240:64480,10:mss,sok,ts,nop,ws:df,id+:0`
-- peet `tcpip.tcp_syn.ttl` (differs): browser `45`, mimicry `41`
+- none
 ```
 
 ## To do by hand
 
 - Review the changes above; a hand-written section copied from the previous profile is unverified until the e2e tests pass against its inherited or new captures.
 - `profiles/evidence/`: add the profile's notes to `profiles.md` (its column, or whose column to read, with inherited rows marked as decision 0035 says), and an entry in `gaps.md` for any new gap pinned.
-- Gap tables keyed by profile name (generators' `sampleGaps`, the e2e tests' gap maps) apply to inherited scenarios through `capturesFrom`; a scenario recaptured for this version needs its own entry if the oddity recurs.

@@ -84,9 +84,11 @@ var clientCertPreconnects = map[string][]string{
 // mimicry does not make (profiles/evidence/gaps.md). They are left
 // out of the browser's samples.
 var clientCertSpeculative = map[string]bool{
+	"firefox-158-linux":   true,
 	"firefox-159-macos":   true,
 	"firefox-159-windows": true,
 	"firefox-159-linux":   true,
+	"firefox-162-linux":   true,
 }
 
 // clientCertH1Resumes are the captures, "<source>/<scenario>", whose every
