@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -12,8 +13,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf16"
 
@@ -778,37 +781,81 @@ ConvertTo-Json -InputObject @($out) -Compress`
 }
 
 // lockRefreshScript is the PowerShell that holds a Windows PC's refresh
-// lock: a file handle opened for read/write sharing read only so this run
-// can verify ownership, and held until the keeper's stdin reaches EOF (this
-// run's release, or its ssh connection closing when it is killed). A second
-// run's attempt to open the same file read/write with no sharing fails with
-// BUSY. The lock file names the owner run directory ($d).
-func (m *machine) lockRefreshScript() string {
-	return m.psDir() + `$ErrorActionPreference = 'Stop'
+// lock. The lock file names the owner run directory ($d), is opened for
+// read/write sharing read only so this run can verify ownership, and a
+// second run's open fails with BUSY. The keeper exits when its stdin sends
+// EOF (this run's release, or its ssh connection closing when it is killed),
+// when the owner-scoped heartbeat file disappears (release), or after two
+// minutes without a heartbeat (a crashed run whose ssh connection lingers).
+func (m *machine) lockRefreshScript(ownerMeta string) string {
+	return m.psDir() + fmt.Sprintf("$ownerMeta = %s\n", psQuote(ownerMeta)) + `$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $d
 $lock = Join-Path $root '.refresh.lock'
+$beat = Join-Path $root ('.refresh-heartbeat-' + (Split-Path -Leaf $d))
 try {
   New-Item -ItemType Directory -Force -Path $root | Out-Null
   $stream = [System.IO.File]::Open($lock, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::Read)
 } catch {
-  [Console]::Out.WriteLine("BUSY another refresh holds the lock $lock")
+  $age = -1
+  try {
+    $s = [System.IO.File]::Open($lock, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $r = New-Object System.IO.StreamReader($s)
+    $owner = $r.ReadToEnd().Trim()
+    $r.Close(); $s.Close()
+    $parts = $owner -split '\|', 2
+    $runDir = $parts[0]
+    $meta = ''
+    if ($parts.Length -gt 1) { $meta = $parts[1] }
+    if ($runDir) {
+      $ob = Join-Path $root ('.refresh-heartbeat-' + (Split-Path -Leaf $runDir))
+      if (Test-Path -LiteralPath $ob) { $age = ((Get-Date).ToUniversalTime() - [System.IO.File]::GetLastWriteTimeUtc($ob)).TotalSeconds }
+    }
+  } catch { }
+  [Console]::Out.WriteLine("BUSY age=$age owner=$meta beat=$(Split-Path -Leaf $runDir) another refresh holds the lock $lock")
   [Console]::Out.Flush()
   exit 3
 }
 try {
-  $bytes = ([System.Text.UTF8Encoding]::new($false)).GetBytes($d)
+  $bytes = ([System.Text.UTF8Encoding]::new($false)).GetBytes($d + '|' + $ownerMeta)
   $stream.SetLength(0)
   $stream.Write($bytes, 0, $bytes.Length)
   $stream.Flush($true)
+  [System.IO.File]::WriteAllText($beat, (Get-Date).ToUniversalTime().ToString('o'))
   [Console]::Out.WriteLine("LOCKED")
   [Console]::Out.Flush()
   $in = [Console]::OpenStandardInput()
-  $buf = New-Object byte[] 256
-  while ($in.Read($buf, 0, $buf.Length) -gt 0) { }
+  $buf = New-Object byte[] 64
+  $task = $in.ReadAsync($buf, 0, $buf.Length)
+  while ($true) {
+    if ($task.Wait(1000)) {
+      $n = $task.Result
+      if ($n -le 0) { break }
+      $task = $in.ReadAsync($buf, 0, $buf.Length)
+    }
+    if (-not (Test-Path -LiteralPath $beat)) { break }
+    $age = ((Get-Date).ToUniversalTime() - [System.IO.File]::GetLastWriteTimeUtc($beat)).TotalSeconds
+    if ($age -gt 120) { break }
+  }
 } finally {
   $stream.Close()
 }
 `
+}
+
+// heartbeatScript keeps this run's owner-scoped lock heartbeat fresh.
+func (m *machine) heartbeatScript() string {
+	return m.psDir() + `[System.IO.File]::WriteAllText((Join-Path (Split-Path -Parent $d) ('.refresh-heartbeat-' + (Split-Path -Leaf $d))), (Get-Date).ToUniversalTime().ToString('o'))`
+}
+
+// releaseHeartbeatScript removes only this run's owner-scoped heartbeat.
+func (m *machine) releaseHeartbeatScript() string {
+	return m.psDir() + `Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $d) ('.refresh-heartbeat-' + (Split-Path -Leaf $d))) -Force -ErrorAction SilentlyContinue`
+}
+
+// removeHeartbeatScript removes a dead run's owner-scoped heartbeat file,
+// named by beat (its run directory leaf), so its keeper releases the lock.
+func (m *machine) removeHeartbeatScript(beat string) string {
+	return m.psDir() + "Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $d) " + psQuote(".refresh-heartbeat-"+beat) + ") -Force -ErrorAction SilentlyContinue\n"
 }
 
 // lockVerifyScript reports whether the Windows PC's lock file still names
@@ -820,7 +867,7 @@ if (-not (Test-Path -LiteralPath $lock)) { [Console]::Out.Write('MISSING'); exit
 try {
   $s = [System.IO.File]::Open($lock, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
   $r = New-Object System.IO.StreamReader($s)
-  $t = $r.ReadToEnd().Trim()
+  $t = ($r.ReadToEnd().Trim() -split '\|', 2)[0]
   $r.Close(); $s.Close()
   if ($t -eq $d) { [Console]::Out.Write('MINE') } else { [Console]::Out.Write('OTHER ' + $t) }
 } catch {
@@ -831,11 +878,13 @@ try {
 
 // machineLock is one Windows PC's held refresh lock.
 type machineLock struct {
-	m     *machine
-	cmd   *exec.Cmd
-	stdin io.WriteCloser
-	done  chan struct{}
-	lost  chan struct{}
+	m      *machine
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	done   chan struct{}
+	lost   chan struct{}
+	hbStop chan struct{}
+	hbDone chan struct{}
 
 	mu         sync.Mutex
 	waitErr    error
@@ -891,6 +940,9 @@ func (l *machineLock) waitError() error {
 // run's own keeper but returns the ownership error.
 func (l *machineLock) release(ctx context.Context) error {
 	l.once.Do(func() {
+		close(l.hbStop)
+		<-l.hbDone
+
 		vctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 
 		verr := l.verify(vctx)
@@ -907,6 +959,12 @@ func (l *machineLock) release(ctx context.Context) error {
 		if l.stdin != nil {
 			_ = l.stdin.Close()
 		}
+
+		relCtx, relCancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+
+		_ = powershell(relCtx, l.m.host, l.m.releaseHeartbeatScript()).Run()
+
+		relCancel()
 
 		select {
 		case <-l.done:
@@ -950,28 +1008,88 @@ func (w *lockReader) Write(p []byte) (int, error) {
 }
 
 // lockBusy reports whether a keeper line says another run holds the lock,
-// and why.
-func lockBusy(line string) (string, bool) {
-	msg, ok := strings.CutPrefix(strings.TrimSpace(line), "BUSY")
-	if !ok {
-		return "", false
+// the reason, and the owner heartbeat's age when the keeper provided it.
+func lockField(busy, key string) string {
+	for field := range strings.FieldsSeq(busy) {
+		if v, ok := strings.CutPrefix(field, key+"="); ok {
+			return v
+		}
 	}
 
-	return strings.TrimSpace(msg), true
+	return ""
+}
+
+func lockBusy(line string) (msg string, age float64, hasAge, ok bool) {
+	msg, ok = strings.CutPrefix(strings.TrimSpace(line), "BUSY")
+	if !ok {
+		return "", 0, false, false
+	}
+
+	msg = strings.TrimSpace(msg)
+	for field := range strings.FieldsSeq(msg) {
+		v, isAge := strings.CutPrefix(field, "age=")
+		if !isAge {
+			continue
+		}
+
+		if a, err := strconv.ParseFloat(v, 64); err == nil {
+			return msg, a, true, true
+		}
+	}
+
+	return msg, 0, false, true
+}
+
+// shellIsPowerShell reports whether m's ssh shell is PowerShell, so the
+// lock keeper can run in it directly and see stdin EOF when the connection
+// closes.
+func (m *machine) shellIsPowerShell(ctx context.Context) (bool, error) {
+	out, err := ssh(ctx, m.host, "$PSVersionTable.PSVersion.Major").Output()
+	if err != nil {
+		if _, ok := errors.AsType[*exec.ExitError](err); ok {
+			return false, nil
+		}
+
+		return false, fmt.Errorf("probing the ssh shell on %s: %w", m, err)
+	}
+
+	s := strings.TrimSpace(string(out))
+
+	return s != "" && s[0] >= '0' && s[0] <= '9', nil
 }
 
 // lockRefresh takes m's exclusive refresh lock and returns it. A busy lock
-// is retried for longer than a dead keeper takes to notice its connection
-// closed, while a live run refuses with a clear message.
+// is retried: a dead local owner's heartbeat is removed so its keeper
+// releases, a live owner is reported once its heartbeat refreshes, and a
+// remote dead owner's keeper releases after its stale timeout.
 func (m *machine) lockRefresh(ctx context.Context) (*machineLock, error) {
 	if !m.windows {
 		return &machineLock{m: m}, nil
 	}
 
-	deadline := time.Now().Add(15 * time.Second)
+	direct, err := m.shellIsPowerShell(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	host, _ := os.Hostname()
+	ownerMeta := host + ":" + strconv.Itoa(os.Getpid())
+
+	deadline := time.Now().Add(130 * time.Second)
+	start := time.Now()
+
+	var (
+		lastAge float64
+		haveAge bool
+		removed = map[string]bool{}
+	)
+
+	busyErr := func(busy string) error {
+		return fmt.Errorf("another refresh is running on %s (%s); wait for it to finish", m, busy)
+	}
 
 	for {
-		lock, busy, err := m.lockRefreshOnce(ctx)
+		lock, busy, err := m.lockRefreshOnce(ctx, direct, ownerMeta)
 		if err != nil {
 			return nil, err
 		}
@@ -980,8 +1098,41 @@ func (m *machine) lockRefresh(ctx context.Context) (*machineLock, error) {
 			return lock, nil
 		}
 
+		age, hasAge := lockBusyAge(busy)
+		if owner := lockField(busy, "owner"); owner != "" && owner != ownerMeta {
+			if oldHost, pidText, ok := strings.Cut(owner, ":"); ok && oldHost == host {
+				if pid, err := strconv.Atoi(pidText); err == nil {
+					if proc, perr := os.FindProcess(pid); perr == nil && proc.Signal(syscall.Signal(0)) != nil {
+						if beat := lockField(busy, "beat"); beat != "" && !removed[beat] {
+							removed[beat] = true
+
+							rmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+
+							_ = powershell(rmCtx, m.host, m.removeHeartbeatScript(beat)).Run()
+
+							cancel()
+						}
+					}
+				}
+			}
+		}
+
+		if hasAge && age >= 0 {
+			if haveAge && age < lastAge-1 {
+				return nil, busyErr(busy)
+			}
+
+			if time.Since(start) > 25*time.Second && age < 20 {
+				return nil, busyErr(busy)
+			}
+
+			lastAge, haveAge = age, true
+		} else if time.Since(start) > 25*time.Second {
+			return nil, busyErr(busy)
+		}
+
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("another refresh is running on %s (%s); wait for it to finish", m, busy)
+			return nil, busyErr(busy)
 		}
 
 		select {
@@ -992,12 +1143,27 @@ func (m *machine) lockRefresh(ctx context.Context) (*machineLock, error) {
 	}
 }
 
+func lockBusyAge(busy string) (float64, bool) {
+	_, age, hasAge, ok := lockBusy("BUSY " + busy)
+
+	return age, ok && hasAge
+}
+
 // lockRefreshOnce makes one attempt at taking m's refresh lock: lock is
 // non-nil when acquired, busy is why another run holds it, or err is a
 // failure to talk to the PC. A keeper that is busy prints BUSY and exits;
 // the line is read before the exit status is judged.
-func (m *machine) lockRefreshOnce(ctx context.Context) (lock *machineLock, busy string, err error) {
-	cmd := powershell(ctx, m.host, m.lockRefreshScript())
+func (m *machine) lockRefreshOnce(ctx context.Context, direct bool, ownerMeta string) (lock *machineLock, busy string, err error) {
+	script := m.lockRefreshScript(ownerMeta)
+
+	var cmd *exec.Cmd
+	if direct {
+		b64 := base64.StdEncoding.EncodeToString([]byte(script))
+
+		cmd = ssh(ctx, m.host, "& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+b64+"'))))")
+	} else {
+		cmd = powershell(ctx, m.host, script)
+	}
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -1017,11 +1183,13 @@ func (m *machine) lockRefreshOnce(ctx context.Context) (lock *machineLock, busy 
 	}
 
 	lock = &machineLock{
-		m:     m,
-		cmd:   cmd,
-		stdin: stdin,
-		done:  make(chan struct{}),
-		lost:  make(chan struct{}),
+		m:      m,
+		cmd:    cmd,
+		stdin:  stdin,
+		done:   make(chan struct{}),
+		lost:   make(chan struct{}),
+		hbStop: make(chan struct{}),
+		hbDone: make(chan struct{}),
 	}
 
 	go func(l *machineLock) {
@@ -1063,12 +1231,34 @@ func (m *machine) lockRefreshOnce(ctx context.Context) (lock *machineLock, busy 
 	if line != "LOCKED" {
 		<-lock.done
 
-		if msg, ok := lockBusy(line); ok {
+		if msg, _, _, ok := lockBusy(line); ok {
 			return nil, msg, nil
 		}
 
 		return nil, "", fmt.Errorf("taking the refresh lock on %s: %w: %s", m, lock.waitError(), strings.TrimSpace(stderr.String()))
 	}
+
+	go func(l *machineLock) {
+		defer close(l.hbDone)
+
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-l.hbStop:
+				return
+			case <-l.done:
+				return
+			case <-ticker.C:
+				beatCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+
+				_ = powershell(beatCtx, m.host, m.heartbeatScript()).Run()
+
+				cancel()
+			}
+		}
+	}(lock)
 
 	return lock, "", nil
 }

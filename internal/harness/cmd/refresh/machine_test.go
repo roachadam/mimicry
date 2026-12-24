@@ -152,16 +152,22 @@ func TestPolicyManifestCoversEveryValue(t *testing.T) {
 // connection so the next run reclaims the lock.
 func TestWindowsRefreshLockScript(t *testing.T) {
 	m := &machine{host: "pc", dir: "mimicry-capture/refresh-test", windows: true}
-	script := m.lockRefreshScript()
+	script := m.lockRefreshScript("host:1234")
 
 	for _, want := range []string{
 		"OpenOrCreate",
 		"FileShare]::Read",
+		"$d + '|' + $ownerMeta",
+		"$ownerMeta = 'host:1234'",
 		"Flush($true)",
 		"LOCKED",
-		"BUSY another refresh holds the lock",
+		"BUSY age=",
+		"another refresh holds the lock",
 		"OpenStandardInput()",
-		"$in.Read($buf, 0, $buf.Length)",
+		"$in.ReadAsync($buf, 0, $buf.Length)",
+		"$task.Wait(1000)",
+		".refresh-heartbeat-",
+		"$age -gt 120",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("lock script lacks %q", want)
@@ -177,6 +183,14 @@ func TestWindowsRefreshLockScript(t *testing.T) {
 		t.Errorf("lock reader sent %q, want LOCKED", got)
 	}
 
+	if hb := m.heartbeatScript(); !strings.Contains(hb, ".refresh-heartbeat-") || !strings.Contains(hb, "Split-Path -Leaf $d") {
+		t.Errorf("heartbeat script %q is not owner-scoped", hb)
+	}
+
+	if rel := m.releaseHeartbeatScript(); !strings.Contains(rel, ".refresh-heartbeat-") || !strings.Contains(rel, "Split-Path -Leaf $d") {
+		t.Errorf("release heartbeat script %q is not owner-scoped", rel)
+	}
+
 	verify := m.lockVerifyScript()
 	for _, want := range []string{"FileShare]::ReadWrite", "'MINE'", "'OTHER '", "'UNREADABLE '", "'MISSING'"} {
 		if !strings.Contains(verify, want) {
@@ -187,17 +201,20 @@ func TestWindowsRefreshLockScript(t *testing.T) {
 
 func TestLockBusyLine(t *testing.T) {
 	for _, tc := range []struct {
-		line string
-		msg  string
-		ok   bool
+		line   string
+		msg    string
+		age    float64
+		hasAge bool
+		ok     bool
 	}{
+		{line: "BUSY age=12.5 another refresh holds the lock\n", msg: "age=12.5 another refresh holds the lock", age: 12.5, hasAge: true, ok: true},
 		{line: "BUSY another refresh holds the lock\n", msg: "another refresh holds the lock", ok: true},
 		{line: "LOCKED\n"},
 		{line: ""},
 	} {
-		msg, ok := lockBusy(tc.line)
-		if msg != tc.msg || ok != tc.ok {
-			t.Errorf("lockBusy(%q) = %q, %v; want %q, %v", tc.line, msg, ok, tc.msg, tc.ok)
+		msg, age, hasAge, ok := lockBusy(tc.line)
+		if msg != tc.msg || age != tc.age || hasAge != tc.hasAge || ok != tc.ok {
+			t.Errorf("lockBusy(%q) = %q, %v, %v, %v; want %q, %v, %v, %v", tc.line, msg, age, hasAge, ok, tc.msg, tc.age, tc.hasAge, tc.ok)
 		}
 	}
 }

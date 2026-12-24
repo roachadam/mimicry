@@ -254,7 +254,7 @@ foreach ($p in $paths) {
     try {
       $s = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
       $r = New-Object System.IO.StreamReader($s)
-      $t = $r.ReadToEnd().Trim()
+      $t = ($r.ReadToEnd().Trim() -split '\|', 2)[0]
       $r.Close(); $s.Close()
       [Console]::Out.WriteLine('HELD:' + $t); exit 0
     } catch {

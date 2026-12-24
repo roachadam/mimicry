@@ -229,7 +229,9 @@ Only one refresh runs on a Windows PC at a time: the run takes an exclusive
 lock file (`mimicry-capture\.refresh.lock`) during preflight and keeps it
 through cleanup, so a second run refuses to start with a clear message
 until the first finishes; a crashed run's handle is released with its
-connection, and the next run reclaims the lock. The lock file names the
+connection (with an owner-scoped heartbeat as fallback, and a run on the
+same Mac reclaiming a dead local owner's lock at once), and the next run
+reclaims the lock. The lock file names the
 run directory that holds it; before setting policies aside, before
 cleanup restores them, and before releasing, a run checks it still owns
 the lock and aborts without restoring over another run if it does not.
