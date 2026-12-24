@@ -4,10 +4,10 @@
       "kind": "connect",
       "conn": 1,
       "status": 502,
-      "target": "capture.mimicry.test:51371",
+      "target": "capture.mimicry.test:52414",
       "lines": [
-        "CONNECT capture.mimicry.test:51371 HTTP/1.1",
-        "Host: capture.mimicry.test:51371",
+        "CONNECT capture.mimicry.test:52414 HTTP/1.1",
+        "Host: capture.mimicry.test:52414",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive"
       ]
@@ -18,10 +18,10 @@
       "kind": "connect",
       "conn": 1,
       "status": 502,
-      "target": "capture.mimicry.test:51377",
+      "target": "capture.mimicry.test:52420",
       "lines": [
-        "CONNECT capture.mimicry.test:51377 HTTP/1.1",
-        "Host: capture.mimicry.test:51377",
+        "CONNECT capture.mimicry.test:52420 HTTP/1.1",
+        "Host: capture.mimicry.test:52420",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive"
       ]
@@ -32,10 +32,10 @@
       "kind": "connect",
       "conn": 1,
       "status": 502,
-      "target": "capture.mimicry.test:51383",
+      "target": "capture.mimicry.test:52426",
       "lines": [
-        "CONNECT capture.mimicry.test:51383 HTTP/1.1",
-        "Host: capture.mimicry.test:51383",
+        "CONNECT capture.mimicry.test:52426 HTTP/1.1",
+        "Host: capture.mimicry.test:52426",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive"
       ]
