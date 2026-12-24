@@ -57,19 +57,7 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 		{".", []string{"test", "-count=1", "-timeout=30m", "./e2e/", "./cmd/hellogen/", "./cmd/h3gen/", "./cmd/kindsgen/"}},
 		{"../..", []string{"test", "-count=1", "./profiles/", "./cmd/profilegen/"}},
 	} {
-		name, args := "go", step.args
-		if _, err := exec.LookPath("caffeinate"); err == nil {
-			name, args = "caffeinate", append([]string{"-i", "go"}, args...)
-		}
-
-		cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
-
-		cmd.Dir = step.dir
-
-		cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
-
-		out, err := cmd.CombinedOutput()
-		appendFile(logFile, fmt.Sprintf("$ (in %s) %s %s\n%s\n", step.dir, name, strings.Join(args, " "), out))
+		out, err := goTest(ctx, p, step.dir, logFile, step.args)
 
 		if err != nil {
 			pkgs := slices.DeleteFunc(slices.Clone(step.args[1:]), func(a string) bool {
@@ -95,6 +83,24 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 	}
 
 	return res
+}
+
+// goTest runs go with args in dir for p's profile, under caffeinate where
+// there is one, and appends its output to logFile.
+func goTest(ctx context.Context, p *plan, dir, logFile string, args []string) ([]byte, error) {
+	name := "go"
+	if _, err := exec.LookPath("caffeinate"); err == nil {
+		name, args = "caffeinate", append([]string{"-i", "go"}, args...)
+	}
+
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
+
+	out, err := cmd.CombinedOutput()
+	appendFile(logFile, fmt.Sprintf("$ (in %s) %s %s\n%s\n", dir, name, strings.Join(args, " "), out))
+
+	return out, err
 }
 
 var (
@@ -138,12 +144,7 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 	log.Printf("%s: running %s again alone", p.Target, strings.Join(res.rerun, ", "))
 
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, "go", args...) //nolint:gosec // the tool's own command
-	cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
-
-	out, err := cmd.CombinedOutput()
-	appendFile(res.output, fmt.Sprintf("$ go %s\n%s\n", strings.Join(args, " "), out))
-
+	out, err := goTest(ctx, p, ".", res.output, args)
 	res.duration += time.Since(start)
 
 	if err != nil {
