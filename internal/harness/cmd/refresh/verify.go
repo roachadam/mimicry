@@ -58,7 +58,6 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 		{"../..", []string{"test", "-count=1", "./profiles/", "./cmd/profilegen/"}},
 	} {
 		out, err := goTest(ctx, p, step.dir, logFile, step.args)
-
 		if err != nil {
 			pkgs := slices.DeleteFunc(slices.Clone(step.args[1:]), func(a string) bool {
 				return strings.HasPrefix(a, "-")
@@ -74,6 +73,7 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 
 	res.rerun = failedE2E(outs.String())
 	res.duration = time.Since(start)
+
 	if len(errs) > 0 {
 		res.err = fmt.Errorf("%s", strings.Join(errs, "; "))
 
@@ -94,6 +94,7 @@ func goTest(ctx context.Context, p *plan, dir, logFile string, args []string) ([
 	}
 
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
+
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "MIMICRY_PROFILES="+p.Name)
 
@@ -144,11 +145,14 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 	log.Printf("%s: running %s again alone", p.Target, strings.Join(res.rerun, ", "))
 
 	start := time.Now()
+
 	out, err := goTest(ctx, p, ".", res.output, args)
+
 	res.duration += time.Since(start)
 
 	if err != nil {
 		res.summary += "again, alone:\n" + failures(string(out))
+
 		res.err = fmt.Errorf("%w; again alone: %w", res.err, err)
 
 		return
