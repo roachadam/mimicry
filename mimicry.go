@@ -22,7 +22,7 @@
 // profile holds only what was recorded from the real browser: asking for
 // anything else fails with ErrNotMeasured instead of guessing. Built-in
 // profiles are in package profiles: Chrome, Firefox and Safari on macOS and
-// the iPhone, Edge on macOS and Windows, Brave on macOS, Windows and Linux,
+// the iPhone, Edge on macOS, Windows and Linux, Brave on macOS, Windows and Linux,
 // Chrome and Firefox on Windows and Linux (profiles.ChromeLinux,
 // profiles.EdgeWindows, profiles.BraveMacOS, ...). Guides are in
 // the repository's docs directory.

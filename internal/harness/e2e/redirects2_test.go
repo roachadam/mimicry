@@ -125,6 +125,10 @@ var redirectsReload = map[string]bool{
 	// the error page reloaded hop19, then followed it to hop25.
 	"edge-157-windows": true,
 	// As edge-157-macos's: in all six samples (redirects2 and
+	// redirects2-cookies) Edge on Linux's chain stopped after hop19 and
+	// the error page reloaded hop19, then followed it to hop25.
+	"edge-157-linux": true,
+	// As edge-157-macos's: in all six samples (redirects2 and
 	// redirects2-cookies) Brave's chain stopped after hop19 and the error
 	// page reloaded hop19, then followed it to hop25, on macOS and
 	// Windows alike, and on Linux.
@@ -185,6 +189,13 @@ var redirectsLineGaps = map[string]map[string]string{
 	"edge-157-windows": {
 		"/p/img-markup.ss":      "as edge-157-macos's: markup images and their hops go at u=1 in some samples, raised once layout found them visible (Edge on Windows: 5 of 6 samples)",
 		"/p/img-markup.ss.hop1": "as edge-157-macos's: markup images and their hops go at u=1 in some samples, raised once layout found them visible (Edge on Windows: 5 of 6 samples)",
+	},
+	// As edge-157-macos's: the layout priority on markup images, here on
+	// img-markup.ss and its hop only (img-markup.so and its hop u=2 in all
+	// six samples).
+	"edge-157-linux": {
+		"/p/img-markup.ss":      "as edge-157-macos's: markup images and their hops go at u=1 in some samples, raised once layout found them visible (Edge on Linux: 1 of 6 samples)",
+		"/p/img-markup.ss.hop1": "as edge-157-macos's: markup images and their hops go at u=1 in some samples, raised once layout found them visible (Edge on Linux: 1 of 6 samples)",
 	},
 	// As edge-157-macos's: the layout priority, on the markup images' hops
 	// only (img-markup.so and img-markup.ss themselves u=2 in all six

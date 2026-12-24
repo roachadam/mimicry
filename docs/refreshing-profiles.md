@@ -4,7 +4,8 @@ Browsers ship a new version every few weeks. `profiles.ChromeMacOS()`,
 `profiles.FirefoxMacOS()` and `profiles.SafariMacOS()` always mean the newest
 built-in macOS version, `profiles.ChromeWindows()` and
 `profiles.FirefoxWindows()` the newest Chrome and Firefox on Windows, and
-`profiles.ChromeLinux()` and `profiles.FirefoxLinux()` on Linux. The
+`profiles.ChromeLinux()`, `profiles.FirefoxLinux()`, `profiles.EdgeLinux()` and
+`profiles.BraveLinux()` on Linux. The
 newest five versions per browser and platform are supported.
 Older ones stay in the repository, marked deprecated. Keeping up is one
 command, run in `internal/harness/`:
@@ -20,6 +21,7 @@ go run ./cmd/refresh -browser edge-windows -windows <alias>  # Edge, on the Wind
 go run ./cmd/refresh -browser brave -mini <alias>            # Brave, on the second Mac
 go run ./cmd/refresh -browser brave-windows -windows <alias> # Brave, on the Windows machine
 go run ./cmd/refresh -browser chrome-linux,firefox-linux -linux <alias> -wsl Ubuntu-24.04 -wsl-user capture   # Chrome, then Firefox, in WSL on that machine
+go run ./cmd/refresh -browser edge-linux -linux <alias> -wsl Ubuntu-24.04 -wsl-user capture   # Edge, in WSL on that machine
 go run ./cmd/refresh -browser brave-linux -linux <alias> -wsl Ubuntu-24.04 -wsl-user capture   # Brave, in WSL on that machine
 go run ./cmd/refresh -browser safari-ios -listen <mac-ip>   # Safari on an iPhone, served from this Mac
 go run ./cmd/refresh -browser chrome-ios -listen <mac-ip>   # Chrome on an iPhone, served from this Mac
@@ -33,7 +35,7 @@ Safari is captured. Pass your ssh alias for it with `-mini` (no
 default; chrome, firefox, edge, brave and safari-mini need it). Chrome,
 Firefox, Edge and Brave on Windows need a Windows machine reachable over
 ssh: pass your ssh alias for it with `-windows` (no default). Chrome,
-Firefox and Brave on Linux need a Linux
+Firefox, Edge and Brave on Linux need a Linux
 machine reachable over ssh (`-linux`), or a WSL distribution on the Windows
 machine (`-linux` its alias, `-wsl` the distribution). Safari, Chrome and Firefox on iOS need an iPhone
 connected to this Mac by cable and on its Wi-Fi network: pass this Mac's
@@ -131,7 +133,7 @@ and the profile is named after it.
 | Browser | macOS | Windows | Linux |
 |---|---|---|---|
 | Chrome | Google's update server, by version prefix | Google's update server, by version prefix | Google's apt repository: the current stable only |
-| Edge | Microsoft's release feed: the current stable | the installed Edge, not fetched (its unpacked build does not capture on Windows): the preflight reports a problem naming the version to install unless the installed Edge is the wanted version | (no profile) |
+| Edge | Microsoft's release feed: the current stable | the installed Edge, not fetched (its unpacked build does not capture on Windows): the preflight reports a problem naming the version to install unless the installed Edge is the wanted version | Microsoft's apt repository: every recent stable, newest matching the major or exact version |
 | Brave | its GitHub releases | its GitHub releases (the zip) | its GitHub releases (the `.deb`) |
 | Firefox | Mozilla's archive, en-US | Mozilla's archive, en-US | Mozilla's archive, en-US |
 
@@ -175,13 +177,14 @@ never installs or updates it.
 | `brave-windows` | the Windows machine (`-windows`) | profiles `brave-<major>-windows`; Brave's own installer run as the console user (a per-user install); as `edge-windows` |
 | `chrome-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `chrome-<major>-linux`, for `profiles.ChromeLinux()`; Google's own build; the first one captures the full set |
 | `firefox-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `firefox-<major>-linux`, for `profiles.FirefoxLinux()`; Mozilla's own build; the first one captures the full set |
+| `edge-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `edge-<major>-linux`, for `profiles.EdgeLinux()`; Microsoft's own build from its apt repository; the first one captures the full set |
 | `brave-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `brave-<major>-linux`, for `profiles.BraveLinux()`; Brave's own build from its apt repository; the first one captures the full set |
 | `safari-ios` | the iPhone, served from this Mac (`-listen`) | profiles `safari-<major>-ios`; the iPhone set whatever `-mode`, the rest inherited from macOS Safari |
 | `chrome-ios` | the iPhone, served from this Mac (`-listen`) | profiles `chrome-<major>-ios`; the iPhone set whatever `-mode`; one after the other with `safari-ios` when both are named, never at once |
 | `firefox-ios` | the iPhone, served from this Mac (`-listen`) | profiles `firefox-<major>-ios`; as `chrome-ios` |
 
-Edge (`edge`, `edge-windows`; profiles `edge-<major>-macos` and
-`edge-<major>-windows`) is Chromium: the capture tool launches and drives
+Edge (`edge`, `edge-windows`, `edge-linux`; profiles `edge-<major>-macos`,
+`edge-<major>-windows` and `edge-<major>-linux`) is Chromium: the capture tool launches and drives
 it as it does Chrome. Its profiles never inherit Chrome's captures
 (decision 0035): each is checked against Edge's own. The first Edge
 profile on a platform starts from Edge's macOS profile when there is one
@@ -317,14 +320,15 @@ ssh aliases.
 ### The Linux machine
 
 A Linux profile is one per browser, not per distribution: Google's Chrome
-`.deb`/`.rpm` and Mozilla's Firefox are the same programs on every
-distribution (Ubuntu 24.04 and Fedora 45 sent identical first requests,
+`.deb`/`.rpm`, Mozilla's Firefox, Microsoft's Edge `.deb` and Brave's
+browser are the same programs on every distribution (Ubuntu 24.04 and
+Fedora 45 sent identical first requests,
 [decision 0058](decisions/0058-linux-profiles.md)). Use those builds: a
 distribution's own Firefox or Chromium is another browser.
 
-The run fetches those builds (above): Google's `.deb` and Brave's,
-unpacked with `dpkg-deb` (`dpkg`), and Mozilla's tarball, unpacked with
-`tar` and `xz` (`xz-utils`). With `-installed` the machine needs Chrome
+The run fetches those builds (above): Google's, Microsoft's and Brave's
+`.deb`s, unpacked with `dpkg-deb` (`dpkg`), and Mozilla's tarball,
+unpacked with `tar` and `xz` (`xz-utils`). With `-installed` the machine needs Chrome
 from Google's package (`google-chrome-stable`) and Firefox from Mozilla
 (packages.mozilla.org's apt repository, or the tarball with
 `distribution/policies.json` turning updates off; never the snap, whose

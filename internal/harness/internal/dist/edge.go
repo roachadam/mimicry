@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -34,8 +35,13 @@ type edgeProducts []struct {
 // the content service Edge's own updater uses serves the full installer
 // of any recent one with its SHA-256. The enterprise .msi the feed lists
 // for Windows wraps Edge's updater in a container nothing unpacks, so it
-// is not used. There is no Edge profile on Linux.
+// is not used. On Linux Microsoft's apt repository lists every stable
+// build, each with its SHA-256.
 func (c *Client) edge(ctx context.Context, goos string, w want) (*Release, error) {
+	if goos == "linux" {
+		return c.edgeLinux(ctx, w)
+	}
+
 	platform, arch := map[string]string{"darwin": "MacOS", "windows": "Windows"}[goos], map[string]string{"darwin": "universal", "windows": "x64"}[goos]
 	if platform == "" {
 		return nil, ErrUnsupported
@@ -166,6 +172,60 @@ func selectEdgeRelease(releases []edgeRelease, w want, goos string) (edgeRelease
 	}
 
 	return edgeRelease{}, fmt.Errorf("only %s in Microsoft's Edge feed", strings.Join(versions, ", "))
+}
+
+// edgeLinux resolves Edge on Linux from Microsoft's apt repository, whose
+// index lists every recent microsoft-edge-stable package with its
+// SHA-256; the newest version matching w wins.
+func (c *Client) edgeLinux(ctx context.Context, w want) (*Release, error) {
+	index, err := c.get(ctx, c.edgeApt+"dists/stable/main/binary-amd64/Packages")
+	if err != nil {
+		return nil, err
+	}
+
+	packages := aptPackages(index, "microsoft-edge-stable")
+	if len(packages) == 0 {
+		return nil, errors.New("no microsoft-edge-stable in Microsoft's Edge apt repository")
+	}
+
+	var (
+		chosen  map[string]string
+		version string
+		all     []string
+	)
+
+	for _, pkg := range packages {
+		v, _, _ := strings.Cut(pkg["Version"], "-")
+
+		all = append(all, v)
+
+		if !w.matches(v, majorOf(v)) {
+			continue
+		}
+
+		if chosen == nil || compareVersions(v, version) > 0 {
+			chosen, version = pkg, v
+		}
+	}
+
+	if chosen == nil {
+		newestFirst(all)
+
+		return nil, fmt.Errorf("no microsoft-edge-stable matching %s in Microsoft's Edge apt repository (newest %s)", w, all[0])
+	}
+
+	if chosen["Filename"] == "" || chosen["SHA256"] == "" {
+		return nil, fmt.Errorf("no file or SHA-256 for microsoft-edge-stable %s in Microsoft's Edge apt index", version)
+	}
+
+	return &Release{
+		Browser: Edge,
+		OS:      "linux",
+		Version: version,
+		URL:     c.edgeApt + chosen["Filename"],
+		SHA256:  strings.ToLower(chosen["SHA256"]),
+		Kind:    "deb",
+	}, nil
 }
 
 // edgeFile is a file the content service offers for a version.

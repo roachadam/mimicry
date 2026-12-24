@@ -68,6 +68,7 @@ Linux (glibc and musl), macOS 13+ and Windows, x64 and arm64. Each version is pu
 | | Brave | `profiles.BraveWindows()` | `Brave157Windows()` |
 | Linux | Chrome | `profiles.ChromeLinux()` | `Chrome157Linux()` |
 | | Firefox | `profiles.FirefoxLinux()` | `Firefox159Linux()` |
+| | Edge | `profiles.EdgeLinux()` | `Edge157Linux()` |
 | | Brave | `profiles.BraveLinux()` | `Brave157Linux()` |
 | iPhone | Chrome | `profiles.ChromeIOS()` | `Chrome157IOS()` |
 | | Firefox | `profiles.FirefoxIOS()` | `Firefox159IOS()` |
@@ -132,7 +133,7 @@ mimicry sends what a browser sends around your requests (redirects, CORS preflig
 
 ## Limits
 
-- No iPad or Android profiles yet. Windows profiles are from Windows 10 x64. Linux profiles are Google's Chrome and Mozilla's Firefox on x86-64; a distribution's own build of either (Fedora's Firefox, Debian's ESR, a packaged Chromium) is a different browser.
+- No iPad or Android profiles yet. Windows profiles are from Windows 10 x64. Linux profiles are Google's Chrome, Mozilla's Firefox, Microsoft's Edge and Brave's browser on x86-64; a distribution's own build of any (Fedora's Firefox, Debian's ESR, a packaged Chromium) is a different browser.
 - The TCP/IP fingerprint is your machine's (or your proxy's), not the browser's.
 - Encrypted Client Hello needs mimicry's own DNS HTTPS lookup, in plain DNS to the system's nameservers (or `Config.Resolver`'s `Dial`), never `Config.DialContext`. It is never sent over HTTP/3, and HTTPS records never move a site to HTTP/3, where Chrome and Firefox go to QUIC at once for a record naming `h3`.
 - One `Transport` acts as one browser tab: give parallel tasks and different sites one each. They can share a cookie jar.

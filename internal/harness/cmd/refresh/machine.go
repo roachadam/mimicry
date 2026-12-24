@@ -89,6 +89,10 @@ var targets = map[string]target{
 		browser: "edge",
 		remote:  remoteWindows,
 	},
+	"edge-linux": {
+		browser: "edge",
+		remote:  remoteLinux,
+	},
 	"brave": {
 		browser: "brave",
 		remote:  remoteMini,

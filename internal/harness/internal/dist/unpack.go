@@ -36,6 +36,7 @@ var windowsExes = map[string]string{
 // root; Firefox's archive has its own launcher, firefox/firefox.
 var linuxLaunchers = map[string]string{
 	Chrome: "opt/google/chrome/google-chrome",
+	Edge:   "opt/microsoft/msedge/microsoft-edge",
 	Brave:  "opt/brave.com/brave/brave-browser",
 }
 
@@ -275,10 +276,11 @@ func extractZipFile(f *zip.File, p string) error {
 
 // unpackDeb unpacks a Debian package with dpkg-deb, without installing
 // it, and keeps the directory holding its launcher as dst/<browser>,
-// without its chrome-sandbox: unpacked, that helper is not root's setuid
-// binary, and a browser that finds one so configured aborts rather than
-// start. Without it, the browser sandboxes itself with user namespaces,
-// as it does wherever they are allowed.
+// without its setuid sandbox helper (chrome-sandbox; Edge's
+// msedge-sandbox): unpacked, that helper is not root's setuid binary, and
+// a browser that finds one so configured aborts rather than start. Without
+// it, the browser sandboxes itself with user namespaces, as it does
+// wherever they are allowed.
 func unpackDeb(ctx context.Context, r *Release, file, dst string) (string, error) {
 	launcher := linuxLaunchers[r.Browser]
 	if launcher == "" {
@@ -312,11 +314,13 @@ func unpackDeb(ctx context.Context, r *Release, file, dst string) (string, error
 	return filepath.Join(r.Browser, filepath.Base(found)), nil
 }
 
-// dropSandbox removes chrome-sandbox from the launcher's directory, if it
-// is there.
+// dropSandbox removes the setuid sandbox helper (chrome-sandbox or
+// msedge-sandbox) from the launcher's directory, if it is there.
 func dropSandbox(dir string) error {
-	if err := os.Remove(filepath.Join(dir, "chrome-sandbox")); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	for _, name := range []string{"chrome-sandbox", "msedge-sandbox"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
 	}
 
 	return nil

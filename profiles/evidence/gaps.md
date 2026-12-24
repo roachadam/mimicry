@@ -472,8 +472,8 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **To close**: A Chrome `h3-broken` capture against a server sending the parameter.
 - **Chrome's blackhole close**
   - **Browsers**: Chrome, Edge, Brave.
-  - **What differs**: Chrome closes after 54–61 s and resends on TCP (Edge and Brave 54.4–54.5 s,
-    macOS and Windows, Brave on Linux too); mimicry falls back at 30 s.
+  - **What differs**: Chrome closes after 54–61 s and resends on TCP (Edge 54.4–54.5 s on macOS,
+    Windows and Linux, Brave 54.4–54.5 s on macOS and Windows and on Linux too); mimicry falls back at 30 s.
   - **Detection**: Low.
   - **To close**: Not planned ([0028,
     amendment](../../docs/decisions/0028-quic-failure-model.md#amendment-2026-10-30-blackhole-detection-and-resumed-probes)).
@@ -853,10 +853,10 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **Detection**: Low ([0055](../../docs/decisions/0055-client-hints-opt-in.md)).
   - **To close**: None stated.
 - **Network client hints**
-  - **Browsers**: Chrome.
+  - **Browsers**: Chrome and Edge on Linux.
   - **What differs**: `rtt` is mimicry's last TCP connect time (QUIC connections do not update it)
     and `downlink` the machine's captured estimate (1.6 Mbps; 1.55 on Linux), each with ±10% noise
-    and fixed per host for the Transport's life, where Chrome's network quality estimator measures
+    and fixed per host for the Transport's life, where Chrome's and Edge's network quality estimator measures
     HTTP round trips and throughput and changes over time: on Linux it rose by 30% or more within
     one sample (1.3 and 1.75 Mbps to one host; kindsgen's `downlinkGaps`).
   - **Detection**: Low ([0055](../../docs/decisions/0055-client-hints-opt-in.md)).

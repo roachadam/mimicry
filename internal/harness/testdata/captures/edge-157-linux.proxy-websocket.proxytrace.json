@@ -1,0 +1,188 @@
+[
+  [
+    {
+      "kind": "connect",
+      "conn": 23,
+      "status": 200,
+      "target": "www.ws-a.test:41991",
+      "lines": [
+        "CONNECT www.ws-a.test:41991 HTTP/1.1",
+        "Host: www.ws-a.test:41991",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 27,
+      "status": 200,
+      "target": "h1.ws-a.test:41991",
+      "lines": [
+        "CONNECT h1.ws-a.test:41991 HTTP/1.1",
+        "Host: h1.ws-a.test:41991",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 28,
+      "status": 200,
+      "target": "h1.ws-a.test:41991",
+      "lines": [
+        "CONNECT h1.ws-a.test:41991 HTTP/1.1",
+        "Host: h1.ws-a.test:41991",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 33,
+      "status": 200,
+      "target": "h1.ws-a.test:41991",
+      "lines": [
+        "CONNECT h1.ws-a.test:41991 HTTP/1.1",
+        "Host: h1.ws-a.test:41991",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 39,
+      "status": 200,
+      "target": "www.ws-a.test:42761",
+      "lines": [
+        "CONNECT www.ws-a.test:42761 HTTP/1.1",
+        "Host: www.ws-a.test:42761",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 23,
+      "status": 200,
+      "target": "www.ws-a.test:33095",
+      "lines": [
+        "CONNECT www.ws-a.test:33095 HTTP/1.1",
+        "Host: www.ws-a.test:33095",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 27,
+      "status": 200,
+      "target": "h1.ws-a.test:33095",
+      "lines": [
+        "CONNECT h1.ws-a.test:33095 HTTP/1.1",
+        "Host: h1.ws-a.test:33095",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 28,
+      "status": 200,
+      "target": "h1.ws-a.test:33095",
+      "lines": [
+        "CONNECT h1.ws-a.test:33095 HTTP/1.1",
+        "Host: h1.ws-a.test:33095",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 33,
+      "status": 200,
+      "target": "h1.ws-a.test:33095",
+      "lines": [
+        "CONNECT h1.ws-a.test:33095 HTTP/1.1",
+        "Host: h1.ws-a.test:33095",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 39,
+      "status": 200,
+      "target": "www.ws-a.test:39135",
+      "lines": [
+        "CONNECT www.ws-a.test:39135 HTTP/1.1",
+        "Host: www.ws-a.test:39135",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 23,
+      "status": 200,
+      "target": "www.ws-a.test:46849",
+      "lines": [
+        "CONNECT www.ws-a.test:46849 HTTP/1.1",
+        "Host: www.ws-a.test:46849",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 27,
+      "status": 200,
+      "target": "h1.ws-a.test:46849",
+      "lines": [
+        "CONNECT h1.ws-a.test:46849 HTTP/1.1",
+        "Host: h1.ws-a.test:46849",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 28,
+      "status": 200,
+      "target": "h1.ws-a.test:46849",
+      "lines": [
+        "CONNECT h1.ws-a.test:46849 HTTP/1.1",
+        "Host: h1.ws-a.test:46849",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 33,
+      "status": 200,
+      "target": "h1.ws-a.test:46849",
+      "lines": [
+        "CONNECT h1.ws-a.test:46849 HTTP/1.1",
+        "Host: h1.ws-a.test:46849",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 39,
+      "status": 200,
+      "target": "www.ws-a.test:37761",
+      "lines": [
+        "CONNECT www.ws-a.test:37761 HTTP/1.1",
+        "Host: www.ws-a.test:37761",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    }
+  ]
+]

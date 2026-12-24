@@ -87,7 +87,7 @@
 
 ## The Linux machine
 
-- It runs Chrome and Firefox on Linux, with `cmd/refresh -linux`.
+- It runs Chrome, Firefox, Edge and Brave on Linux, with `cmd/refresh -linux`.
 - It can be a WSL distribution of the Windows machine, with `-wsl`.
 - Its setup is in [Refreshing profiles](../refreshing-profiles.md#the-linux-machine).
 - Each browser trusts the capture CA in its own throwaway profile, never the system.

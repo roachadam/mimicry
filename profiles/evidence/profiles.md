@@ -273,6 +273,64 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - In the e2e tests: one `h3-broken` sample's move to a new path after 2.91 PTOs, where the other two moved after 3.89 and 3.93 (`pathMoveGaps`).
 - **Checks:** `realcheck` on the Windows PC, the policies lifted again for it, found no difference between Edge and `edge-157-windows` on the echo endpoints. browserleaks' HTTP/2 page logged Edge's own `/favicon.ico` request.
 
+## edge-157-linux
+
+- **Captured:** 2026-12-24, Edge 157.0.4341.60 from Microsoft's apt repository in WSL2 (Ubuntu 24.04) on the Windows PC, on Xvfb ([report](../../internal/harness/reports/refresh-edge-157-linux-2026-12-24.md); [decision 0059](../../docs/decisions/0059-edge-profiles.md)).
+- **Column:** none of its own. Its rows are `edge-157-macos`'s: the same hello, JA4, headers, client-hint rules and QUIC parameters, but where Edge on Linux differs.
+- **Own captures:** every scenario and replay, captured from Edge, three samples each.
+  - Its profile started as `edge-157-macos`'s. Every generated section was derived again and every copied one checked against Edge's captures.
+- **Differs from edge-157-macos:**
+  - **The platform:** `user-agent` says `X11; Linux x86_64` and `sec-ch-ua-platform` `"Linux"` in every header list.
+  - **W, the machine's client hints:** `platformVersion` `""`, x86, `dpr` 1, light scheme, reduced motion and transparency `no-preference`, viewport 937×976, 16 GB.
+  - **W, `clientHints.downlink`:** 1.55, the centre of the 1.3–1.75 Mbps sent; Edge's estimate rose by 30% or more within a sample, one host getting both ends (kindsgen's `downlinkGapRules`).
+  - **W, from the edge captures (h3gen):** `tcpDelayMs` 302–303 (macOS 313–315); `resumedDialDelayMs` 0–13 (none on macOS); `quic.crypto.head.max` 84 (86).
+  - **W, `tls.realEch.altSvcIgnored`:** true (not on macOS).
+- **Inherited / copied:** nothing.
+- **Pinned gaps:**
+  - As on macOS and Windows:
+    - The XHR header order (`headersOrderGaps`).
+    - The error-page reload after hop 19 (`redirectsReload`).
+    - Markup images at `u=1` in 1 of 6 requests (`redirectsLineGaps`).
+    - The plain-HTTP page's link navigation (`proxyPlainGaps`).
+    - The client-hints third party's connection and `width` (`h3Gaps`).
+    - `h-dotpool` (`urlsKnown`).
+    - In `h3EdgeGaps`: the blackhole resend 54.4 s in; the resumed probes (2 Initials, 14 datagrams); the idle origin's move to a new TCP connection after 8.0 s (closed5.cs); the held navigation and encoder stream on `h3-resume-table`.
+    - The fast fallback (`h3EdgeFastGaps`).
+    - The burst order, request spacing and ACK-before-Finished timing (`h3gen`'s `sampleGapRules`, `h3ExtendedGapRules`).
+  - On Linux only:
+    - One `client-hints` request's downlink estimate drift pinned by `downlinkGapRules` (kindsgen), as `chrome-*-linux`'s.
+- **Checks:** `realcheck` in WSL found no difference between Edge and `edge-157-linux` on the echo endpoints: tls.peet.ws, browserleaks' TLS and HTTP/2 pages, impersonate.pro over HTTP/2 and HTTP/3.
+
+## edge-158-linux
+
+- **Captured:** 2026-12-24, Edge 158.0.4370.61 from Microsoft's apt repository in WSL2 (Ubuntu 24.04) on the Windows PC, on Xvfb, quick mode ([report](../../internal/harness/reports/refresh-edge-158-linux-2026-12-24.md)).
+- **Column:** its rows are `edge-157-linux`'s, but where it differs (below). It started from `edge-157-linux`.
+- **Inherited / copied:** 68 scenarios' captures are `edge-157-linux`'s, version tokens rewritten (`capturesFrom`, decision 0035).
+- **Differs from edge-157-linux:**
+  - The version strings: user agent `Edg/158.0.0.0`, `sec-ch-ua` brands 158; `fullVersion` 158.0.4370.61 and `chromiumFullVersion` 158.0.8127.108.
+  - `quic.crypto.head` 56–86 (157: 55–84).
+  - The shuffled inner ECH extension order (as each capture's draw).
+- **Pinned gaps:** none of its own; inherited gaps apply through `capturesFrom`.
+- **Checks:** `realcheck` in WSL found no difference on tls.peet.ws, browserleaks' TLS page or impersonate.pro over HTTP/2 and HTTP/3.
+  - browserleaks' HTTP/2 page lists 8 differing and 23 one-side-only fields, all from the browser's own `/favicon.ico` request (stream 1) going before its `/http2` navigation (stream 3), where mimicry sent only `/http2` (stream 1):
+    - Differing: `frame 2` (browser SETTINGS, mimicry HEADERS), `h2 header order`, `h2 header :path` (`/favicon.ico`, `/http2`), `h2 header accept` (image list, navigation list), `h2 header sec-fetch-site` (`same-origin`, `none`), `h2 header sec-fetch-mode` (`no-cors`, `navigate`), `h2 header sec-fetch-dest` (`image`, `document`) and `h2 header priority` (`u=1, i`, `u=0, i`).
+    - Browser only: `h2 header referer`, `frame 3`, the whole `/http2` block on `h2 #2` (`header order`, `:method`, `:authority`, `:scheme`, `:path`, `sec-ch-ua`, `sec-ch-ua-mobile`, `sec-ch-ua-platform`, `upgrade-insecure-requests`, `user-agent`, `accept`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-user`, `sec-fetch-dest`, `accept-encoding`, `accept-language`, `priority`) and `frame 4`.
+    - Mimicry only: `h2 header upgrade-insecure-requests` and `h2 header sec-fetch-user`.
+    - `edge-158-windows`'s report had no favicon request on that run (0 differing, 0 one-side-only); `chrome-158-linux`'s had `/http2` first and `/favicon.ico` second (0 differing, 18 browser-only fields).
+
+## edge-159-linux
+
+- **Captured:** 2026-12-24, Edge 159.0.4402.72 from Microsoft's apt repository in WSL2 (Ubuntu 24.04) on the Windows PC, on Xvfb, quick mode ([report](../../internal/harness/reports/refresh-edge-159-linux-2026-12-24.md)).
+- **Column:** its rows are `edge-158-linux`'s, but where it differs (below). It started from `edge-158-linux`.
+- **Inherited / copied:** 68 scenarios' captures are `edge-157-linux`'s, version tokens rewritten (`capturesFrom`, decision 0035).
+- **Differs from edge-158-linux:**
+  - The version strings: user agent `Edg/159.0.0.0`, `sec-ch-ua` brands 159; `fullVersion` 159.0.4402.72 and `chromiumFullVersion` 159.0.8154.113.
+  - The shuffled inner ECH extension order (as each capture's draw).
+- **Pinned gaps:** none of its own; inherited gaps apply through `capturesFrom`.
+- **Checks:** `realcheck` in WSL found no difference on browserleaks' TLS page or impersonate.pro over HTTP/2 and HTTP/3.
+  - tls.peet.ws lists 3 differing fields: `ext signature_algorithms (13)` has the browser's drawn GREASE code point `0xa0a` where the report shows mimicry's `GREASE` (random by design); `tcpip.p0f` (`4:45+?:...` against `4:41+?:...`) and `tcpip.tcp_syn.ttl` (`45` against `41`) are the capture host's TCP/IP stack, the same difference `chrome-158-linux`'s report lists, not a profile field.
+  - browserleaks' HTTP/2 page lists 18 browser-only fields, all the browser's own `/favicon.ico` request sent after `/http2`: `h2 #2` `header order`, `:method`, `:authority`, `:scheme`, `:path`, `sec-ch-ua-platform`, `user-agent`, `sec-ch-ua`, `sec-ch-ua-mobile`, `accept`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `referer`, `accept-encoding`, `accept-language`, `priority`, and `frame 3`; `chrome-158-linux`'s report lists the same 18.
+
 ## brave-157-macos
 
 - **Captured:** 2026-11-09, Brave 1.99.55 (reported as 157.1.99.55) on the second Mac, macOS 26.2 ([report](../../internal/harness/reports/refresh-brave-157-macos-2026-11-09.md); [decision 0067](../../docs/decisions/0067-brave-profiles.md)).

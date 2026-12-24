@@ -220,15 +220,34 @@ func (c *Client) chromeLinux(ctx context.Context, w want) (*Release, error) {
 		return nil, err
 	}
 
-	pkg, ok := aptPackage(index, "google-chrome-stable")
-	if !ok {
+	packages := aptPackages(index, "google-chrome-stable")
+	if len(packages) == 0 {
 		return nil, errors.New("no google-chrome-stable in Google's apt repository")
 	}
 
-	// Debian's revision: 159.0.8154.58-1.
-	version, _, _ := strings.Cut(pkg["Version"], "-")
-	if !w.matches(version, majorOf(version)) {
-		return nil, fmt.Errorf("only the current stable Chrome, %s, is in Google's apt repository", version)
+	var (
+		pkg     map[string]string
+		version string
+		listed  []string
+	)
+
+	for _, p := range packages {
+		// Debian's revision: 159.0.8154.58-1.
+		v, _, _ := strings.Cut(p["Version"], "-")
+
+		listed = append(listed, v)
+
+		if !w.matches(v, majorOf(v)) {
+			continue
+		}
+
+		if pkg == nil || compareVersions(v, version) > 0 {
+			pkg, version = p, v
+		}
+	}
+
+	if pkg == nil {
+		return nil, fmt.Errorf("google's apt repository lists only %s, none matching %s", strings.Join(listed, ", "), w)
 	}
 
 	if pkg["Filename"] == "" || pkg["SHA256"] == "" {
@@ -245,19 +264,26 @@ func (c *Client) chromeLinux(ctx context.Context, w want) (*Release, error) {
 	}, nil
 }
 
-// aptPackage is the fields of name's stanza in an apt Packages index.
-func aptPackage(index []byte, name string) (map[string]string, bool) {
+// aptPackages are the fields of each stanza named name in an apt Packages
+// index, in index order.
+func aptPackages(index []byte, name string) []map[string]string {
+	var out []map[string]string
+
 	fields := map[string]string{}
 	sc := bufio.NewScanner(bytes.NewReader(index))
+
+	flush := func() {
+		if fields["Package"] == name {
+			out = append(out, fields)
+		}
+
+		fields = map[string]string{}
+	}
 
 	for sc.Scan() {
 		line := sc.Text()
 		if line == "" {
-			if fields["Package"] == name {
-				return fields, true
-			}
-
-			fields = map[string]string{}
+			flush()
 
 			continue
 		}
@@ -267,5 +293,9 @@ func aptPackage(index []byte, name string) (map[string]string, bool) {
 		}
 	}
 
-	return fields, fields["Package"] == name
+	if fields["Package"] == name {
+		out = append(out, fields)
+	}
+
+	return out
 }

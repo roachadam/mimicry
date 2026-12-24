@@ -2,9 +2,9 @@
 // captured where that browser runs (chrome, firefox, edge, brave
 // and safari-mini on the second Mac via -mini, safari here,
 // chrome-windows, firefox-windows, edge-windows and brave-windows on a
-// Windows PC via -windows, chrome-linux, firefox-linux and brave-linux on
-// a Linux machine via -linux, safari-ios, chrome-ios and firefox-ios on an
-// iPhone this Mac serves via -listen):
+// Windows PC via -windows, chrome-linux, firefox-linux, edge-linux and
+// brave-linux on a Linux machine via -linux, safari-ios, chrome-ios and
+// firefox-ios on an iPhone this Mac serves via -listen):
 //
 //	go run ./cmd/refresh -browser chrome,firefox -mode quick -mini <alias>   # in internal/harness/
 //	go run ./cmd/refresh -browser chrome-windows,firefox-windows -windows <alias>
@@ -93,12 +93,12 @@ func run() (retErr error) {
 		versions: map[string]string{},
 	}
 
-	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen), or all (every desktop target at once: Chrome, Edge, Brave and Firefox on -mini, -windows and -linux, plus Safari on the mini; safari is dropped from all when safari-mini is present, since both map to the same profile)")
+	browsers := flag.String("browser", "", "comma-separated browsers to refresh: chrome, firefox, edge, brave (on -mini), safari (this Mac), safari-mini (the mini's Safari), chrome-windows, firefox-windows, edge-windows, brave-windows (on -windows), chrome-linux, firefox-linux, edge-linux, brave-linux (on -linux), safari-ios, chrome-ios, firefox-ios (the iPhone, served on -listen), or all (every desktop target at once: Chrome, Edge, Brave and Firefox on -mini, -windows and -linux, plus Safari on the mini; safari is dropped from all when safari-mini is present, since both map to the same profile)")
 
 	flag.StringVar(&cfg.mode, "mode", modeQuick, "quick (the fingerprint layer; the rest inherited from the previous version) or full (every scenario and replay)")
 	flag.StringVar(&cfg.mini, "mini", "", "your ssh alias for the second Mac (chrome, firefox, edge, brave, safari-mini)")
 	flag.StringVar(&cfg.windows, "windows", "", "your ssh alias for the Windows PC (chrome-windows, firefox-windows, edge-windows, brave-windows; required for them)")
-	flag.StringVar(&cfg.linux, "linux", "", "your ssh alias for the Linux machine (comma-separated aliases for one container per alias, e.g. linuxcap,linuxcap2,linuxcap3, which capture at once), or with -wsl for the Windows PC whose WSL distribution it is (chrome-linux, firefox-linux, brave-linux; required for them)")
+	flag.StringVar(&cfg.linux, "linux", "", "your ssh alias for the Linux machine (comma-separated aliases for one container per alias, e.g. linuxcap,linuxcap2,linuxcap3, which capture at once), or with -wsl for the Windows PC whose WSL distribution it is (chrome-linux, firefox-linux, edge-linux, brave-linux; required for them)")
 	flag.StringVar(&cfg.wsl, "wsl", "", "the WSL distribution on -linux's Windows PC the Linux browsers run in (wsl -l), instead of a Linux machine of its own")
 	flag.StringVar(&cfg.wslUser, "wsl-user", "", "the user in -wsl's distribution the browsers run as (default: the distribution's default user; Chrome refuses root)")
 	flag.StringVar(&cfg.listen, "listen", "", "this Mac's IPv4 address on the iPhone's Wi-Fi network (safari-ios, chrome-ios, firefox-ios; required for them)")
@@ -193,7 +193,7 @@ func run() (retErr error) {
 		case windows && mini && cfg.windows == cfg.mini:
 			return fmt.Errorf("-windows and -mini are both %q: the Windows PC and the second Mac are two machines", cfg.mini)
 		case linux && len(linuxHosts) == 0:
-			return errors.New("-browser chrome-linux, firefox-linux and brave-linux need -linux <your ssh alias for the Linux machine, comma-separated for one container per alias, or the Windows PC with -wsl>")
+			return errors.New("-browser chrome-linux, firefox-linux, edge-linux and brave-linux need -linux <your ssh alias for the Linux machine, comma-separated for one container per alias, or the Windows PC with -wsl>")
 		case linux && cfg.wsl != "" && len(linuxHosts) > 1:
 			return errors.New("-linux's aliases are one container per alias; with -wsl there is one Windows PC's WSL distribution, so name one alias")
 		case linux && mini && slices.Contains(linuxHosts, cfg.mini):
@@ -820,7 +820,7 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 var allTargets = []string{
 	"chrome", "firefox", "edge", "brave",
 	"chrome-windows", "firefox-windows", "edge-windows", "brave-windows",
-	"chrome-linux", "firefox-linux", "brave-linux",
+	"chrome-linux", "firefox-linux", "edge-linux", "brave-linux",
 	"safari", "safari-mini",
 }
 

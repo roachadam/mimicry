@@ -29,8 +29,8 @@ const hintsNavigation = "/h3/next.nav"
 var downlinkGaps = map[string]downlinkGap{}
 
 // downlinkGapRules are the recurring downlinkGaps pins, by profile family
-// and platform: Chrome on Linux's network quality estimate moves within a
-// sample (its per-host multiplier is fixed).
+// and platform: Chrome and Edge on Linux's network quality estimate moves
+// within a sample (their per-host multiplier is fixed).
 var downlinkGapRules = []struct {
 	profile string
 	gap     downlinkGap
@@ -41,6 +41,14 @@ var downlinkGapRules = []struct {
 			lo:  1.3,
 			hi:  1.75,
 			why: "1.3 to 1.75 Mbps, and www.ch-a.test got both in sample 2: Chrome's per-host multiplier is fixed (0.9 + (hash % 21) * 0.01, content/browser/client_hints/client_hints.cc), so its network quality estimate rose by 30% or more within the sample; the centre (1.55) is still the profile's estimate",
+		},
+	},
+	{
+		profile: "edge-*-linux",
+		gap: downlinkGap{
+			lo:  1.3,
+			hi:  1.75,
+			why: "as chrome-*-linux's: 1.3 to 1.75 Mbps, and www.ch-a.test got both in sample 2: Edge's per-host multiplier is fixed (0.9 + (hash % 21) * 0.01, content/browser/client_hints/client_hints.cc), so its network quality estimate rose by 30% or more within the sample; the centre (1.55) is still the profile's estimate",
 		},
 	},
 }

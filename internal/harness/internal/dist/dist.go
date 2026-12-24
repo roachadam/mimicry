@@ -7,9 +7,9 @@
 //
 // Chrome comes from Google's update server (macOS, Windows) or its apt
 // repository (Linux), Edge from Microsoft's update services (macOS,
-// Windows), Brave from its GitHub releases and Firefox from Mozilla's
-// archive. Each download is checked against the SHA-256 its vendor
-// publishes over HTTPS; on macOS and Windows the unpacked browser is then
+// Windows) or apt repository (Linux), Brave from its GitHub releases and
+// Firefox from Mozilla's archive. Each download is checked against the
+// SHA-256 its vendor publishes over HTTPS; on macOS and Windows the unpacked browser is then
 // checked against its vendor's code signature too. Safari comes with macOS
 // and cannot be fetched.
 package dist
@@ -86,6 +86,7 @@ type Client struct {
 	chromeApt      string
 	edgeProducts   string
 	edgeContent    string
+	edgeApt        string
 	braveReleases  string
 	firefoxDetails string
 	firefoxArchive string
@@ -100,6 +101,7 @@ func New() *Client {
 		chromeApt:      "https://dl.google.com/linux/chrome/deb/",
 		edgeProducts:   "https://edgeupdates.microsoft.com/api/products",
 		edgeContent:    "https://msedge.api.cdp.microsoft.com/api/v1.1/internal/contents/Browser/namespaces/Default/names/",
+		edgeApt:        "https://packages.microsoft.com/repos/edge/",
 		braveReleases:  "https://api.github.com/repos/brave/brave-browser/releases",
 		firefoxDetails: "https://product-details.mozilla.org/1.0/",
 		firefoxArchive: "https://archive.mozilla.org/pub/firefox/releases/",
