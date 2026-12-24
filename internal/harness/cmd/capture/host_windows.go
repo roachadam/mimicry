@@ -196,9 +196,18 @@ func untrust(ctx context.Context, certutil, thumb string) error {
 func cleanUp(dataDir string) error {
 	ctx := context.Background()
 
-	restored, rerr := restorePolicyBackups(ctx)
-	for _, d := range restored {
-		log.Print(d)
+	// While a refresh holds the PC's lock, its own cleanup restores its
+	// manifest and sibling manifests wait for the next run.
+	var rerr error
+
+	if held, herr := refreshLockHeld(ctx); herr != nil {
+		rerr = fmt.Errorf("checking the refresh lock: %w", herr)
+	} else if !held {
+		var restored []string
+		restored, rerr = restorePolicyBackups(ctx)
+		for _, d := range restored {
+			log.Print(d)
+		}
 	}
 
 	done, err := browser.Cleanup(ctx, dataDir)
@@ -284,19 +293,11 @@ foreach ($p in $paths) {
 
 // restorePolicyBackups restores absent browser policy values from
 // policy-backup manifests under this run directory and its refresh-*
-// siblings, oldest first. It refuses while a refresh holds the PC's lock
-// (a live run through derive, install and verify), and skips a sibling with
-// a capture.exe process running under it; the current directory ignores the
-// active capture check so `capture -restore-policies` works after a hard
-// kill. Each manifest is renamed .restored; forensic .reg exports are never
-// imported.
+// siblings, oldest first. It skips a sibling with a capture.exe process
+// running under it; the current directory ignores the active capture check
+// so `capture -restore-policies` works after a hard kill. Each manifest is
+// renamed .restored; forensic .reg exports are never imported.
 func restorePolicyBackups(ctx context.Context) ([]string, error) {
-	if held, err := refreshLockHeld(ctx); err != nil {
-		return nil, fmt.Errorf("checking the refresh lock: %w", err)
-	} else if held {
-		return nil, errors.New("a refresh is running on this PC; wait for it to finish before restoring policy backups")
-	}
-
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil, err
@@ -427,7 +428,14 @@ if ($restoreFailed) { [Console]::Out.WriteLine('RESTORE-FAILED') }
 // restorePoliciesOnly is -restore-policies: restore absent browser policy
 // values from manifests here and in sibling refresh-* directories.
 func restorePoliciesOnly() error {
-	done, err := restorePolicyBackups(context.Background())
+	ctx := context.Background()
+	if held, err := refreshLockHeld(ctx); err != nil {
+		return fmt.Errorf("checking the refresh lock: %w", err)
+	} else if held {
+		return errors.New("a refresh is running on this PC; wait for it to finish before restoring policy backups")
+	}
+
+	done, err := restorePolicyBackups(ctx)
 	for _, d := range done {
 		log.Print(d)
 	}

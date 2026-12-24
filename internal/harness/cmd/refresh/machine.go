@@ -779,14 +779,16 @@ ConvertTo-Json -InputObject @($out) -Compress`
 
 // lockRefreshScript is the PowerShell that holds a Windows PC's refresh
 // lock: an exclusive file handle (FileShare.None) kept open while the
-// remote process waits for this process's stdin to close. A crashed run's
-// handle is released with its connection, so the next run's open reclaims
-// the lock without a manual step.
+// refreshing process keeps a heartbeat file fresh. No heartbeat for six
+// seconds (a crashed run whose ssh session lingers) releases the lock; a
+// deleted heartbeat releases it at once.
 func (m *machine) lockRefreshScript() string {
 	return m.psDir() + `$ErrorActionPreference = 'Stop'
-$lock = Join-Path (Split-Path -Parent $d) '.refresh.lock'
+$root = Split-Path -Parent $d
+$lock = Join-Path $root '.refresh.lock'
+$beat = Join-Path $root '.refresh.heartbeat'
 try {
-  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lock) | Out-Null
+  New-Item -ItemType Directory -Force -Path $root | Out-Null
   $stream = [System.IO.File]::Open($lock, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
 } catch {
   [Console]::Out.WriteLine("BUSY another refresh holds the lock $lock")
@@ -798,13 +800,24 @@ try {
   $stream.SetLength(0)
   $stream.Write($bytes, 0, $bytes.Length)
   $stream.Flush($true)
+  [System.IO.File]::WriteAllText($beat, (Get-Date).ToUniversalTime().ToString('o'))
   [Console]::Out.WriteLine("LOCKED")
   [Console]::Out.Flush()
-  while ([Console]::In.Read() -ne -1) { }
+  while ($true) {
+    Start-Sleep -Seconds 1
+    if (-not (Test-Path -LiteralPath $beat)) { break }
+    $age = ((Get-Date).ToUniversalTime() - [System.IO.File]::GetLastWriteTimeUtc($beat)).TotalSeconds
+    if ($age -gt 6) { break }
+  }
 } finally {
   $stream.Close()
 }
 `
+}
+
+// heartbeatScript keeps the Windows PC's refresh lock heartbeat fresh.
+func (m *machine) heartbeatScript() string {
+	return m.psDir() + `[System.IO.File]::WriteAllText((Join-Path (Split-Path -Parent $d) '.refresh.heartbeat'), (Get-Date).ToUniversalTime().ToString('o'))`
 }
 
 // lockReader turns the first line written by lockRefreshScript into a
@@ -832,17 +845,42 @@ func (w *lockReader) Write(p []byte) (int, error) {
 }
 
 // lockRefresh takes m's exclusive refresh lock and returns its release.
+// A busy lock is retried briefly so a just-crashed run's watchdog releases
+// it without a manual step; a live run still refuses with a clear message.
 func (m *machine) lockRefresh(ctx context.Context) (func(), error) {
 	if !m.windows {
 		return func() {}, nil
 	}
 
-	cmd := powershell(ctx, m.host, m.lockRefreshScript())
+	deadline := time.Now().Add(8 * time.Second)
 
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, fmt.Errorf("preparing the refresh lock on %s: %w", m, err)
+	for {
+		release, busy, err := m.lockRefreshOnce(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		if release != nil {
+			return release, nil
+		}
+
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("another refresh is running on %s (%s); wait for it to finish", m, busy)
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
 	}
+}
+
+// lockRefreshOnce makes one attempt at taking m's refresh lock: release is
+// non-nil when acquired, busy is why another run holds it, or err is a
+// failure to talk to the PC.
+func (m *machine) lockRefreshOnce(ctx context.Context) (release func(), busy string, err error) {
+	cmd := powershell(ctx, m.host, m.lockRefreshScript())
 
 	reader := &lockReader{ch: make(chan string, 1)}
 
@@ -853,17 +891,17 @@ func (m *machine) lockRefresh(ctx context.Context) (func(), error) {
 	cmd.Stderr = &stderr
 
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("starting the refresh lock on %s: %w", m, err)
+		return nil, "", fmt.Errorf("starting the refresh lock on %s: %w", m, err)
 	}
 
-	done := make(chan struct{}, 1)
+	done := make(chan struct{})
 
 	var waitErr error
 
 	go func() {
 		waitErr = cmd.Wait()
 
-		done <- struct{}{}
+		close(done)
 	}()
 
 	var line string
@@ -871,30 +909,62 @@ func (m *machine) lockRefresh(ctx context.Context) (func(), error) {
 	select {
 	case line = <-reader.ch:
 	case <-done:
-		return nil, fmt.Errorf("taking the refresh lock on %s: %w: %s", m, waitErr, strings.TrimSpace(stderr.String()))
+		return nil, "", fmt.Errorf("taking the refresh lock on %s: %w: %s", m, waitErr, strings.TrimSpace(stderr.String()))
 	case <-ctx.Done():
 		_ = cmd.Process.Kill()
 
 		<-done
 
-		return nil, ctx.Err()
+		return nil, "", ctx.Err()
 	}
 
 	if line != "LOCKED" {
 		<-done
 
 		if msg, ok := strings.CutPrefix(line, "BUSY"); ok {
-			return nil, fmt.Errorf("another refresh is running on %s (%s); wait for it to finish", m, strings.TrimSpace(msg))
+			return nil, strings.TrimSpace(msg), nil
 		}
 
-		return nil, fmt.Errorf("taking the refresh lock on %s: %w: %s", m, waitErr, strings.TrimSpace(stderr.String()))
+		return nil, "", fmt.Errorf("taking the refresh lock on %s: %w: %s", m, waitErr, strings.TrimSpace(stderr.String()))
 	}
+
+	hbStop := make(chan struct{})
+	hbDone := make(chan struct{})
+
+	go func() {
+		defer close(hbDone)
+
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-hbStop:
+				return
+			case <-done:
+				return
+			case <-ticker.C:
+				beatCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+
+				_ = powershell(beatCtx, m.host, m.heartbeatScript()).Run()
+
+				cancel()
+			}
+		}
+	}()
 
 	var once sync.Once
 
 	return func() {
 		once.Do(func() {
-			_ = stdin.Close()
+			close(hbStop)
+			<-hbDone
+
+			relCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+
+			_ = powershell(relCtx, m.host, m.psDir()+`Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $d) '.refresh.heartbeat') -Force -ErrorAction SilentlyContinue`).Run()
+
+			cancel()
 
 			select {
 			case <-done:
@@ -904,7 +974,7 @@ func (m *machine) lockRefresh(ctx context.Context) (func(), error) {
 				<-done
 			}
 		})
-	}, nil
+	}, "", nil
 }
 
 // setAsidePolicies writes a policy-backup manifest of every policy value it

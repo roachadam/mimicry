@@ -160,7 +160,10 @@ func TestWindowsRefreshLockScript(t *testing.T) {
 		"Flush($true)",
 		"LOCKED",
 		"BUSY another refresh holds the lock",
-		"[Console]::In.Read()",
+		".refresh.heartbeat",
+		"GetLastWriteTimeUtc",
+		"$age -gt 6",
+		"Flush($true)",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("lock script lacks %q", want)
