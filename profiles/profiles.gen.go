@@ -271,6 +271,11 @@ func Edge159Windows() profile.Profile {
 	return load("edge-159-windows")
 }
 
+// Firefox158Linux returns the firefox-158-linux profile (firefox 158 on linux).
+func Firefox158Linux() profile.Profile {
+	return load("firefox-158-linux")
+}
+
 // Firefox158MacOS returns the firefox-158-macos profile (firefox 158 on macos).
 func Firefox158MacOS() profile.Profile {
 	return load("firefox-158-macos")
@@ -398,6 +403,7 @@ var names = []string{
 	"edge-159-linux",
 	"edge-159-macos",
 	"edge-159-windows",
+	"firefox-158-linux",
 	"firefox-158-macos",
 	"firefox-158-windows",
 	"firefox-159-ios",
@@ -451,6 +457,7 @@ var supported = []string{
 	"edge-159-linux",
 	"edge-159-macos",
 	"edge-159-windows",
+	"firefox-158-linux",
 	"firefox-158-macos",
 	"firefox-158-windows",
 	"firefox-159-ios",

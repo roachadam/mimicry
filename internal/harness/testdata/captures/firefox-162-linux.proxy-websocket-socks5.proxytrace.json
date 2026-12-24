@@ -2,38 +2,91 @@
   [
     {
       "kind": "socks5",
+      "conn": 4,
+      "target": "www.ws-a.test:38463",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e74657374963f"
+    },
+    {
+      "kind": "socks5",
+      "conn": 6,
+      "target": "h1.ws-a.test:38463",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374963f"
+    },
+    {
+      "kind": "socks5",
       "conn": 7,
-      "target": "www.ws-a.test:35001",
+      "target": "h1.ws-a.test:38463",
       "greeting": "050100",
-      "request": "050100030d7777772e77732d612e7465737488b9"
+      "request": "050100030c68312e77732d612e74657374963f"
     },
     {
       "kind": "socks5",
-      "conn": 16,
-      "target": "www.ws-a.test:35001",
+      "conn": 8,
+      "target": "h1.ws-a.test:38463",
       "greeting": "050100",
-      "request": "050100030d7777772e77732d612e7465737488b9"
+      "request": "050100030c68312e77732d612e74657374963f"
+    }
+  ],
+  [
+    {
+      "kind": "socks5",
+      "conn": 4,
+      "target": "www.ws-a.test:37667",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e746573749323"
     },
     {
       "kind": "socks5",
-      "conn": 18,
-      "target": "h1.ws-a.test:35001",
+      "conn": 6,
+      "target": "h1.ws-a.test:37667",
       "greeting": "050100",
-      "request": "050100030c68312e77732d612e7465737488b9"
+      "request": "050100030c68312e77732d612e746573749323"
     },
     {
       "kind": "socks5",
-      "conn": 19,
-      "target": "h1.ws-a.test:35001",
+      "conn": 7,
+      "target": "h1.ws-a.test:37667",
       "greeting": "050100",
-      "request": "050100030c68312e77732d612e7465737488b9"
+      "request": "050100030c68312e77732d612e746573749323"
     },
     {
       "kind": "socks5",
-      "conn": 20,
-      "target": "h1.ws-a.test:35001",
+      "conn": 8,
+      "target": "h1.ws-a.test:37667",
       "greeting": "050100",
-      "request": "050100030c68312e77732d612e7465737488b9"
+      "request": "050100030c68312e77732d612e746573749323"
+    }
+  ],
+  [
+    {
+      "kind": "socks5",
+      "conn": 4,
+      "target": "www.ws-a.test:43513",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e74657374a9f9"
+    },
+    {
+      "kind": "socks5",
+      "conn": 6,
+      "target": "h1.ws-a.test:43513",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374a9f9"
+    },
+    {
+      "kind": "socks5",
+      "conn": 7,
+      "target": "h1.ws-a.test:43513",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374a9f9"
+    },
+    {
+      "kind": "socks5",
+      "conn": 8,
+      "target": "h1.ws-a.test:43513",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374a9f9"
     }
   ]
 ]

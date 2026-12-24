@@ -1,0 +1,4605 @@
+[
+  {
+    "frames": [
+      {
+        "ms": 0,
+        "type": "SETTINGS",
+        "length": 24
+      },
+      {
+        "ms": 0,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 12517377
+      },
+      {
+        "ms": 0,
+        "type": "SETTINGS",
+        "flags": 1,
+        "length": 0
+      },
+      {
+        "ms": 104,
+        "type": "HEADERS",
+        "stream": 3,
+        "flags": 37,
+        "length": 288,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 41
+        }
+      },
+      {
+        "ms": 104,
+        "type": "WINDOW_UPDATE",
+        "stream": 3,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 218,
+        "type": "HEADERS",
+        "stream": 5,
+        "flags": 37,
+        "length": 247,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 218,
+        "type": "WINDOW_UPDATE",
+        "stream": 5,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 218,
+        "type": "HEADERS",
+        "stream": 7,
+        "flags": 37,
+        "length": 223,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 218,
+        "type": "WINDOW_UPDATE",
+        "stream": 7,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 220,
+        "type": "HEADERS",
+        "stream": 9,
+        "flags": 37,
+        "length": 295,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 11
+        }
+      },
+      {
+        "ms": 220,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 249,
+        "type": "HEADERS",
+        "stream": 11,
+        "flags": 37,
+        "length": 218,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 252,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 259,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4195029
+      },
+      {
+        "ms": 272,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 272,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 2375680,
+        "sentBefore": 12582912
+      },
+      {
+        "ms": 272,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 278,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 786432,
+        "sentBefore": 14909440
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 16384,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 49152,
+        "sentBefore": 15826944
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 163840,
+        "sentBefore": 15826944
+      },
+      {
+        "ms": 281,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 327680,
+        "sentBefore": 16023552
+      },
+      {
+        "ms": 282,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 131072,
+        "sentBefore": 16384000
+      },
+      {
+        "ms": 306,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 16384,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 306,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 306,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 306,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 307,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 147456,
+        "sentBefore": 16613376
+      },
+      {
+        "ms": 307,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 393216,
+        "sentBefore": 16744448
+      },
+      {
+        "ms": 307,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 338,
+        "type": "HEADERS",
+        "stream": 13,
+        "flags": 36,
+        "length": 258,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 338,
+        "type": "WINDOW_UPDATE",
+        "stream": 13,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1605
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 14720
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1296
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15472
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 442
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 310
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 338,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15706
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1062
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 441
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 311
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15705
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1062
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1
+      },
+      {
+        "ms": 339,
+        "type": "DATA",
+        "stream": 13,
+        "flags": 1,
+        "length": 3835
+      },
+      {
+        "ms": 340,
+        "type": "HEADERS",
+        "stream": 15,
+        "flags": 37,
+        "length": 243,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 341,
+        "type": "WINDOW_UPDATE",
+        "stream": 15,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 345,
+        "type": "HEADERS",
+        "stream": 17,
+        "flags": 37,
+        "length": 326,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 41
+        }
+      },
+      {
+        "ms": 345,
+        "type": "WINDOW_UPDATE",
+        "stream": 17,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 363,
+        "type": "HEADERS",
+        "stream": 19,
+        "flags": 37,
+        "length": 221,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      }
+    ],
+    "requests": [
+      {
+        "stream": 3,
+        "path": "/",
+        "block": "3fe10182048163419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f4092b6b9ac1c8558d520a4b6c2ad617b5a54251f810f408a4148b4a549275a42a13f8690e4b692d49f408a4148b4a549275a93c85f86a87dcd30d25f408a4148b4a549275906497f83a8f517408a4148b4a549275ad416cf82ff034086aec31ec327d785b6007d286f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "size_update",
+            "size": 256
+          },
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 4,
+            "name": ":path",
+            "value": "/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "upgrade-insecure-requests",
+            "value": "1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "document",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "navigate",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "none",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-user",
+            "value": "?1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=0, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 5,
+        "path": "/style.css",
+        "block": "8205876109f541572211419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f538e497ca582211f5f2c7cfdf6800b87518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac7408a4148b4a549275a42a13f84427d505f408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d783b6017f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/style.css",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/css,*/*;q=0.1",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "style",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=2",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 7,
+        "path": "/app.js",
+        "block": "8205866075d6bf447f419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac7408a4148b4a549275a42a13f84412c3569408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/app.js",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "script",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 9,
+        "path": "/img.png",
+        "block": "82058660d4ccbd754d419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53bd352398ac0fb9a5fa352398ac74f347d1a91cc563c163afe8d48e62b15d537d1a91cc5611de6ff7e69a3e8d48e62b1f3f7da002ef7d7cb1f3f7da002edf518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac7408a4148b4a549275a42a13f84352398bf408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d785b606fe94374082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/img.png",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "image",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=5, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 11,
+        "path": "/big",
+        "block": "82058362334d419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac7408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/big",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 13,
+        "path": "/upload",
+        "block": "83058562dae838e4419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac75c841000000340853d8698d57f989d29ad17186083ad36d855e93526259e9749509b8d09a03b408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 3,
+            "name": ":method",
+            "value": "POST"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/upload",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 28,
+            "name": "content-length",
+            "value": "200000",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "origin",
+            "value": "https://capture.mimicry.test:42407",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 15,
+        "path": "/again",
+        "block": "82058560730cd57f419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac7408df2b526a4c4b3d2d3db2cb48eaf87fffdffe7ffbffd408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/again",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "x-mimicry-huffman",
+            "value": "{^}~",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 17,
+        "path": "/nav",
+        "block": "82058362a1f7419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8d09a03ac71f1188a4d498967a8870071f1188a4d498967a8a38054092b6b9ac1c8558d520a4b6c2ad617b5a54251f810f408a4148b4a549275a42a13f8690e4b692d49f408a4148b4a549275a93c85f86a87dcd30d25f408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d785b6007d286f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/nav",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "never",
+            "index": 32,
+            "name": "cookie",
+            "value": "mimicry_a=1",
+            "huffmanValue": true
+          },
+          {
+            "rep": "never",
+            "index": 32,
+            "name": "cookie",
+            "value": "mimicry_b=2",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "upgrade-insecure-requests",
+            "value": "1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "document",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "navigate",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=0, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 19,
+        "path": "/done",
+        "block": "8205846243d45f419320eb4db6157a4d498967a5d25426e342680eff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f739b9d29ad17186083ad36d855e93526259e9749509b8d09a03ac543ef408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/done",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:42407",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:42407/nav",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      }
+    ],
+    "records": [
+      {
+        "size": 70,
+        "preface": true,
+        "frames": [
+          0,
+          1
+        ]
+      },
+      {
+        "size": 9,
+        "frames": [
+          2
+        ]
+      },
+      {
+        "size": 310,
+        "frames": [
+          3,
+          4
+        ]
+      },
+      {
+        "size": 269,
+        "frames": [
+          5,
+          6
+        ]
+      },
+      {
+        "size": 245,
+        "frames": [
+          7,
+          8
+        ]
+      },
+      {
+        "size": 317,
+        "frames": [
+          9,
+          10
+        ]
+      },
+      {
+        "size": 240,
+        "frames": [
+          11,
+          12
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          13
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          14
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          15
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          16
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          17
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          18
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          19
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          20
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          21
+        ]
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "ms": 0,
+        "type": "SETTINGS",
+        "length": 24
+      },
+      {
+        "ms": 0,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 12517377
+      },
+      {
+        "ms": 0,
+        "type": "SETTINGS",
+        "flags": 1,
+        "length": 0
+      },
+      {
+        "ms": 103,
+        "type": "HEADERS",
+        "stream": 3,
+        "flags": 37,
+        "length": 288,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 41
+        }
+      },
+      {
+        "ms": 103,
+        "type": "WINDOW_UPDATE",
+        "stream": 3,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 235,
+        "type": "HEADERS",
+        "stream": 5,
+        "flags": 37,
+        "length": 247,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 235,
+        "type": "WINDOW_UPDATE",
+        "stream": 5,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 235,
+        "type": "HEADERS",
+        "stream": 7,
+        "flags": 37,
+        "length": 223,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 235,
+        "type": "WINDOW_UPDATE",
+        "stream": 7,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 238,
+        "type": "HEADERS",
+        "stream": 9,
+        "flags": 37,
+        "length": 295,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 11
+        }
+      },
+      {
+        "ms": 238,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 263,
+        "type": "HEADERS",
+        "stream": 11,
+        "flags": 37,
+        "length": 218,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4195029
+      },
+      {
+        "ms": 282,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 286,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 4210688,
+        "sentBefore": 9895936
+      },
+      {
+        "ms": 292,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 298,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 524288,
+        "sentBefore": 16777216
+      },
+      {
+        "ms": 298,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 333,
+        "type": "HEADERS",
+        "stream": 13,
+        "flags": 36,
+        "length": 258,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 333,
+        "type": "WINDOW_UPDATE",
+        "stream": 13,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1605
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 14720
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1296
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15472
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 442
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 310
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15706
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1062
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 441
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 311
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15705
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1063
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 440
+      },
+      {
+        "ms": 334,
+        "type": "DATA",
+        "stream": 13,
+        "flags": 1,
+        "length": 3395
+      },
+      {
+        "ms": 337,
+        "type": "HEADERS",
+        "stream": 15,
+        "flags": 37,
+        "length": 243,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 337,
+        "type": "WINDOW_UPDATE",
+        "stream": 15,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 360,
+        "type": "HEADERS",
+        "stream": 17,
+        "flags": 37,
+        "length": 326,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 41
+        }
+      },
+      {
+        "ms": 361,
+        "type": "WINDOW_UPDATE",
+        "stream": 17,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 404,
+        "type": "HEADERS",
+        "stream": 19,
+        "flags": 37,
+        "length": 221,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      }
+    ],
+    "requests": [
+      {
+        "stream": 3,
+        "path": "/",
+        "block": "3fe10182048163419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f4092b6b9ac1c8558d520a4b6c2ad617b5a54251f810f408a4148b4a549275a42a13f8690e4b692d49f408a4148b4a549275a93c85f86a87dcd30d25f408a4148b4a549275906497f83a8f517408a4148b4a549275ad416cf82ff034086aec31ec327d785b6007d286f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "size_update",
+            "size": 256
+          },
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 4,
+            "name": ":path",
+            "value": "/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "upgrade-insecure-requests",
+            "value": "1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "document",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "navigate",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "none",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-user",
+            "value": "?1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=0, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 5,
+        "path": "/style.css",
+        "block": "8205876109f541572211419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f538e497ca582211f5f2c7cfdf6800b87518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c7408a4148b4a549275a42a13f84427d505f408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d783b6017f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/style.css",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/css,*/*;q=0.1",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "style",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=2",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 7,
+        "path": "/app.js",
+        "block": "8205866075d6bf447f419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c7408a4148b4a549275a42a13f84412c3569408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/app.js",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "script",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 9,
+        "path": "/img.png",
+        "block": "82058660d4ccbd754d419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53bd352398ac0fb9a5fa352398ac74f347d1a91cc563c163afe8d48e62b15d537d1a91cc5611de6ff7e69a3e8d48e62b1f3f7da002ef7d7cb1f3f7da002edf518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c7408a4148b4a549275a42a13f84352398bf408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d785b606fe94374082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/img.png",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "image",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=5, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 11,
+        "path": "/big",
+        "block": "82058362334d419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c7408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/big",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 13,
+        "path": "/upload",
+        "block": "83058562dae838e4419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c75c841000000340853d8698d57f989d29ad17186083ad36d855e93526259e9749509b8cbee843408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 3,
+            "name": ":method",
+            "value": "POST"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/upload",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 28,
+            "name": "content-length",
+            "value": "200000",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "origin",
+            "value": "https://capture.mimicry.test:39711",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 15,
+        "path": "/again",
+        "block": "82058560730cd57f419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c7408df2b526a4c4b3d2d3db2cb48eaf87fffdffe7ffbffd408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/again",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "x-mimicry-huffman",
+            "value": "{^}~",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 17,
+        "path": "/nav",
+        "block": "82058362a1f7419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cbee842c71f1188a4d498967a8870071f1188a4d498967a8a38054092b6b9ac1c8558d520a4b6c2ad617b5a54251f810f408a4148b4a549275a42a13f8690e4b692d49f408a4148b4a549275a93c85f86a87dcd30d25f408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d785b6007d286f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/nav",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "never",
+            "index": 32,
+            "name": "cookie",
+            "value": "mimicry_a=1",
+            "huffmanValue": true
+          },
+          {
+            "rep": "never",
+            "index": 32,
+            "name": "cookie",
+            "value": "mimicry_b=2",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "upgrade-insecure-requests",
+            "value": "1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "document",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "navigate",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=0, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 19,
+        "path": "/done",
+        "block": "8205846243d45f419320eb4db6157a4d498967a5d25426e32fba10ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f739b9d29ad17186083ad36d855e93526259e9749509b8cbee842c543ef408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/done",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:39711",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:39711/nav",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      }
+    ],
+    "records": [
+      {
+        "size": 70,
+        "preface": true,
+        "frames": [
+          0,
+          1
+        ]
+      },
+      {
+        "size": 9,
+        "frames": [
+          2
+        ]
+      },
+      {
+        "size": 310,
+        "frames": [
+          3,
+          4
+        ]
+      },
+      {
+        "size": 269,
+        "frames": [
+          5,
+          6
+        ]
+      },
+      {
+        "size": 245,
+        "frames": [
+          7,
+          8
+        ]
+      },
+      {
+        "size": 317,
+        "frames": [
+          9,
+          10
+        ]
+      },
+      {
+        "size": 240,
+        "frames": [
+          11,
+          12
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          13
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          14
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          15
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          16
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          17
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          18
+        ]
+      },
+      {
+        "size": 280,
+        "frames": [
+          19,
+          20
+        ]
+      },
+      {
+        "size": 1614,
+        "frames": [
+          21
+        ]
+      },
+      {
+        "size": 16009,
+        "frames": [
+          22
+        ]
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "ms": 0,
+        "type": "SETTINGS",
+        "length": 24
+      },
+      {
+        "ms": 0,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 12517377
+      },
+      {
+        "ms": 0,
+        "type": "SETTINGS",
+        "flags": 1,
+        "length": 0
+      },
+      {
+        "ms": 103,
+        "type": "HEADERS",
+        "stream": 3,
+        "flags": 37,
+        "length": 288,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 41
+        }
+      },
+      {
+        "ms": 103,
+        "type": "WINDOW_UPDATE",
+        "stream": 3,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 212,
+        "type": "HEADERS",
+        "stream": 5,
+        "flags": 37,
+        "length": 247,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 212,
+        "type": "WINDOW_UPDATE",
+        "stream": 5,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 212,
+        "type": "HEADERS",
+        "stream": 7,
+        "flags": 37,
+        "length": 223,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 212,
+        "type": "WINDOW_UPDATE",
+        "stream": 7,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 214,
+        "type": "HEADERS",
+        "stream": 9,
+        "flags": 37,
+        "length": 295,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 11
+        }
+      },
+      {
+        "ms": 214,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 235,
+        "type": "HEADERS",
+        "stream": 11,
+        "flags": 37,
+        "length": 218,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 237,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 242,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4195029
+      },
+      {
+        "ms": 248,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 253,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 802816,
+        "sentBefore": 12582912
+      },
+      {
+        "ms": 253,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 254,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 786432,
+        "sentBefore": 13385728
+      },
+      {
+        "ms": 256,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 16384,
+        "sentBefore": 14172160
+      },
+      {
+        "ms": 256,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 14172160
+      },
+      {
+        "ms": 256,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 14172160
+      },
+      {
+        "ms": 256,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 14172160
+      },
+      {
+        "ms": 256,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 114688,
+        "sentBefore": 14237696
+      },
+      {
+        "ms": 256,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 262144,
+        "sentBefore": 14352384
+      },
+      {
+        "ms": 257,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 294912,
+        "sentBefore": 14614528
+      },
+      {
+        "ms": 268,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 16384,
+        "sentBefore": 14958592
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 14958592
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 14958592
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 14958592
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 114688,
+        "sentBefore": 15024128
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 327680,
+        "sentBefore": 15138816
+      },
+      {
+        "ms": 269,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 229376,
+        "sentBefore": 15466496
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 16384,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 15745024
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 49152,
+        "sentBefore": 15794176
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 163840,
+        "sentBefore": 15826944
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 327680,
+        "sentBefore": 16056320
+      },
+      {
+        "ms": 276,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 131072,
+        "sentBefore": 16351232
+      },
+      {
+        "ms": 278,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 16384,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 278,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 278,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 278,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 32768,
+        "sentBefore": 16531456
+      },
+      {
+        "ms": 278,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 81920,
+        "sentBefore": 16596992
+      },
+      {
+        "ms": 279,
+        "type": "WINDOW_UPDATE",
+        "stream": 11,
+        "length": 4,
+        "increment": 425984,
+        "sentBefore": 16728064
+      },
+      {
+        "ms": 279,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 4194304
+      },
+      {
+        "ms": 333,
+        "type": "HEADERS",
+        "stream": 13,
+        "flags": 36,
+        "length": 259,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 333,
+        "type": "WINDOW_UPDATE",
+        "stream": 13,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1605
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 14720
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1296
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15472
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 442
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 309
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 753
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15263
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1194
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 311
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 16000
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 15705
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "length": 1063
+      },
+      {
+        "ms": 333,
+        "type": "DATA",
+        "stream": 13,
+        "flags": 1,
+        "length": 3835
+      },
+      {
+        "ms": 335,
+        "type": "HEADERS",
+        "stream": 15,
+        "flags": 37,
+        "length": 243,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      },
+      {
+        "ms": 335,
+        "type": "WINDOW_UPDATE",
+        "stream": 15,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 338,
+        "type": "HEADERS",
+        "stream": 17,
+        "flags": 37,
+        "length": 326,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 41
+        }
+      },
+      {
+        "ms": 339,
+        "type": "WINDOW_UPDATE",
+        "stream": 17,
+        "length": 4,
+        "increment": 12451840
+      },
+      {
+        "ms": 371,
+        "type": "HEADERS",
+        "stream": 19,
+        "flags": 37,
+        "length": 222,
+        "priority": {
+          "dependsOn": 0,
+          "exclusive": false,
+          "weight": 21
+        }
+      }
+    ],
+    "requests": [
+      {
+        "stream": 3,
+        "path": "/",
+        "block": "3fe10182048163419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f4092b6b9ac1c8558d520a4b6c2ad617b5a54251f810f408a4148b4a549275a42a13f8690e4b692d49f408a4148b4a549275a93c85f86a87dcd30d25f408a4148b4a549275906497f83a8f517408a4148b4a549275ad416cf82ff034086aec31ec327d785b6007d286f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "size_update",
+            "size": 256
+          },
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 4,
+            "name": ":path",
+            "value": "/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "upgrade-insecure-requests",
+            "value": "1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "document",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "navigate",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "none",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-user",
+            "value": "?1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=0, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 5,
+        "path": "/style.css",
+        "block": "8205876109f541572211419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f538e497ca582211f5f2c7cfdf6800b87518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb1408a4148b4a549275a42a13f84427d505f408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d783b6017f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/style.css",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/css,*/*;q=0.1",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "style",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=2",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 7,
+        "path": "/app.js",
+        "block": "8205866075d6bf447f419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb1408a4148b4a549275a42a13f84412c3569408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/app.js",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "script",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 9,
+        "path": "/img.png",
+        "block": "82058660d4ccbd754d419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53bd352398ac0fb9a5fa352398ac74f347d1a91cc563c163afe8d48e62b15d537d1a91cc5611de6ff7e69a3e8d48e62b1f3f7da002ef7d7cb1f3f7da002edf518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb1408a4148b4a549275a42a13f84352398bf408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d785b606fe94374082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/img.png",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "image",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "no-cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=5, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 11,
+        "path": "/big",
+        "block": "82058362334d419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb1408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/big",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 13,
+        "path": "/upload",
+        "block": "83058562dae838e4419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb15c841000000340853d8698d57f999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfff408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 3,
+            "name": ":method",
+            "value": "POST"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/upload",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 28,
+            "name": "content-length",
+            "value": "200000",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "origin",
+            "value": "https://capture.mimicry.test:35489",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 15,
+        "path": "/again",
+        "block": "82058560730cd57f419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb1408df2b526a4c4b3d2d3db2cb48eaf87fffdffe7ffbffd408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/again",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "x-mimicry-huffman",
+            "value": "{^}~",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 17,
+        "path": "/nav",
+        "block": "82058362a1f7419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f73999d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb11f1188a4d498967a8870071f1188a4d498967a8a38054092b6b9ac1c8558d520a4b6c2ad617b5a54251f810f408a4148b4a549275a42a13f8690e4b692d49f408a4148b4a549275a93c85f86a87dcd30d25f408a4148b4a549275906497f8840e92ac7b0d31aaf4086aec31ec327d785b6007d286f4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/nav",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/",
+            "huffmanValue": true
+          },
+          {
+            "rep": "never",
+            "index": 32,
+            "name": "cookie",
+            "value": "mimicry_a=1",
+            "huffmanValue": true
+          },
+          {
+            "rep": "never",
+            "index": 32,
+            "name": "cookie",
+            "value": "mimicry_b=2",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "upgrade-insecure-requests",
+            "value": "1",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "document",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "navigate",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "priority",
+            "value": "u=0, i",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      },
+      {
+        "stream": 19,
+        "path": "/done",
+        "block": "8205846243d45f419320eb4db6157a4d498967a5d25426e32db4f3ff877ab5d07f66a281b0dae053fafc087ed4ce6aadf2a7979c89c6bed4b3bdc0b825c1fda988a4ea76040080010054c26b0b29fcb01704b83f5383f963e7518b2d4b70ddf45abefb4005df50929bd9abfa5242cb40d25fa523b3e94f684c9f739c9d29ad17186083ad36d855e93526259e9749509b8cb6d3cfb150fbff408a4148b4a549275a42a13f842d35a7d7408a4148b4a549275a93c85f8321ec47408a4148b4a549275906497f8840e92ac7b0d31aaf4082497f864d833505b11f",
+        "instructions": [
+          {
+            "rep": "indexed",
+            "index": 2,
+            "name": ":method",
+            "value": "GET"
+          },
+          {
+            "rep": "without",
+            "index": 5,
+            "name": ":path",
+            "value": "/done",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 1,
+            "name": ":authority",
+            "value": "capture.mimicry.test:35489",
+            "huffmanValue": true
+          },
+          {
+            "rep": "indexed",
+            "index": 7,
+            "name": ":scheme",
+            "value": "https"
+          },
+          {
+            "rep": "incremental",
+            "index": 58,
+            "name": "user-agent",
+            "value": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 19,
+            "name": "accept",
+            "value": "*/*",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 17,
+            "name": "accept-language",
+            "value": "en-US,en;q=0.9",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 16,
+            "name": "accept-encoding",
+            "value": "gzip, deflate, br, zstd",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "index": 51,
+            "name": "referer",
+            "value": "https://capture.mimicry.test:35489/nav",
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-dest",
+            "value": "empty",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-mode",
+            "value": "cors",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "sec-fetch-site",
+            "value": "same-origin",
+            "huffmanName": true,
+            "huffmanValue": true
+          },
+          {
+            "rep": "incremental",
+            "name": "te",
+            "value": "trailers",
+            "huffmanName": true,
+            "huffmanValue": true
+          }
+        ]
+      }
+    ],
+    "records": [
+      {
+        "size": 70,
+        "preface": true,
+        "frames": [
+          0,
+          1
+        ]
+      },
+      {
+        "size": 9,
+        "frames": [
+          2
+        ]
+      },
+      {
+        "size": 310,
+        "frames": [
+          3,
+          4
+        ]
+      },
+      {
+        "size": 269,
+        "frames": [
+          5,
+          6
+        ]
+      },
+      {
+        "size": 245,
+        "frames": [
+          7,
+          8
+        ]
+      },
+      {
+        "size": 317,
+        "frames": [
+          9,
+          10
+        ]
+      },
+      {
+        "size": 240,
+        "frames": [
+          11,
+          12
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          13
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          14
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          15
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          16
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          17
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          18
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          19
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          20
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
+          21
+        ]
+      }
+    ]
+  }
+]

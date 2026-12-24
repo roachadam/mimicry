@@ -68,6 +68,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0059](decisions/0059-edge-profiles.md) | Edge profiles: captured on their own, seeded from Chrome's, nothing inherited; `chromiumFullVersion` and `shared_second_long` for where Edge differs | Accepted |
 | [0067](decisions/0067-brave-profiles.md) | Brave profiles: captured on their own, nothing inherited; Shields modelled: farbled Accept-Language (`context.acceptLanguageQ`), third-party cookies kept per site, no cross-site beacons (`context.blocksCrossSiteBeacons`) | Accepted; amended (path move after 4 PTOs, as Chrome's) |
 | [0071](decisions/0071-fetched-browser-builds.md) | Refreshes capture each vendor's own build, fetched by version (newest stable by default), checked against its SHA-256 and code signature and pinned, not the installed browser; macOS Safari on the second Mac | Accepted |
+| [0072](decisions/0072-firefox-without-happy-eyeballs.md) | Mimicry does not model the QUIC connections Firefox's Happy Eyeballs opens and drops; the pages that measure resumption and recovery are captured with it off | Accepted |
 
 ### Requests and headers
 

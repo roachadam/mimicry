@@ -223,6 +223,21 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
     - The one resumed connection of 14 whose ACK left before its Finished (`h3-discovery` sample 1, QUIC connection 4: `resumedAckBeforeFinished`).
 - **Checks:** `realcheck` in WSL found no difference between Firefox and `firefox-159-linux` on the echo endpoints. browserleaks' HTTP/2 page showed Firefox's stream WINDOW_UPDATE on the browser's side only (on macOS, on mimicry's).
 
+## firefox-158-linux
+
+- **Captured:** 2026-12-24, Firefox 158.0.1 fetched from Mozilla, in WSL on the Windows PC, the full set ([report](../../internal/harness/reports/refresh-firefox-158-linux-2026-12-24.md)). After 159 to 162: it is the oldest Firefox on Linux.
+- **Column:** none of its own. Each row has the class and value of `firefox-158-macos`'s column.
+- **Inherited:** nothing.
+- **Happy Eyeballs off** on the pages that use HTTP/3 with the capture CA ([0072](../../docs/decisions/0072-firefox-without-happy-eyeballs.md)). These captures' `conditions` do not name that preference: the tool recorded it from the next run on.
+- **Against `firefox-159-linux`:** the same but for the version, the order of the kinds' variants, the spread of measured delays, and `tls.realEch.altSvcIgnored`, which 159 has no `ech-h3` capture for. `dialDelayMs` is not measured, as on macOS.
+- **Kept by hand:** `websocket.closeH1` and `closeWaitMs`: every HTTP/1.1 socket of its captures closed 1.0 s after the close handshake.
+- **Pinned gaps, beside those of every desktop Firefox:**
+  - One resumed attempt of three gave up after 9.3 s with a 556-byte close, not 5.0 s with 255 (`sampleGaps`).
+  - One GET of the `h3-early` and `h3-too-early` samples was held for the handshake (`sampleGaps`).
+  - Unused TCP connections in every sample where 159's had them in some (`h3EdgeGaps`).
+  - A second connection to `sub.ch-a.test` in 3 of 3 `client-hints` samples (159: 1 of 3; `h3Gaps`).
+  - `resume-tls12`: 2 of 5 parallel HTTP/1.1 connections resumed, mimicry's 1 (`resumeCountGaps`).
+
 ## firefox-160, firefox-161 and firefox-162 on macOS, Windows and Linux
 
 - **Captured:** 2026-12-24, Firefox 160.0.1, 161.0.1 and 162.0.2 fetched from Mozilla, on the second Mac, the Windows PC and its WSL. Quick refreshes, with realcheck on all nine: nothing differed on the echo endpoints but random values, network hops and browser-only requests. The reports are `refresh-firefox-16*-2026-12-24.md` in [the harness's reports](../../internal/harness/reports).
@@ -233,13 +248,14 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 - **162 against 161:**
   - **Priorities:** a request at the default urgency sends no `priority` header, where 161 sent `u=4`. `fetchpriority=high` sends `u=2` (none before) and `low` `u=4` (`u=5` before). Over HTTP/2 and HTTP/3 alike.
   - **PRIORITY_UPDATE:** each HTTP/3 request with a `priority` header gets one, after its HEADERS in the packet, without the header's space (`u=0,i`). A 0-RTT request without the header gets `u=4` (21 of 21).
+  - **Version negotiation:** after Version Negotiation, a server whose transport parameters lack `version_information` gets CONNECTION_CLOSE 0x11, where 158 to 161 sent 0x53f8. From `h3-v2` and `h3-vn`, captured with each of the nine.
   - **Own captures beside the quick set:** `redirects2`, `headers-order`, `cors`, `cors-edge` (and their `-cookies`), `bodiless`, `proxy-plain` and the proxied WebSockets, whose inherited requests carry the old priorities.
 - **Side connections:** in every sample of the full HTTP/3 pages, on every platform (`capture.SideConnection`).
-  - The version does not decide it: Firefox 158 on Linux, captured the same day, had them in every sample of `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` too, where the earlier captures of 158 and 159 had them in some. What does is not captured.
-  - So there is no `firefox-158-linux`: with nothing older on Linux to inherit from, those pages gave it no GET or HEAD in 0-RTT.
-  - They use up the session, so nothing in `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` resumes as it does without them. 162's captures of those pages, taken the same day, derive no GET or HEAD in 0-RTT and no `hold`. The profiles inherit 158's and 159's, which have samples without side connections.
+  - The version does not decide it. A first capture of Firefox 158 on Linux that day, with Firefox's defaults, had them in every sample of `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked`; the earlier captures of 158 and 159 had them in some. It was discarded for one with Happy Eyeballs off, which opens them ([0072](../../docs/decisions/0072-firefox-without-happy-eyeballs.md)).
+  - They use up the session, so nothing on those pages resumes as it does without them. 162's first captures of them, with Firefox's defaults, derived no GET or HEAD in 0-RTT and no `hold`, and were discarded. `firefox-162-linux` has its own, taken with Happy Eyeballs off; the other eight inherit 158's and 159's, which have samples without side connections.
   - `raceAfterGoaway` is not measured for the same reason, and stays 159's.
-- **SOCKS5:** Firefox 162 on macOS moved the capture page to another HTTP/2 connection through a SOCKS5 proxy, in 3 of 3 attempts, so `proxy-socks5` was not captured and is inherited. Cause not investigated.
+- **SOCKS5:** the capture page moved to another connection in every attempt, of 160, 161 and 162. Not the proxy: Firefox's own check for a login page at startup closes every open connection. The capture tool turns it off now (0072). `firefox-162-linux` has its own `proxy-*` captures; the others inherit 159's.
+- **`firefox-162-linux`, the full set:** captured again on 2026-12-24, inherits nothing. It differs from the quick refresh's in measured delays and in `quic.versionNegotiation.downgradeError`.
 - **Pinned gaps:** as 159's, now by rule for every later version.
 
 ## edge-157-macos

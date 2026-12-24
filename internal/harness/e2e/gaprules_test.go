@@ -209,6 +209,21 @@ func h3FamilyRules() []gaprule.Rule {
 var h3ExtendedGapRules = func() []gaprule.Rule {
 	out := make([]gaprule.Rule, 0, 64)
 
+	// Firefox 158 on Linux's first connection to h3-broken's second host, just
+	// outside the replay's tolerance or just inside.
+	for _, k := range []string{
+		"request /h3/warm.cs delay ms",
+		"TCP www.h3-b.test #1 after its trigger ms",
+		"QUIC www.h3-b.test #1 after its trigger ms",
+	} {
+		out = append(out, gaprule.Rule{
+			Profile: "firefox-158-linux",
+			Pattern: "firefox-158-linux/h3-broken edge " + k,
+			Why:     "Firefox took 55-57 ms to open the page's first connection to a second host (48-101 ms in firefox-159-linux's samples): the browser's work as its first page loads, which mimicry does not have",
+			Max:     1,
+		})
+	}
+
 	// Edge's and Brave's second Initial in 1 byte. The bounds of this and
 	// the late ACK's are h3gen's sampleGapRules' for the same connections.
 	for _, p := range []string{

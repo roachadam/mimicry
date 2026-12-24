@@ -2,67 +2,201 @@
   [
     {
       "kind": "connect",
-      "conn": 5,
+      "conn": 3,
       "status": 200,
-      "target": "www.ws-a.test:42293",
+      "target": "www.ws-a.test:40305",
       "lines": [
-        "CONNECT www.ws-a.test:42293 HTTP/1.1",
+        "CONNECT www.ws-a.test:40305 HTTP/1.1",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive",
-        "Host: www.ws-a.test:42293"
+        "Host: www.ws-a.test:40305"
       ]
     },
     {
       "kind": "connect",
-      "conn": 7,
+      "conn": 10,
       "status": 200,
-      "target": "h1.ws-a.test:42293",
+      "target": "h1.ws-a.test:40305",
       "lines": [
-        "CONNECT h1.ws-a.test:42293 HTTP/1.1",
+        "CONNECT h1.ws-a.test:40305 HTTP/1.1",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive",
-        "Host: h1.ws-a.test:42293"
+        "Host: h1.ws-a.test:40305"
       ]
     },
     {
       "kind": "connect",
-      "conn": 8,
+      "conn": 11,
       "status": 200,
-      "target": "h1.ws-a.test:42293",
+      "target": "h1.ws-a.test:40305",
       "lines": [
-        "CONNECT h1.ws-a.test:42293 HTTP/1.1",
+        "CONNECT h1.ws-a.test:40305 HTTP/1.1",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive",
-        "Host: h1.ws-a.test:42293"
-      ]
-    },
-    {
-      "kind": "connect",
-      "conn": 9,
-      "status": 200,
-      "target": "h1.ws-a.test:42293",
-      "lines": [
-        "CONNECT h1.ws-a.test:42293 HTTP/1.1",
-        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
-        "Proxy-Connection: keep-alive",
-        "Connection: keep-alive",
-        "Host: h1.ws-a.test:42293"
+        "Host: h1.ws-a.test:40305"
       ]
     },
     {
       "kind": "connect",
       "conn": 12,
       "status": 200,
-      "target": "www.ws-a.test:43339",
+      "target": "h1.ws-a.test:40305",
       "lines": [
-        "CONNECT www.ws-a.test:43339 HTTP/1.1",
+        "CONNECT h1.ws-a.test:40305 HTTP/1.1",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Proxy-Connection: keep-alive",
         "Connection: keep-alive",
-        "Host: www.ws-a.test:43339"
+        "Host: h1.ws-a.test:40305"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 14,
+      "status": 200,
+      "target": "www.ws-a.test:38753",
+      "lines": [
+        "CONNECT www.ws-a.test:38753 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.ws-a.test:38753"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 4,
+      "status": 200,
+      "target": "www.ws-a.test:36491",
+      "lines": [
+        "CONNECT www.ws-a.test:36491 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.ws-a.test:36491"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 10,
+      "status": 200,
+      "target": "h1.ws-a.test:36491",
+      "lines": [
+        "CONNECT h1.ws-a.test:36491 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.ws-a.test:36491"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 11,
+      "status": 200,
+      "target": "h1.ws-a.test:36491",
+      "lines": [
+        "CONNECT h1.ws-a.test:36491 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.ws-a.test:36491"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 12,
+      "status": 200,
+      "target": "h1.ws-a.test:36491",
+      "lines": [
+        "CONNECT h1.ws-a.test:36491 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.ws-a.test:36491"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 15,
+      "status": 200,
+      "target": "www.ws-a.test:43707",
+      "lines": [
+        "CONNECT www.ws-a.test:43707 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.ws-a.test:43707"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 4,
+      "status": 200,
+      "target": "www.ws-a.test:39803",
+      "lines": [
+        "CONNECT www.ws-a.test:39803 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.ws-a.test:39803"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 11,
+      "status": 200,
+      "target": "h1.ws-a.test:39803",
+      "lines": [
+        "CONNECT h1.ws-a.test:39803 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.ws-a.test:39803"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 12,
+      "status": 200,
+      "target": "h1.ws-a.test:39803",
+      "lines": [
+        "CONNECT h1.ws-a.test:39803 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.ws-a.test:39803"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 13,
+      "status": 200,
+      "target": "h1.ws-a.test:39803",
+      "lines": [
+        "CONNECT h1.ws-a.test:39803 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: h1.ws-a.test:39803"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 16,
+      "status": 200,
+      "target": "www.ws-a.test:37167",
+      "lines": [
+        "CONNECT www.ws-a.test:37167 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: www.ws-a.test:37167"
       ]
     }
   ]

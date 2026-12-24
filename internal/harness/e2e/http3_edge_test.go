@@ -405,6 +405,20 @@ var h3EdgeGaps = func() map[string]string {
 		gaps[name+"/h3-resume-table edge request /h3/nav.so streams"] = navHeld
 	}
 
+	// Firefox 158 and 162 on Linux, 3 of 3 samples each.
+	for k, why := range map[string]string{
+		"h3-too-early edge TCP www.h3-a.test declined": "as firefox-158-macos's: 2 or 3 TCP connections beside its retries after 425 Too Early",
+		"h3-blackhole edge TCP www.h3-a.test declined": "Firefox opened a second TCP connection 2.2 s in and closed it before any request; no profile field holds when Firefox opens these",
+		"h3-broken edge TCP www.h3-b.test declined":    "as h3-blackhole's: one unused connection beside those the held requests took, as in 3 of firefox-159-linux's 6 samples",
+	} {
+		gaps["firefox-158-linux/"+k] = why
+		gaps["firefox-162-linux/"+k] = why
+	}
+
+	for _, page := range []string{"firefox-160-windows/h3-v2", "firefox-160-windows/h3-vn", "firefox-161-windows/h3-v2", "firefox-162-windows/h3-v2"} {
+		gaps[page+" edge TCP www.h3-a.test declined"] = "as firefox-159-windows's on h3-resume-table: one TCP connection to the host closed before any request (3 of 3 samples)"
+	}
+
 	gaps["firefox-159-windows/h3-resume-table edge TCP www.h3-a.test declined"] = "as firefox-158-windows's on h3-too-early: Firefox on Windows opened a TCP connection to the host and closed it before any request (1 per sample, 3 of 3); no profile field holds when Firefox opens these"
 
 	// Safari's OPTIONS fetch: the h3-early pages make one, its kinds
@@ -488,6 +502,10 @@ var h3EdgeFastGaps = func() map[string]string {
 		"firefox-158-macos/h3-broken edge request /h3/closed2.cs delay ms":             firefox,
 		"firefox-158-macos/h3-broken edge TCP www.h3-b.test #3 trigger":                firefox,
 		"firefox-158-windows/h3-broken edge TCP www.h3-b.test #3 after its trigger ms": firefoxWin,
+		"firefox-158-linux/h3-broken edge request /h3/closed2.cs delay ms":             firefox,
+		"firefox-158-linux/h3-broken edge TCP www.h3-b.test #3 trigger":                firefox,
+		"firefox-162-linux/h3-broken edge request /h3/closed2.cs delay ms":             firefox,
+		"firefox-162-linux/h3-broken edge TCP www.h3-b.test #3 trigger":                firefox,
 	}
 	// Edge on macOS holds and follows as Chrome does (closed1.cs 4007–4009 ms,
 	// closed2.cs 2005–2007 ms, 3 of 3 samples), and on Windows (closed1.cs

@@ -127,6 +127,10 @@ func (b *Browser) Conditions(t Target) []string {
 		conditions = append(conditions, "network.trr.mode=3, network.trr.uri="+firefoxTRRURI(t)+", network.trr.bootstrapAddr="+t.Addr+", network.trr.allow-rfc1918=true, network.trr.confirmationNS=skip: off macOS the capture tool changes nothing in the system's DNS, so nothing sends *.test to its DNS stub; Firefox resolves through its own DoH client (TRR) only, at the capture tool's DoH endpoint, which answers the hosts' A and HTTPS records (their ECH configs); bootstrapAddr is the endpoint's address, allow-rfc1918 accepts its loopback answers (TRR refuses them otherwise), and confirmation is skipped because the endpoint answers names under .test only")
 	}
 
+	if b.Name == "firefox" {
+		conditions = append(conditions, "network.captive-portal-service.enabled=false: Firefox's check for a login page at startup closes every open connection, the page's too (decision 0072)")
+	}
+
 	if !t.H3LocalRoots {
 		return conditions
 	}
@@ -138,6 +142,10 @@ func (b *Browser) Conditions(t Target) []string {
 		)
 
 	case b.Name == "firefox":
+		if t.withoutHappyEyeballs() {
+			conditions = append(conditions, "network.http.happy_eyeballs_enabled=false: Firefox's Happy Eyeballs opens and drops a QUIC connection beside nearly every request, using up the host's session (decision 0072)")
+		}
+
 		return append(conditions,
 			`network.http.http3.disable_when_third_party_roots_found=false: Firefox abandons an HTTP/3 connection whose certificate chain ends at a root that is not built in (Http3Session::Authenticated), as the capture CA's, trusted through security.enterprise_roots.enabled`,
 		)

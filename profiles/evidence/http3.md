@@ -550,7 +550,7 @@ Notes:
 | Safari 26 | W: no retry |
 
 Notes:
-1. Retry 1 ms after the VN. Close 0x53f8 when the server's parameters lack version_information.
+1. Retry 1 ms after the VN. Close 0x53f8 (0x11 from 162 on) when the server's parameters lack version_information.
 
 #### `http3.discovery.fallback`
 

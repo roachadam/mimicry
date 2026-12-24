@@ -191,7 +191,7 @@ func TestVersionUpgradeMismatchedVersionInfo(t *testing.T) {
 				tc.readFlight()
 
 				var e localTransportError
-				if err := tc.conn.waitReady(canceledContext()); !errors.As(err, &e) || e.code != errVersionNegotiationDraft {
+				if err := tc.conn.waitReady(canceledContext()); !errors.As(err, &e) || e.code != tc.conn.client.downgradeErr {
 					t.Fatalf("waitReady = %v, want VERSION_NEGOTIATION_ERROR", err)
 				}
 			})
@@ -389,8 +389,8 @@ func TestVersionNegotiationRetryVersion(t *testing.T) {
 
 // The connection started after a Version Negotiation packet needs the
 // server's version_information, with Available Versions that lead to the
-// same version (RFC 9368, section 4); Firefox closes with 0x53f8 without
-// it (capture h3-vn).
+// same version (RFC 9368, section 4); Firefox closes with 0x11 without
+// it, 0x53f8 up to 161 (capture h3-vn).
 func TestVersionAfterNegotiation(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -421,7 +421,7 @@ func TestVersionAfterNegotiation(t *testing.T) {
 
 				var e localTransportError
 
-				gotFail := errors.As(err, &e) && e.code == errVersionNegotiationDraft
+				gotFail := errors.As(err, &e) && e.code == tc.conn.client.downgradeErr
 
 				if gotFail != tt.fail {
 					t.Fatalf("waitReady = %v; want VERSION_NEGOTIATION_ERROR %v", err, tt.fail)

@@ -503,17 +503,16 @@ Known differences from the browsers, and behaviour no capture measured, with no 
 - **Firefox's short-lived QUIC side connections**
   - **Browsers**: Firefox, macOS, Windows and Linux.
   - **What differs**: Firefox opens QUIC connections beside the page's that carry no request, about
-    one per request, and closes each 1–13 ms after opening it, H3_NO_ERROR: 158 on Windows in 2 of
-    its 36 HTTP/3 page samples, 159 in about half of its `h3-*` samples on every platform, 160 to
-    162 in every `h3-discovery` and `h3-page` sample (8–21 per sample). The first takes the host's
-    session, so later connections to it in the sample resume nothing and carry no token, no GET or
-    HEAD goes in 0-RTT, and the server's close gets no TCP race and a fresh QUIC connection whose
-    request has no `alt-used`; mimicry opens none, so it resumes and races as Firefox does without
-    them (`raceAfterGoaway` is kept from the last samples without any); trigger unknown.
-  - **Detection**: Low to medium: a server that counts connections sees none from mimicry, though
-    Firefox 160 and later opened them in every sample.
-  - **To close**: Find the trigger (the harness's `capture.SideConnection` leaves them out of the
-    generators and tests; kindsgen's `h3AltUsedGapRules`, the e2e `h3GapRules`).
+    one per request, and closes each 1–13 ms after opening it, H3_NO_ERROR. The first takes the
+    host's session, so later connections to it resume nothing and carry no token, no GET or HEAD goes
+    in 0-RTT, and the server's close gets no TCP race. Mimicry opens none, so it resumes and races as
+    Firefox does without them.
+  - **Cause**: Firefox's Happy Eyeballs, which it runs in some captures by November 2026 and in every
+    one of December 24, 2026, whatever the version. With `network.http.happy_eyeballs_enabled` false,
+    Firefox 162 on Linux opened none in 12 samples; with its default, 1–21 in each of 12 ([0072](../../docs/decisions/0072-firefox-without-happy-eyeballs.md)).
+  - **Detection**: Low to medium: a server that counts connections sees none from mimicry, and sees
+    it resume where Firefox does not.
+  - **To close**: Not planned (0072).
 - **Firefox on Windows's resumed attempt**
   - **Browsers**: Firefox on Windows.
   - **What differs**: After the server's close, its resumed attempt first probed 1.7–1.9 s after its

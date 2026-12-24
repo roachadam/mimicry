@@ -1,0 +1,47 @@
+[
+  [
+    {
+      "kind": "connect",
+      "conn": 4,
+      "status": 200,
+      "target": "capture.mimicry.test:43991",
+      "lines": [
+        "CONNECT capture.mimicry.test:43991 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: capture.mimicry.test:43991"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 4,
+      "status": 200,
+      "target": "capture.mimicry.test:44581",
+      "lines": [
+        "CONNECT capture.mimicry.test:44581 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: capture.mimicry.test:44581"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 4,
+      "status": 200,
+      "target": "capture.mimicry.test:41015",
+      "lines": [
+        "CONNECT capture.mimicry.test:41015 HTTP/1.1",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "Proxy-Connection: keep-alive",
+        "Connection: keep-alive",
+        "Host: capture.mimicry.test:41015"
+      ]
+    }
+  ]
+]

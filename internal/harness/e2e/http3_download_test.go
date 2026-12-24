@@ -855,15 +855,24 @@ const creditSlack = 1500
 // up to two packets' data (Edge on Linux's h3gen credit gap).
 const edgeLinuxCreditSlack = 3000
 
-// creditSlackFor is the credit slack applying to source, the capture
-// profile: edgeLinuxCreditSlack for edge-*-linux's captures, creditSlack
-// for every other browser's.
-func creditSlackFor(source string) uint64 {
-	if gaprule.Match("edge-*-linux", source) {
-		return edgeLinuxCreditSlack
-	}
+// firefox158LinuxCreditSlack is creditSlack for Firefox 158 on Linux, none of
+// whose 24 MAX_DATA raises came less than 2,024 bytes past half the
+// connection window, where mimicry's come 310 to 924 past it.
+const firefox158LinuxCreditSlack = 3000
 
-	return creditSlack
+// creditSlackFor is the credit slack applying to source, the capture
+// profile: edgeLinuxCreditSlack for edge-*-linux's captures,
+// firefox158LinuxCreditSlack for firefox-158-linux's, creditSlack for every
+// other browser's.
+func creditSlackFor(source string) uint64 {
+	switch {
+	case gaprule.Match("edge-*-linux", source):
+		return edgeLinuxCreditSlack
+	case source == "firefox-158-linux":
+		return firefox158LinuxCreditSlack
+	default:
+		return creditSlack
+	}
 }
 
 // compareCredit checks every increase mimicry sent against the range of

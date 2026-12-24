@@ -96,7 +96,7 @@ func (c *Conn) clientVersionNegotiation(now time.Time, b []byte) {
 // errVersionNegotiationError is RFC 9368's VERSION_NEGOTIATION_ERROR, the
 // code of a failed version_information check for a profile that names
 // none (QUICVersionNegotiation.DowngradeError);
-// errVersionNegotiationDraft is the draft's, which Firefox sends (capture
+// errVersionNegotiationDraft is the draft's, which Firefox up to 161 sends (capture
 // h3-vn).
 const (
 	errVersionNegotiationError = transportError(0x11)

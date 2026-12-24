@@ -145,7 +145,7 @@ func Dial(ctx context.Context, pc net.PacketConn, peer netip.AddrPort, cfg DialC
 		}
 
 		// Otherwise the connection ended itself and sends its own close
-		// (Firefox's 0x53f8 after a version negotiation).
+		// (Firefox's 0x11, 0x53f8 up to 161, after a version negotiation).
 		return nil, err
 	}
 

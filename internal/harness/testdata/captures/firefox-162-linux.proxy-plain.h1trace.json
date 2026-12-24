@@ -3,9 +3,9 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/ HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/ HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language: en-US,en;q=0.9",
@@ -18,120 +18,120 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/style.css HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/style.css HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/css,*/*;q=0.1",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:38297/",
+        "Referer: http://capture.mimicry.test:36289/",
         "Priority: u=2"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/app.js HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/app.js HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:38297/"
+        "Referer: http://capture.mimicry.test:36289/"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/img.png HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/img.png HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:38297/",
+        "Referer: http://capture.mimicry.test:36289/",
         "Priority: u=5, i"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/big HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/big HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:38297/",
+        "Referer: http://capture.mimicry.test:36289/",
         "Connection: keep-alive"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "POST http://capture.mimicry.test:38297/upload HTTP/1.1",
+      "line": "POST http://capture.mimicry.test:36289/upload HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:38297/",
+        "Referer: http://capture.mimicry.test:36289/",
         "Content-Length: 200000",
-        "Origin: http://capture.mimicry.test:38297",
+        "Origin: http://capture.mimicry.test:36289",
         "Connection: keep-alive"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/again HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/again HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:38297/",
+        "Referer: http://capture.mimicry.test:36289/",
         "x-mimicry-huffman: {^}~",
         "Connection: keep-alive"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/nav HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/nav HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:38297/",
+        "Referer: http://capture.mimicry.test:36289/",
         "Cookie: mimicry_a=1; mimicry_b=2",
         "Upgrade-Insecure-Requests: 1",
         "Priority: u=0, i"
       ]
     },
     {
-      "conn": 1,
+      "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:38297/done HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:36289/done HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:38297",
+        "Host: capture.mimicry.test:36289",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:38297/nav",
+        "Referer: http://capture.mimicry.test:36289/nav",
         "Connection: keep-alive"
       ]
     }
@@ -140,9 +140,9 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/ HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/ HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language: en-US,en;q=0.9",
@@ -155,88 +155,88 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/style.css HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/style.css HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/css,*/*;q=0.1",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35237/",
+        "Referer: http://capture.mimicry.test:43783/",
         "Priority: u=2"
       ]
     },
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/app.js HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/app.js HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35237/"
+        "Referer: http://capture.mimicry.test:43783/"
       ]
     },
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/img.png HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/img.png HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35237/",
+        "Referer: http://capture.mimicry.test:43783/",
         "Priority: u=5, i"
       ]
     },
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/big HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/big HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35237/",
+        "Referer: http://capture.mimicry.test:43783/",
         "Connection: keep-alive"
       ]
     },
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "POST http://capture.mimicry.test:35237/upload HTTP/1.1",
+      "line": "POST http://capture.mimicry.test:43783/upload HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35237/",
+        "Referer: http://capture.mimicry.test:43783/",
         "Content-Length: 200000",
-        "Origin: http://capture.mimicry.test:35237",
+        "Origin: http://capture.mimicry.test:43783",
         "Connection: keep-alive"
       ]
     },
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/again HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/again HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35237/",
+        "Referer: http://capture.mimicry.test:43783/",
         "x-mimicry-huffman: {^}~",
         "Connection: keep-alive"
       ]
@@ -244,15 +244,15 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/nav HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/nav HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35237/",
+        "Referer: http://capture.mimicry.test:43783/",
         "Cookie: mimicry_a=1; mimicry_b=2",
         "Upgrade-Insecure-Requests: 1",
         "Priority: u=0, i"
@@ -261,14 +261,14 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35237/done HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:43783/done HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35237",
+        "Host: capture.mimicry.test:43783",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35237/nav",
+        "Referer: http://capture.mimicry.test:43783/nav",
         "Connection: keep-alive"
       ]
     }
@@ -277,9 +277,9 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/ HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/ HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language: en-US,en;q=0.9",
@@ -292,88 +292,88 @@
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/style.css HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/style.css HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/css,*/*;q=0.1",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35813/",
+        "Referer: http://capture.mimicry.test:39457/",
         "Priority: u=2"
       ]
     },
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/app.js HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/app.js HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35813/"
+        "Referer: http://capture.mimicry.test:39457/"
       ]
     },
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/img.png HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/img.png HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35813/",
+        "Referer: http://capture.mimicry.test:39457/",
         "Priority: u=5, i"
       ]
     },
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/big HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/big HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35813/",
+        "Referer: http://capture.mimicry.test:39457/",
         "Connection: keep-alive"
       ]
     },
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "POST http://capture.mimicry.test:35813/upload HTTP/1.1",
+      "line": "POST http://capture.mimicry.test:39457/upload HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35813/",
+        "Referer: http://capture.mimicry.test:39457/",
         "Content-Length: 200000",
-        "Origin: http://capture.mimicry.test:35813",
+        "Origin: http://capture.mimicry.test:39457",
         "Connection: keep-alive"
       ]
     },
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/again HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/again HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35813/",
+        "Referer: http://capture.mimicry.test:39457/",
         "x-mimicry-huffman: {^}~",
         "Connection: keep-alive"
       ]
@@ -381,15 +381,15 @@
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/nav HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/nav HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
         "Connection: keep-alive",
-        "Referer: http://capture.mimicry.test:35813/",
+        "Referer: http://capture.mimicry.test:39457/",
         "Cookie: mimicry_a=1; mimicry_b=2",
         "Upgrade-Insecure-Requests: 1",
         "Priority: u=0, i"
@@ -398,14 +398,14 @@
     {
       "conn": 2,
       "host": "capture.mimicry.test",
-      "line": "GET http://capture.mimicry.test:35813/done HTTP/1.1",
+      "line": "GET http://capture.mimicry.test:39457/done HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:35813",
+        "Host: capture.mimicry.test:39457",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
         "Accept: */*",
         "Accept-Language: en-US,en;q=0.9",
         "Accept-Encoding: gzip, deflate",
-        "Referer: http://capture.mimicry.test:35813/nav",
+        "Referer: http://capture.mimicry.test:39457/nav",
         "Connection: keep-alive"
       ]
     }
