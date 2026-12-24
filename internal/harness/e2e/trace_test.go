@@ -136,9 +136,14 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 			}
 
 			for _, where := range []string{"conn", "/big"} {
-				gap := ""
-				if where == "/big" && p.Browser == "firefox" && p.Platform != "ios" {
-					gap = firefoxCredit
+				// most is the largest step the gap covers.
+				gap, most := "", 0
+
+				switch {
+				case where == "/big" && p.Browser == "firefox" && p.Platform != "ios":
+					gap, most = firefoxCredit, 4<<20
+				case where == "conn" && p.Name == "safari-27-macos":
+					gap, most = safariConnCredit, 5<<20
 				}
 
 				for _, inc := range got.Credit[where] {
@@ -146,7 +151,7 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 						continue
 					}
 
-					if gap == "" || inc > 4<<20 {
+					if gap == "" || inc > most {
 						t.Errorf("%s credit increment %d, outside the browser's %d..%d (± one frame)", where, inc, low[where], high[where])
 					} else {
 						t.Logf("known gap: %s credit increment %d, outside the browser's %d..%d: %s", where, inc, low[where], high[where], gap)
@@ -156,6 +161,9 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 		})
 	}
 }
+
+// safariConnCredit is Safari 27.2 on macOS's connection credit.
+const safariConnCredit = "Safari returns connection credit once about 5 MiB is consumed, overshooting by where the server's DATA frames fell: the smallest step of its 3 samples was 5,275,639 to 5,358,275 bytes (27.0.1: 5,243,605 to 5,308,398), two frames above mimicry's 5,242,880"
 
 // firefoxCredit is desktop Firefox's /big credit, which may exceed the
 // browser's samples' largest step or not.

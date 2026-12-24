@@ -2,6 +2,7 @@ package capture
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -30,7 +31,12 @@ func Source(p *profile.Spec, scenario string) string {
 func Inherited(p *profile.Spec, scenario string) (string, *Rewriter, error) {
 	source := Source(p, scenario)
 	if source == p.Name {
-		return source, nil, nil
+		// An in-place refresh keeps the captures of scenarios it cannot
+		// recapture (clicks, proxy credentials, SOCKS4) from the previous
+		// patch version. Rewrite their version tokens to the profile's, as
+		// for an inherited capture; tokens of other major versions (another
+		// client's user agent in the page) stay.
+		return source, newSelfRewriter(p), nil
 	}
 
 	from, err := profiles.ByName(source)
@@ -169,16 +175,20 @@ func Files(dir string, p *profile.Spec, suffix string) ([]File, error) {
 // on iOS; Chrome for Edge's first profile, in cmd/refresh's report) it
 // also changes the user agent whole. A nil Rewriter changes nothing.
 type Rewriter struct {
-	tokens   *regexp.Regexp
-	replace  map[string]string
-	chFrom   string
-	chTo     string
-	uaFrom   string
-	uaTo     string
-	aeFrom   string
-	aeTo     string
-	fromName string
-	toName   string
+	tokens  *regexp.Regexp
+	replace map[string]string
+	// sameMajor matches this browser's version tokens of the profile's
+	// major version, for a profile's own older captures (in-place refresh).
+	sameMajor *regexp.Regexp
+	majorTo   map[string]string
+	chFrom    string
+	chTo      string
+	uaFrom    string
+	uaTo      string
+	aeFrom    string
+	aeTo      string
+	fromName  string
+	toName    string
 }
 
 // versionTokens are the parts of each browser's user agent that carry its
@@ -192,6 +202,68 @@ var versionTokens = map[string][]string{
 	"brave":   {`Chrome/[0-9][0-9.]*`},
 	"firefox": {`rv:[0-9][0-9.]*`, `Firefox/[0-9][0-9.]*`, `FxiOS/[0-9][0-9.]*`},
 	"safari":  {`Version/[0-9][0-9.]*`},
+}
+
+// newSelfRewriter normalizes version tokens of p's own major version (a
+// skipped scenario kept from the previous patch of the same profile).
+func newSelfRewriter(p *profile.Spec) *Rewriter {
+	if p.Browser != "safari" {
+		return nil
+	}
+
+	toUA := headerValue(p, "user-agent")
+	if toUA == "" {
+		return nil
+	}
+
+	targets := map[string]string{}
+	seen := map[string]bool{}
+
+	for _, pattern := range versionTokens[p.Browser] {
+		re := regexp.MustCompile(pattern)
+
+		cur := re.FindString(toUA)
+		if cur == "" {
+			continue
+		}
+
+		// Separate the version token's prefix (Version/, Chrome/, rv:,
+		// Firefox/, Edg/) and its first component. Rewrite only tokens of
+		// the same major version, as an in-place refresh keeps skipped
+		// scenarios from an older patch of this profile; another client's
+		// user agent in a page keeps its version.
+		i := strings.LastIndexAny(cur, "/:")
+		if i < 0 {
+			continue
+		}
+
+		prefix, ver := cur[:i+1], cur[i+1:]
+
+		major, _, hasDot := strings.Cut(ver, ".")
+		if !hasDot || major == "" {
+			continue
+		}
+
+		pat := regexp.QuoteMeta(prefix+major) + `[0-9.]*`
+		if seen[pat] {
+			continue
+		}
+
+		seen[pat] = true
+
+		targets[pat] = cur
+	}
+
+	if len(targets) == 0 {
+		return nil
+	}
+
+	alts := slices.Sorted(maps.Keys(targets))
+
+	return &Rewriter{
+		sameMajor: regexp.MustCompile(strings.Join(alts, "|")),
+		majorTo:   targets,
+	}
 }
 
 // NewRewriter returns the Rewriter from the captures of from to to's
@@ -291,6 +363,18 @@ func (r *Rewriter) Value(s string) string {
 		s = r.tokens.ReplaceAllStringFunc(s, func(m string) string {
 			if to, ok := r.replace[m]; ok {
 				return to
+			}
+
+			return m
+		})
+	}
+
+	if r.sameMajor != nil {
+		s = r.sameMajor.ReplaceAllStringFunc(s, func(m string) string {
+			for pat, to := range r.majorTo {
+				if strings.HasPrefix(m, strings.TrimSuffix(pat, `[0-9.]*`)) {
+					return to
+				}
 			}
 
 			return m

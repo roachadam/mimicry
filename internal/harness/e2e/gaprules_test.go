@@ -173,9 +173,9 @@ func h3FamilyRules() []gaprule.Rule {
 		)
 	}
 
-	// The iPhone's beacon gap (Safari 27, Chrome and Firefox on iOS; Safari
-	// 26's capture shows none).
-	for _, p := range []string{"safari-27-ios", "chrome-*-ios", "firefox-*-ios"} {
+	// Safari 27.2's beacon gap on macOS and iOS (Chrome and Firefox on iOS
+	// too; Safari 26's capture shows none).
+	for _, p := range []string{"safari-27-macos", "safari-27-ios", "chrome-*-ios", "firefox-*-ios"} {
 		out = append(out,
 			gaprule.Rule{
 				Profile: p,

@@ -101,6 +101,27 @@ func deriveResumed(dir string, p *profile.Spec) error {
 		}
 	}
 
+	if p.HTTP3.QPACK.Encoder == "" {
+		// An encoder that never inserts (Safari 27.2): its encoder stream
+		// opens once the server's SETTINGS arrive, never in 0-RTT, so a
+		// resumed connection uses no dynamic table in 0-RTT and
+		// qpack.resumed stays empty.
+		switch {
+		case inZeroRTT:
+			errs = append(errs, errors.New("h3-resume-table: a resumed connection's encoder stream opened in 0-RTT, but the profile has no qpack.encoder"))
+		case len(repeats) > 0:
+			errs = append(errs, fmt.Errorf("h3-resume-table: the capacity was set again once the server's SETTINGS arrived on %s, but the profile has no qpack.encoder", strings.Join(repeats, "; ")))
+		}
+
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+
+		p.HTTP3.QPACK.Resumed = ""
+
+		return nil
+	}
+
 	switch {
 	case !inZeroRTT:
 		errs = append(errs, errors.New("h3-resume-table: no resumed connection's encoder stream opened in 0-RTT: whether the capacity is the remembered one is not shown"))

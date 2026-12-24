@@ -217,6 +217,7 @@ var partitionGaps = map[string]map[string]string{
 	"firefox-158-windows": firefoxPartitionGaps,
 	"firefox-159-windows": firefox159WindowsPartitionGaps,
 	"firefox-159-linux":   firefoxPartitionGaps,
+	"safari-27-macos":     iosPartitionGaps,
 	"safari-27-ios":       iosPartitionGaps,
 	"chrome-157-ios":      iosPartitionGaps,
 	"firefox-159-ios":     iosPartitionGaps,
