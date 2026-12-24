@@ -248,7 +248,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 - **162 against 161:**
   - **Priorities:** a request at the default urgency sends no `priority` header, where 161 sent `u=4`. `fetchpriority=high` sends `u=2` (none before) and `low` `u=4` (`u=5` before). Over HTTP/2 and HTTP/3 alike.
   - **PRIORITY_UPDATE:** each HTTP/3 request with a `priority` header gets one, after its HEADERS in the packet, without the header's space (`u=0,i`). A 0-RTT request without the header gets `u=4` (21 of 21).
-  - **Version negotiation:** a server whose version information does not match gets CONNECTION_CLOSE 0x11, where 158 to 161 sent 0x53f8. From `h3-v2` and `h3-vn`, captured with each of the nine.
+  - **Version negotiation:** after Version Negotiation, a server whose transport parameters lack `version_information` gets CONNECTION_CLOSE 0x11, where 158 to 161 sent 0x53f8. From `h3-v2` and `h3-vn`, captured with each of the nine.
   - **Own captures beside the quick set:** `redirects2`, `headers-order`, `cors`, `cors-edge` (and their `-cookies`), `bodiless`, `proxy-plain` and the proxied WebSockets, whose inherited requests carry the old priorities.
 - **Side connections:** in every sample of the full HTTP/3 pages, on every platform (`capture.SideConnection`).
   - The version does not decide it: Firefox 158 on Linux, captured the same day, had them in every sample of `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` too, where the earlier captures of 158 and 159 had them in some. Firefox's Happy Eyeballs opens them ([0072](../../docs/decisions/0072-firefox-without-happy-eyeballs.md)).
