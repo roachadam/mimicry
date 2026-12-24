@@ -325,9 +325,9 @@ distribution (Ubuntu 24.04 and Fedora 45 sent identical first requests,
 [decision 0058](decisions/0058-linux-profiles.md)). Use those builds: a
 distribution's own Firefox or Chromium is another browser.
 
-The run fetches those builds (above): Google's `.deb` and Brave's,
-unpacked with `dpkg-deb` (`dpkg`), and Mozilla's tarball, unpacked with
-`tar` and `xz` (`xz-utils`). With `-installed` the machine needs Chrome
+The run fetches those builds (above): Google's, Microsoft's and Brave's
+`.deb`s, unpacked with `dpkg-deb` (`dpkg`), and Mozilla's tarball,
+unpacked with `tar` and `xz` (`xz-utils`). With `-installed` the machine needs Chrome
 from Google's package (`google-chrome-stable`) and Firefox from Mozilla
 (packages.mozilla.org's apt repository, or the tarball with
 `distribution/policies.json` turning updates off; never the snap, whose
