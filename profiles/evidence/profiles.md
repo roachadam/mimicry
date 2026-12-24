@@ -225,7 +225,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 
 ## firefox-160, firefox-161 and firefox-162 on macOS, Windows and Linux
 
-- **Captured:** 2026-12-24, Firefox 160.0.1, 161.0.1 and 162.0.2 fetched from Mozilla, on the second Mac, the Windows PC and its WSL. Quick refreshes; the reports are `refresh-firefox-16*-2026-12-24.md` in [the harness's reports](../../internal/harness/reports).
+- **Captured:** 2026-12-24, Firefox 160.0.1, 161.0.1 and 162.0.2 fetched from Mozilla, on the second Mac, the Windows PC and its WSL. Quick refreshes, with realcheck on all nine: nothing differed on the echo endpoints but random values, network hops and browser-only requests. The reports are `refresh-firefox-16*-2026-12-24.md` in [the harness's reports](../../internal/harness/reports).
 - **160 and 161 against 159:** the same but for the version in `user-agent`, the order the kinds' variants are listed in, and:
   - `tls.realEch.retryResume` on macOS: from 160 on, a later connection to a host resumes the session of the one made with its retry configs.
   - Measured on Windows and Linux for the first time: `tls.realEch.altSvcIgnored` (159 has no `ech-h3` capture there) and, on Windows, `emptyBody` (no `bodiless` capture; 160's is its own, and 161 inherits it).
