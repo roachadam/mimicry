@@ -48,17 +48,17 @@ func TestRedirects2MatchesBrowser(t *testing.T) {
 				steps, _ := sc.RedirectSteps()
 				done := runRedirectsPage(t, p, sc, steps)
 				apart := redirectsApart(sc, steps)
-				got := mergeHosts(redirectsConnections(t, done, false, apart), redirectsMerged[src])
+				got := mergeHosts(redirectsConnections(t, done, false, apart), redirectsMerged[gapSource(redirectsMerged, src)])
 				wantRows := redirectsConnections(t, want[0], redirectsReload[src], apart)
 
 				for i, w := range want {
-					if d := rowsDiff(got, mergeHosts(redirectsConnections(t, w, redirectsReload[src], apart), redirectsMerged[src])); d != "" {
+					if d := rowsDiff(got, mergeHosts(redirectsConnections(t, w, redirectsReload[src], apart), redirectsMerged[gapSource(redirectsMerged, src)])); d != "" {
 						t.Errorf("sample %d: connections differ: %s", i+1, d)
 					}
 				}
 
 				for _, path := range redirectsPaths(wantRows) {
-					if why, ok := redirectsLineGaps[src][path]; ok {
+					if why, ok := redirectsLineGaps[gapSource(redirectsLineGaps, src)][path]; ok {
 						t.Logf("%s: not compared: %s", path, why)
 
 						continue
@@ -141,14 +141,7 @@ var redirectsReload = map[string]bool{
 // browser, with why: connection choices no rule explains yet (gaps, not
 // redirect rules).
 var redirectsMerged = map[string]map[string]string{
-	"firefox-158-macos":   firefoxRedirectsMerged,
-	"firefox-158-windows": firefoxRedirectsMerged,
-	"firefox-159-linux": {
-		// As firefox-158-macos's: redirects2 put the fetch-acao and
-		// cred-acac hops on two connections in samples 1 and 3, on one
-		// in sample 2; redirects2-cookies on one in all three.
-		"www.redir-c.test": "credentialed and credential-less hops on connections of their own in some samples (redirects2 samples 1 and 3), on this host only",
-	},
+	"firefox-158-macos": firefoxRedirectsMerged,
 	"chrome-156-macos": {
 		// redirects2-cookies: in one sample of three the error page's
 		// reload of nav-chain.so (browser UI, redirectsReload) went on a
@@ -161,9 +154,7 @@ var redirectsMerged = map[string]map[string]string{
 // browser, with why: priorities that depend on layout, not on how the
 // request was made or redirected.
 var redirectsLineGaps = map[string]map[string]string{
-	"firefox-158-macos":   firefoxRedirectsLineGaps,
-	"firefox-158-windows": firefoxRedirectsLineGaps,
-	"firefox-159-linux":   firefoxRedirectsLineGaps,
+	"firefox-158-macos": firefoxRedirectsLineGaps,
 	"chrome-155-macos": {
 		"/p/img-markup.ss.hop1": "the hop of a markup image goes at u=1 (weight 219), raised once layout found it visible",
 	},
@@ -226,16 +217,16 @@ var redirectsLineGaps = map[string]map[string]string{
 	},
 }
 
-// firefoxRedirectsMerged are Firefox's redirectsMerged (macOS and Windows
-// alike): its credential-less fetch-acao hop and credentialed cred-acac hop
+// firefoxRedirectsMerged are desktop Firefox's redirectsMerged (every sample,
+// but only some on Linux): its credential-less fetch-acao hop and credentialed cred-acac hop
 // went on two connections, while www.redir-b.test's requests of both sorts
 // shared one (every sample).
 var firefoxRedirectsMerged = map[string]string{
 	"www.redir-c.test": "credentialed and credential-less hops on connections of their own, on this host only",
 }
 
-// firefoxRedirectsLineGaps are Firefox's redirectsLineGaps (macOS, Windows
-// and Linux alike: u=4 in every sample).
+// firefoxRedirectsLineGaps are desktop Firefox's redirectsLineGaps (u=4 in
+// every sample).
 var firefoxRedirectsLineGaps = map[string]string{
 	"/p/img-markup.so":      "markup images here get priority u=4 (weight 13), the kinds page's u=5",
 	"/p/img-markup.so.hop1": "markup images here get priority u=4 (weight 13), the kinds page's u=5",

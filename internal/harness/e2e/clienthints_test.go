@@ -184,6 +184,11 @@ func compareHintRequests(t *testing.T, p *profile.Spec, got *capture.Page, want 
 
 		switch {
 		case !ok || slices.Contains(forms, g.lines):
+		case strings.HasPrefix(key, "/h3/next.width-img") && desktopFirefox(p.Name) && slices.ContainsFunc(forms, func(f string) bool {
+			return strings.ReplaceAll(f, "u=4, i", "u=5, i") == g.lines
+		}):
+			t.Logf("known gap: %s at u=4, its kind's u=5: a layout-driven image priority, as markup-image2.so's (h3GapRules)", key)
+
 		case skip("header list " + key):
 			// The one header list gap is Width (noWidth): the rest must
 			// still be the browser's.

@@ -50,13 +50,13 @@ func TestECHMatchesBrowser(t *testing.T) {
 
 			for si, page := range pages {
 				want := echConnections(page)
+				if raced := dropRacedRejections(want); len(raced) < len(want) {
+					t.Logf("sample %d: %d connections, %d of them a rejected offer again (hellogen's echGaps)", si+1, len(want), len(want)-len(raced))
+
+					want = raced
+				}
+
 				if len(want) != len(mine) {
-					if racedRejection(want) {
-						t.Logf("sample %d: %d connections, mimicry %d: the sample has the rejected offer twice (hellogen's echGaps)", si+1, len(want), len(mine))
-
-						continue
-					}
-
 					t.Errorf("sample %d: %d connections to the page's hosts, mimicry %d:\n browser %s\n mimicry %s", si+1, len(want), len(mine), describeECH(want), describeECH(mine))
 
 					continue
@@ -156,17 +156,13 @@ func echConnections(page *capture.Page) []capture.Connection {
 	return out
 }
 
-// racedRejection reports two rejected offers in a row: Firefox's racing
-// connections, which mimicry does not reproduce.
-func racedRejection(conns []capture.Connection) bool {
-	for i := 1; i < len(conns); i++ {
-		a, b := conns[i-1].ECH, conns[i].ECH
-		if a != nil && b != nil && !a.Accepted && !b.Accepted {
-			return true
-		}
-	}
-
-	return false
+// dropRacedRejections is conns without the second of two rejected offers in
+// a row to one host: Firefox's racing connections, which mimicry does not
+// reproduce.
+func dropRacedRejections(conns []capture.Connection) []capture.Connection {
+	return slices.CompactFunc(slices.Clone(conns), func(a, b capture.Connection) bool {
+		return a.Host == b.Host && a.ECH != nil && b.ECH != nil && !a.ECH.Accepted && !b.ECH.Accepted
+	})
 }
 
 // describeECH lists connections by host and ECH config, for messages.

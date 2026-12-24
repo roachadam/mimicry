@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
@@ -101,8 +102,13 @@ func padding(s *captureSet, e *collector) (int, string) {
 		return size, profile.PaddingScattered
 	}
 
-	// Trailing: no PADDING frame but in a 1-RTT packet.
+	// Trailing: no PADDING frame but in a 1-RTT packet, or in what a side
+	// connection probes a late server with (0-RTT PINGs, padded).
 	for _, c := range s.conns {
+		if c.side {
+			continue
+		}
+
 		for di, d := range c.c.Datagrams {
 			for _, p := range d.Packets {
 				if p.Type != quictrace.Packet1RTT && hasFrame(&p, quictrace.FramePadding) {
@@ -250,7 +256,9 @@ func sniCut(c *conn, datagramSize int) error {
 	}
 
 	right, left := first[0], first[1]
-	full := pkts[0].d.Size == datagramSize && pkts[0].d.Trailing == 0
+	// Full, or a byte short: a head of 63 bytes grown by one would need a
+	// second length byte too.
+	full := pkts[0].d.Size == datagramSize && (pkts[0].d.Trailing == 0 || pkts[0].d.Trailing == 1 && left.end == 63)
 	ok := false
 
 	for n := 1; n <= 4 && !ok; n++ {
@@ -576,7 +584,9 @@ func connectionIDs(s *captureSet, e *collector) (int, string, int) {
 	}
 
 	// neqo picks max(8, 5 + (v & v>>4)): 8 at least 9 times in 16, up to 20.
-	if slices.Min(dcids) != 8 || slices.Max(dcids) > 20 || eights*2 < len(dcids) {
+	// Fewer eights than that by over 4 standard deviations are another pick.
+	n := float64(len(dcids))
+	if slices.Min(dcids) != 8 || slices.Max(dcids) > 20 || float64(eights) < n*9/16-4*math.Sqrt(n*9/16*7/16) {
 		e.add(s.conns[0], "first DCID lengths %v are neither one length nor neqo's biased pick", dcids)
 	}
 
@@ -602,6 +612,13 @@ func newConnectionIDs(s *captureSet, scid int, e *collector) int {
 					e.add(c, "NEW_CONNECTION_ID %d of %d bytes retiring below %d", f.Sequence, f.CIDLength, f.RetirePriorTo)
 				}
 			}
+		}
+
+		if c.side {
+			// Its probes of a late server repeat the first.
+			slices.Sort(seqs)
+
+			seqs = slices.Compact(seqs)
 		}
 
 		for i, seq := range seqs {

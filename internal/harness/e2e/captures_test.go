@@ -118,6 +118,23 @@ func loadPages(t testing.TB, p *profile.Spec, scenario, rest string) ([]*capture
 	return pages, nil
 }
 
+// gapSource is the source whose entries of gaps, a list by the profile that
+// took a capture, apply to source: its own, or for a desktop Firefox without
+// any, firefox-158-macos's, whose gaps every later version shows too.
+func gapSource[V any](gaps map[string]V, source string) string {
+	if _, ok := gaps[source]; !ok && desktopFirefox(source) {
+		return "firefox-158-macos"
+	}
+
+	return source
+}
+
+// desktopFirefox reports whether source names a Firefox profile but the
+// iPhone's, which is WebKit.
+func desktopFirefox(source string) bool {
+	return strings.HasPrefix(source, "firefox-") && !strings.HasSuffix(source, "-ios")
+}
+
 // dropSideConnections leaves out the pages' QUIC connections mimicry has no
 // counterpart of (capture.SideConnection).
 func dropSideConnections(p *profile.Spec, pages []*capture.Page) {

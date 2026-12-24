@@ -19,24 +19,22 @@ import (
 // XHR's repeated name: kindsgen's headersGaps. Chrome and Firefox on the
 // iPhone have macOS Safari's (decision 0053).
 var headersOrderGaps = map[string][]string{
-	"chrome-155-macos":    chromeHeadersOrderGaps,
-	"chrome-156-windows":  chromeHeadersOrderGaps,
-	"chrome-157-linux":    chromeHeadersOrderGaps,
-	"edge-157-macos":      chromeHeadersOrderGaps,
-	"edge-157-windows":    chromeHeadersOrderGaps,
-	"edge-157-linux":      chromeHeadersOrderGaps,
-	"brave-157-macos":     chromeHeadersOrderGaps,
-	"brave-157-windows":   chromeHeadersOrderGaps,
-	"brave-157-linux":     chromeHeadersOrderGaps,
-	"chrome-157-ios":      safariHeadersOrderGaps,
-	"firefox-159-ios":     safariHeadersOrderGaps,
-	"firefox-158-macos":   firefoxHeadersOrderGaps,
-	"firefox-158-windows": firefoxHeadersOrderGaps,
-	"firefox-159-linux":   firefoxHeadersOrderGaps,
-	"safari-26-macos":     safariHeadersOrderGaps,
-	"safari-27-macos":     safariHeadersOrderGaps,
-	"safari-26-ios":       iosHeadersOrderGaps,
-	"safari-27-ios":       iosHeadersOrderGaps,
+	"chrome-155-macos":   chromeHeadersOrderGaps,
+	"chrome-156-windows": chromeHeadersOrderGaps,
+	"chrome-157-linux":   chromeHeadersOrderGaps,
+	"edge-157-macos":     chromeHeadersOrderGaps,
+	"edge-157-windows":   chromeHeadersOrderGaps,
+	"edge-157-linux":     chromeHeadersOrderGaps,
+	"brave-157-macos":    chromeHeadersOrderGaps,
+	"brave-157-windows":  chromeHeadersOrderGaps,
+	"brave-157-linux":    chromeHeadersOrderGaps,
+	"chrome-157-ios":     safariHeadersOrderGaps,
+	"firefox-159-ios":    safariHeadersOrderGaps,
+	"firefox-158-macos":  firefoxHeadersOrderGaps,
+	"safari-26-macos":    safariHeadersOrderGaps,
+	"safari-27-macos":    safariHeadersOrderGaps,
+	"safari-26-ios":      iosHeadersOrderGaps,
+	"safari-27-ios":      iosHeadersOrderGaps,
 }
 
 // safariHeadersOrderGaps are macOS Safari's (26 and 27), and Chrome's on
@@ -55,7 +53,7 @@ var chromeHeadersOrderGaps = []string{
 	"letters-rev.xhr.h1", "around-rev.xhr.h1",
 }
 
-// firefoxHeadersOrderGaps are Firefox's (macOS, Windows and Linux alike).
+// firefoxHeadersOrderGaps are every desktop Firefox's.
 var firefoxHeadersOrderGaps = []string{
 	"pair-ba.xhr.so", "letters-rev.xhr.so", "around-rev.xhr.so", "case.xhr.so",
 	"pair-ba.xhr.cs", "letters-rev.xhr.cs", "around-rev.xhr.cs", "case.xhr.cs",
@@ -118,7 +116,8 @@ func TestHeadersOrderMatchesBrowser(t *testing.T) {
 			}
 
 			got := s.finish(s.url(hosts[0], "/done"))
-			gaps := headersOrderGaps[capture.Source(p, "headers-order")]
+
+			gaps := headersOrderGaps[gapSource(headersOrderGaps, capture.Source(p, "headers-order"))]
 
 			for _, st := range server.HeadersSteps() {
 				h1 := strings.HasSuffix(st.Label, ".h1")

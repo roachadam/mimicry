@@ -21,13 +21,14 @@ import (
 var echGaps = map[string]string{}
 
 // echGapRules are the recurring per-version echGaps pins: Firefox on macOS
-// racing two connections for a request, one sample in three.
+// racing two connections for a request, the second 5 to 11 ms after the
+// first, in 1, 1, 1, 1 and 3 of the 3 samples of five captures (159 to 162).
 var echGapRules = []gaprule.Rule{
 	{
 		Profile: "firefox-*-macos",
 		Pattern: "firefox-*-macos.ech.pagetrace.json.gz: sample *, connection *",
-		Why:     "a second rejected ClientHello before the browser connected again: two connections racing for the request (1 of 3 samples); mimicry sends one",
-		Max:     1,
+		Why:     "a second rejected ClientHello before the browser connected again: two connections racing for the request (1 to 3 of 3 samples); mimicry sends one",
+		Max:     3,
 	},
 }
 

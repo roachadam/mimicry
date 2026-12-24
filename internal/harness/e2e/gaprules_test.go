@@ -112,6 +112,12 @@ func h3FamilyRules() []gaprule.Rule {
 				Why:     "as its header list",
 				Max:     1,
 			},
+			gaprule.Rule{
+				Profile: "firefox-*-" + platform,
+				Pattern: "firefox-*-" + platform + "/h3-discovery HTTP/3 /h3/markup-image2.so PRIORITY_UPDATE",
+				Why:     "as its header list",
+				Max:     1,
+			},
 		)
 	}
 

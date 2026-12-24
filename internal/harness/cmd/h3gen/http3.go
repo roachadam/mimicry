@@ -34,7 +34,7 @@ func deriveHTTP3(s *captureSet) (*profile.HTTP3, error) {
 	h.Settings, h.GreaseSetting, h.GreaseFrame = control(done, e)
 	h.UniStreams = uniStreams(done, e)
 	h.StreamsWithFinished = streamsWithFinished(s, done, e)
-	h.EarlyRequestFirst = earlyRequestFirst(done, e)
+	h.EarlyRequestFirst = earlyRequestFirst(s, done, e)
 	h.RequestsAfterConfirmed = requestsAfterConfirmed(done, e)
 	h.QPACK = qpackRules(done, e)
 	h.PriorityUpdateAfterHeaders, h.PriorityUpdateCompact = priorityUpdateForm(done, e)
@@ -362,8 +362,10 @@ func streamsWithFinished(s *captureSet, done []*conn, e *collector) bool {
 }
 
 // earlyRequestFirst: in 0-RTT, a request stream's first frame before the
-// control stream's, on every connection that sent a request in 0-RTT.
-func earlyRequestFirst(done []*conn, e *collector) bool {
+// control stream's, on every connection that sent a request in 0-RTT. Where
+// none did (the page's request after the idle can miss it), the order stays
+// the one the profile started from.
+func earlyRequestFirst(s *captureSet, done []*conn, e *collector) bool {
 	var vs []bool
 	for _, c := range done {
 		var order []uint64
@@ -392,7 +394,7 @@ func earlyRequestFirst(done []*conn, e *collector) bool {
 	}
 
 	if len(vs) == 0 {
-		return false
+		return s.p.HTTP3 != nil && s.p.HTTP3.EarlyRequestFirst
 	}
 
 	return allSame(vs, done[0], "0-RTT request before the control stream", e)
@@ -815,7 +817,8 @@ func priorityUpdate(s *captureSet, done []*conn, h *profile.HTTP3, e *collector)
 
 			u, has := updates[q.Stream]
 			late := u.Millis > q.Millis && !h.PriorityUpdateAfterHeaders
-			ahead := u.Millis < q.Millis && h.PriorityUpdateAfterHeaders
+			// The server reads the two streams side by side, so 1 ms is no order.
+			ahead := u.Millis < q.Millis-1 && h.PriorityUpdateAfterHeaders
 
 			switch {
 			case !ok && has && earlyRequest(c, q):

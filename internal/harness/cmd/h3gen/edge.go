@@ -161,6 +161,8 @@ func (a *attempt) end() float64 {
 type edgeSet struct {
 	pages []*edgePage
 	set   *captureSet
+	// was is the fallback the profile had before this run.
+	was profile.Fallback
 	// silenced and downloaded are silencedConns and downloads, computed
 	// once by deriveEdge so that each bad sample is reported once.
 	silenced   []silenced
@@ -421,6 +423,8 @@ func edgeErrPin(e *collector, at, feature, format string, args ...any) {
 // (h3-blackhole, h3-broken), for deriveFailurePair. Any other profile must
 // have them all.
 func deriveEdge(s *edgeSet, q *profile.QUIC, h *profile.HTTP3, prev profile.QUIC, prevFallback profile.Fallback, sharesStack bool) error {
+	s.was = prevFallback
+
 	required := []string{scenarioBlackhole, scenarioBroken, scenarioVN, scenarioDownload, scenarioEarly, scenarioTooEarly}
 	has := func(sc string) bool {
 		return len(s.scenario(sc)) > 0
