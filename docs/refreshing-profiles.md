@@ -225,6 +225,14 @@ is not needed, nor are the browsers (they are fetched, above). The
 preflight checks each of these, and that `certutil` and `schtasks` are on
 PATH.
 
+Only one refresh runs on a Windows PC at a time: the run takes an exclusive
+lock file (`mimicry-capture\.refresh.lock`) during preflight and keeps it
+through cleanup, so a second run refuses to start with a clear message
+until the first finishes; a crashed run's handle is released with its
+connection, and the next run reclaims the lock. `-dry-run` takes no lock.
+Staging directories on the Mac are named with the start time and process
+id, so two runs starting in the same second do not share one.
+
 The tool cross-compiles for windows/amd64, copies the binaries to
 `%USERPROFILE%\mimicry-capture\refresh-<stamp>\` and runs each step there
 through `powershell -NoProfile`. `capture` opens a visible Chrome, Edge,
@@ -260,12 +268,14 @@ needs. Before capturing it records each value's key, name, exact registry
 type and data (string, expand string, multi-string, DWORD, QWORD or
 binary, the last as base64) in `policy-backup\manifest.json` under the
 run directory, keeps a full-key `reg export` beside it only as a forensic
-copy (never imported automatically), and then removes the values. A value
-type the manifest cannot carry, or a subkey it cannot read, stops the run
-before anything is removed. Cleanup writes each manifest value back only
-if it is still absent (a value set since is left alone) and marks the
-manifest restored, and a later run restores manifests left by a
-hard-killed run, oldest first, skipping runs still active. Check other
+copy (never imported automatically), writes the manifest to a temporary
+file, flushes it to disk and re-reads it to verify it before moving it
+into place, and only then removes the values. A value type the manifest
+cannot carry, an unwritable manifest, or a subkey it cannot read stops
+the run before anything is removed. Cleanup writes each manifest value
+back only if it is still absent (a value set since is left alone) and
+marks the manifest restored, and a later run restores manifests left by a
+hard-killed run, oldest first, under the PC's refresh lock. Check other
 policies under `HKLM\SOFTWARE\Policies` and `HKCU\SOFTWARE\Policies`
 before a run: telemetry switches change nothing on the wire, but others
 do. Edge's `ConfigureDoNotTrack` made it send `dnt: 1` on every request

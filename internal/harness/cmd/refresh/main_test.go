@@ -165,6 +165,21 @@ func TestFinishMarksCaptureFailureAndContinues(t *testing.T) {
 	}
 }
 
+// Two runs starting in the same second on one Mac get different staging
+// directories, because the name includes the process id.
+func TestRunStampUniquePerProcess(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+
+	a, b := runStamp(now, 101), runStamp(now, 102)
+	if a == b {
+		t.Fatalf("same stamp %q for two processes", a)
+	}
+
+	if a != "20261223-120000-101" || b != "20261223-120000-102" {
+		t.Errorf("stamps %q, %q; want the start time and pid", a, b)
+	}
+}
+
 // -resume must refuse a run whose capture did not complete for every
 // target, rather than derive a profile from an incomplete capture set.
 func TestResumeRefusesIncompleteCapture(t *testing.T) {

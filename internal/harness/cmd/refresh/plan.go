@@ -72,6 +72,45 @@ type refreshRun struct {
 	// can, so plans capturing at once (schedule) take turns for those.
 	port443   map[string]*sync.Mutex
 	port443Mu sync.Mutex
+
+	// locks release each Windows PC's refresh lock, held from preflight
+	// through cleanWindows.
+	locks []func()
+}
+
+// lockWindows takes the exclusive refresh lock on each Windows PC the run
+// uses, refusing to start while another refresh holds one.
+func (r *refreshRun) lockWindows(ctx context.Context) error {
+	done := map[string]bool{}
+
+	for _, p := range r.Plans {
+		m := r.machine(p)
+		if !m.windows || done[m.host] {
+			continue
+		}
+
+		done[m.host] = true
+
+		release, err := m.lockRefresh(ctx)
+		if err != nil {
+			r.unlockWindows()
+
+			return err
+		}
+
+		r.locks = append(r.locks, release)
+	}
+
+	return nil
+}
+
+// unlockWindows releases every Windows PC's refresh lock.
+func (r *refreshRun) unlockWindows() {
+	for _, release := range slices.Backward(r.locks) {
+		release()
+	}
+
+	r.locks = nil
 }
 
 // port443Lock is the lock a capture step on host holds while its
@@ -331,15 +370,6 @@ func (r *refreshRun) blocked() bool {
 // browsers each machine captures (fetch), runs its -preflight where each
 // browser runs and plans each browser's refresh.
 func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
-	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
-		return err
-	}
-
-	builtins, err := loadProfiles(profilesDir)
-	if err != nil {
-		return err
-	}
-
 	linuxHosts := splitAliases(cfg.linux)
 	linuxNext := 0
 
@@ -371,6 +401,21 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		}
 
 		r.Plans = append(r.Plans, p)
+	}
+
+	if !cfg.dryRun {
+		if err := r.lockWindows(ctx); err != nil {
+			return err
+		}
+	}
+
+	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
+		return err
+	}
+
+	builtins, err := loadProfiles(profilesDir)
+	if err != nil {
+		return err
 	}
 
 	bins := map[string]string{}
@@ -450,6 +495,10 @@ var resolveEdgeWindows = func(ctx context.Context, want string) (string, error) 
 // wanted version and otherwise records a problem saying which version to
 // install. A browser that cannot be fetched is a problem of its plan.
 func (r *refreshRun) fetch(ctx context.Context, m *machine, on *plan) error {
+	if r.UseInstalled || m.iphone {
+		return nil
+	}
+
 	for _, p := range r.Plans {
 		if on.Platform != platformWindows || p.Host != on.Host || p.Platform != platformWindows || p.Browser != dist.Edge || r.Apps[p.Browser] != "" || p.RequiredVersion != "" {
 			continue
@@ -464,10 +513,6 @@ func (r *refreshRun) fetch(ctx context.Context, m *machine, on *plan) error {
 
 		p.RequiredVersion = v
 		log.Printf("%s: Edge %s on %s is the installed browser (not fetched)", p.Target, v, m)
-	}
-
-	if r.UseInstalled || m.iphone {
-		return nil
 	}
 
 	var (

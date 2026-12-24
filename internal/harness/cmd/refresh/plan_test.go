@@ -235,6 +235,40 @@ func TestEdgeWindowsUsesInstalledEdge(t *testing.T) {
 	}
 }
 
+// -installed captures what is on the PC: edge-windows must not resolve the
+// feed's current stable version and demand that the installed Edge match it.
+func TestEdgeWindowsInstalledUsesInstalledVersion(t *testing.T) {
+	orig := resolveEdgeWindows
+	t.Cleanup(func() { resolveEdgeWindows = orig })
+
+	called := false
+
+	resolveEdgeWindows = func(_ context.Context, _ string) (string, error) {
+		called = true
+		return "999.0.0.0", nil
+	}
+
+	p := &plan{Target: "edge-windows", Browser: "edge", Platform: platformWindows, Host: "pc"}
+	r := &refreshRun{UseInstalled: true, Plans: []*plan{p}}
+	m := &machine{host: "pc", dir: "run", windows: true}
+
+	if err := r.fetch(t.Context(), m, p); err != nil {
+		t.Fatal(err)
+	}
+
+	if called {
+		t.Error("-installed resolved Edge's feed version")
+	}
+
+	if p.RequiredVersion != "" {
+		t.Errorf("-installed RequiredVersion %q, want none", p.RequiredVersion)
+	}
+
+	if got := edgeWindowsVersionProblem(p, m, "158.0.1.2"); got != "" {
+		t.Errorf("-installed Edge %s reported %q, want no problem", "158.0.1.2", got)
+	}
+}
+
 func TestEdgeWindowsVersionProblem(t *testing.T) {
 	m := &machine{host: "pc", dir: "run", windows: true}
 	p := &plan{Target: "edge-windows", Browser: "edge", Platform: platformWindows, RequiredVersion: "159.0.4402.78"}

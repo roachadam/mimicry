@@ -221,6 +221,12 @@ func run() error {
 		}
 
 		r.Keep = cfg.keep
+
+		if err := r.lockWindows(ctx); err != nil {
+			return err
+		}
+
+		defer r.unlockWindows()
 		defer r.cleanWindows(ctx)
 		defer r.cleanMacs(ctx)
 
@@ -231,7 +237,7 @@ func run() error {
 		return r.finish(ctx, cfg)
 	}
 
-	dir, err := filepath.Abs(filepath.Join(cfg.staging, time.Now().Format("20060102-150405")))
+	dir, err := filepath.Abs(filepath.Join(cfg.staging, runStamp(time.Now(), os.Getpid())))
 	if err != nil {
 		return err
 	}
@@ -256,7 +262,9 @@ func run() error {
 	}
 
 	// The Windows PCs' working directories go, and the capture CA with
-	// them, however the run ends; so do the Macs' client identities.
+	// them, however the run ends; so do the Macs' client identities,
+	// while the Windows PCs' refresh locks stay held until after cleanup.
+	defer r.unlockWindows()
 	defer r.cleanWindows(ctx)
 	defer r.cleanMacs(ctx)
 
@@ -299,6 +307,12 @@ func run() error {
 	}
 
 	return r.finish(ctx, cfg)
+}
+
+// runStamp is the staging directory's name: the start time and this
+// process's id, so two runs starting in the same second never share one.
+func runStamp(now time.Time, pid int) string {
+	return fmt.Sprintf("%s-%d", now.Format("20060102-150405"), pid)
 }
 
 // captureFailures lists the targets whose capture failed.
