@@ -127,6 +127,10 @@ func (b *Browser) Conditions(t Target) []string {
 		conditions = append(conditions, "network.trr.mode=3, network.trr.uri="+firefoxTRRURI(t)+", network.trr.bootstrapAddr="+t.Addr+", network.trr.allow-rfc1918=true, network.trr.confirmationNS=skip: off macOS the capture tool changes nothing in the system's DNS, so nothing sends *.test to its DNS stub; Firefox resolves through its own DoH client (TRR) only, at the capture tool's DoH endpoint, which answers the hosts' A and HTTPS records (their ECH configs); bootstrapAddr is the endpoint's address, allow-rfc1918 accepts its loopback answers (TRR refuses them otherwise), and confirmation is skipped because the endpoint answers names under .test only")
 	}
 
+	if b.Name == "firefox" {
+		conditions = append(conditions, "network.captive-portal-service.enabled=false: Firefox's check for a login page at startup closes every open connection, the page's too (decision 0072)")
+	}
+
 	if !t.H3LocalRoots {
 		return conditions
 	}

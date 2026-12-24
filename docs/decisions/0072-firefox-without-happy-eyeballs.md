@@ -35,13 +35,18 @@ attempts or the race after a server's close.
   `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken`,
   `h3-streams-blocked`, `h3-v2` and `h3-vn`, and leaves it alone elsewhere
   (`Target.withoutHappyEyeballs`). The captures' `conditions` say so.
+- `h3-discovery` keeps it on, though it shows a resumed connection too: its
+  0-RTT request is where `http3.priorityUpdateEarly` is measured. So its race
+  after a GOAWAY stays as last measured (`raceAfterGoaway`). With Happy Eyeballs
+  off, Firefox 162 on Linux raced as the profile says.
 - `firefox-158-linux` was captured earlier the same day with it off on every page
   that uses HTTP/3 with the capture CA. Its `conditions` do not say so. Firefox
   158 sends no PRIORITY_UPDATE without a header either way.
 - It also sets `network.captive-portal-service.enabled` to false in every
   Firefox capture. At startup that check closes every open connection, which
   from 160 on happened in the middle of the page through a SOCKS proxy. It is
-  the browser's own traffic, not the page's.
+  the browser's own traffic, not the page's. The page captures' `conditions` name
+  it, but for those taken on 2026-12-24, before the tool recorded it.
 
 ## Evidence
 
