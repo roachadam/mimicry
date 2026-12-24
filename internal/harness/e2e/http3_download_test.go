@@ -10,6 +10,7 @@ import (
 
 	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
@@ -38,6 +39,8 @@ func TestHTTP3DownloadMatchesBrowser(t *testing.T) {
 			}
 
 			want := h3Captures(t, p, server.H3Download)
+			source := capture.Source(p, server.H3Download.Name)
+			slack := creditSlackFor(source)
 			byWindow := p.QUIC.Credit.ConnectionStreamWindow
 			refs := make([]*quictrace.Conn, 0, len(want))
 
@@ -49,7 +52,7 @@ func TestHTTP3DownloadMatchesBrowser(t *testing.T) {
 				violations, summary := bulkRuleViolations(p.QUIC, c)
 
 				if byWindow {
-					v, s := windowCreditViolations(c)
+					v, s := windowCreditViolations(c, slack)
 
 					violations, summary = append(violations, v...), summary+"; "+s
 				}
@@ -68,7 +71,7 @@ func TestHTTP3DownloadMatchesBrowser(t *testing.T) {
 			violations, summary := bulkRuleViolations(p.QUIC, c)
 
 			if byWindow {
-				v, s := windowCreditViolations(c)
+				v, s := windowCreditViolations(c, slack)
 
 				violations, summary = append(violations, v...), summary+"; "+s
 			}
@@ -78,10 +81,10 @@ func TestHTTP3DownloadMatchesBrowser(t *testing.T) {
 			}
 
 			t.Logf("mimicry: %s", summary)
-			compareCredit(t, "MAX_STREAM_DATA", streamCredit(c), mapEach(refs, streamCredit))
+			compareCredit(t, slack, "MAX_STREAM_DATA", streamCredit(c), mapEach(refs, streamCredit))
 
 			if !byWindow {
-				compareCredit(t, "MAX_DATA", connCredit(c), mapEach(refs, connCredit))
+				compareCredit(t, slack, "MAX_DATA", connCredit(c), mapEach(refs, connCredit))
 			}
 
 			afterDownload(t, got)
@@ -480,7 +483,7 @@ func connCredit(c *quictrace.Conn) []uint64 {
 //     (Safari 27 sends a quarter to a third from older counts).
 //
 // MAX_DATA need not ride with MAX_STREAM_DATA: Safari's often does not.
-func windowCreditViolations(c *quictrace.Conn) (out []string, summary string) {
+func windowCreditViolations(c *quictrace.Conn, creditSlack uint64) (out []string, summary string) {
 	window := float64(transportParameter(c.TransportParameters, tpInitialMaxStreamDataBidiLocal, 0))
 	last := transportParameter(c.TransportParameters, tpInitialMaxData, 0)
 
@@ -499,7 +502,7 @@ func windowCreditViolations(c *quictrace.Conn) (out []string, summary string) {
 		return []string{"no 1-RTT packet from the client"}, ""
 	}
 
-	slack := estimateErr + creditSlack
+	slack := estimateErr + float64(creditSlack)
 	// ackAt[k] is the first packet from k on that carries an ACK (the last
 	// packet where none does), next[k] what it acknowledged.
 	ackAt := make([]int, len(pks))
@@ -840,16 +843,32 @@ func increases(first uint64, limits []uint64) []uint64 {
 }
 
 // creditSlack is how far mimicry's credit increases may stray outside the
-// browser's: up to two packets' data. A client counts what it consumes in
-// the steps its packets arrived in (Chrome's increases span 7 KB above its
-// half window; Edge on Linux's first MAX_DATA raise came 2,390 bytes past
-// it), while mimicry crosses the share in the packet that crosses it, so
-// the two crossings can fall up to two packets apart.
-const creditSlack = 3000
+// browser's: one packet's data. A client counts what it consumes in the
+// steps its packets arrived in (as the browser does: Chrome's increases
+// span 7 KB above its half window), so where the share falls inside the
+// packet that crosses it is chance, up to a packet either way.
+const creditSlack = 1500
+
+// edgeLinuxCreditSlack is creditSlack for Edge on Linux, whose first
+// MAX_DATA raise came 2,390 bytes past half the connection window and
+// whose MAX_STREAM_DATA raises came 1,968 past half the stream window:
+// up to two packets' data (Edge on Linux's h3gen credit gap).
+const edgeLinuxCreditSlack = 3000
+
+// creditSlackFor is the credit slack applying to source, the capture
+// profile: edgeLinuxCreditSlack for edge-*-linux's captures, creditSlack
+// for every other browser's.
+func creditSlackFor(source string) uint64 {
+	if gaprule.Match("edge-*-linux", source) {
+		return edgeLinuxCreditSlack
+	}
+
+	return creditSlack
+}
 
 // compareCredit checks every increase mimicry sent against the range of
 // the browser's.
-func compareCredit(t *testing.T, what string, got []uint64, refs [][]uint64) {
+func compareCredit(t *testing.T, slack uint64, what string, got []uint64, refs [][]uint64) {
 	t.Helper()
 
 	var lo, hi uint64
@@ -882,7 +901,7 @@ func compareCredit(t *testing.T, what string, got []uint64, refs [][]uint64) {
 	}
 
 	for i, v := range got {
-		if v+creditSlack < lo || v > hi+creditSlack {
+		if v+slack < lo || v > hi+slack {
 			t.Errorf("%s: mimicry's increase %d of %d is %d; the browser's are %d–%d", what, i+1, len(got), v, lo, hi)
 		}
 	}

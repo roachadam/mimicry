@@ -320,8 +320,9 @@ ssh aliases.
 ### The Linux machine
 
 A Linux profile is one per browser, not per distribution: Google's Chrome
-`.deb`/`.rpm` and Mozilla's Firefox are the same programs on every
-distribution (Ubuntu 24.04 and Fedora 45 sent identical first requests,
+`.deb`/`.rpm`, Mozilla's Firefox, Microsoft's Edge `.deb` and Brave's
+browser are the same programs on every distribution (Ubuntu 24.04 and
+Fedora 45 sent identical first requests,
 [decision 0058](decisions/0058-linux-profiles.md)). Use those builds: a
 distribution's own Firefox or Chromium is another browser.
 

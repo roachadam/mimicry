@@ -50,9 +50,11 @@ func chromiumGapRules() []gaprule.Rule {
 	// The most connections of a scenario's three samples (about 21 in
 	// h3-discovery, 12 in h3-page) that may show a gap. Measured on
 	// 2026-12-23 over five runs each of Chrome, Edge and Brave 159 on macOS
-	// and Windows and Chrome and Brave 159 on Linux; seen is the most any
-	// run showed. The bound is about half again as many, plus one, and at
-	// most half the connections: a gap most of them show is a change.
+	// and Windows and Chrome and Brave 159 on Linux; edge-*-linux was added
+	// on edge-157-linux's three samples, within the same bounds. seen is
+	// the most any run showed. The bound is about half again as many, plus
+	// one, and at most half the connections: a gap most of them show is a
+	// change.
 	bounds := []struct {
 		feature, why, scenario string
 		upper                  int

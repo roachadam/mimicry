@@ -305,24 +305,31 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 
 - **Captured:** 2026-12-24, Edge 158.0.4370.61 from Microsoft's apt repository in WSL2 (Ubuntu 24.04) on the Windows PC, on Xvfb, quick mode ([report](../../internal/harness/reports/refresh-edge-158-linux-2026-12-24.md)).
 - **Column:** its rows are `edge-157-linux`'s, but where it differs (below). It started from `edge-157-linux`.
-- **Inherited / copied:** 24 scenarios' captures are `edge-157-linux`'s, version tokens rewritten (`capturesFrom`, decision 0035).
+- **Inherited / copied:** 68 scenarios' captures are `edge-157-linux`'s, version tokens rewritten (`capturesFrom`, decision 0035).
 - **Differs from edge-157-linux:**
   - The version strings: user agent `Edg/158.0.0.0`, `sec-ch-ua` brands 158; `fullVersion` 158.0.4370.61 and `chromiumFullVersion` 158.0.8127.108.
   - `quic.crypto.head` 56–86 (157: 55–84).
   - The shuffled inner ECH extension order (as each capture's draw).
 - **Pinned gaps:** none of its own; inherited gaps apply through `capturesFrom`.
-- **Checks:** `realcheck` in WSL found no difference between Edge and `edge-158-linux` on the echo endpoints: tls.peet.ws, browserleaks' TLS and HTTP/2 pages, impersonate.pro over HTTP/2 and HTTP/3.
+- **Checks:** `realcheck` in WSL found no difference on tls.peet.ws, browserleaks' TLS page or impersonate.pro over HTTP/2 and HTTP/3.
+  - browserleaks' HTTP/2 page lists 8 differing and 23 one-side-only fields, all from the browser's own `/favicon.ico` request (stream 1) going before its `/http2` navigation (stream 3), where mimicry sent only `/http2` (stream 1):
+    - Differing: `frame 2` (browser SETTINGS, mimicry HEADERS), `h2 header order`, `h2 header :path` (`/favicon.ico`, `/http2`), `h2 header accept` (image list, navigation list), `h2 header sec-fetch-site` (`same-origin`, `none`), `h2 header sec-fetch-mode` (`no-cors`, `navigate`), `h2 header sec-fetch-dest` (`image`, `document`) and `h2 header priority` (`u=1, i`, `u=0, i`).
+    - Browser only: `h2 header referer`, `frame 3`, the whole `/http2` block on `h2 #2` (`header order`, `:method`, `:authority`, `:scheme`, `:path`, `sec-ch-ua`, `sec-ch-ua-mobile`, `sec-ch-ua-platform`, `upgrade-insecure-requests`, `user-agent`, `accept`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-user`, `sec-fetch-dest`, `accept-encoding`, `accept-language`, `priority`) and `frame 4`.
+    - Mimicry only: `h2 header upgrade-insecure-requests` and `h2 header sec-fetch-user`.
+    - `edge-158-windows`'s report had no favicon request on that run (0 differing, 0 one-side-only); `chrome-158-linux`'s had `/http2` first and `/favicon.ico` second (0 differing, 18 browser-only fields).
 
 ## edge-159-linux
 
 - **Captured:** 2026-12-24, Edge 159.0.4402.72 from Microsoft's apt repository in WSL2 (Ubuntu 24.04) on the Windows PC, on Xvfb, quick mode ([report](../../internal/harness/reports/refresh-edge-159-linux-2026-12-24.md)).
 - **Column:** its rows are `edge-158-linux`'s, but where it differs (below). It started from `edge-158-linux`.
-- **Inherited / copied:** 24 scenarios' captures are `edge-157-linux`'s, version tokens rewritten (`capturesFrom`, decision 0035).
+- **Inherited / copied:** 68 scenarios' captures are `edge-157-linux`'s, version tokens rewritten (`capturesFrom`, decision 0035).
 - **Differs from edge-158-linux:**
   - The version strings: user agent `Edg/159.0.0.0`, `sec-ch-ua` brands 159; `fullVersion` 159.0.4402.72 and `chromiumFullVersion` 159.0.8154.113.
   - The shuffled inner ECH extension order (as each capture's draw).
 - **Pinned gaps:** none of its own; inherited gaps apply through `capturesFrom`.
-- **Checks:** `realcheck` in WSL found no difference between Edge and `edge-159-linux` on the echo endpoints: tls.peet.ws, browserleaks' TLS and HTTP/2 pages, impersonate.pro over HTTP/2 and HTTP/3.
+- **Checks:** `realcheck` in WSL found no difference on browserleaks' TLS page or impersonate.pro over HTTP/2 and HTTP/3.
+  - tls.peet.ws lists 3 differing fields: `ext signature_algorithms (13)` has the browser's drawn GREASE code point `0xa0a` where the report shows mimicry's `GREASE` (random by design); `tcpip.p0f` (`4:45+?:...` against `4:41+?:...`) and `tcpip.tcp_syn.ttl` (`45` against `41`) are the capture host's TCP/IP stack, the same difference `chrome-158-linux`'s report lists, not a profile field.
+  - browserleaks' HTTP/2 page lists 18 browser-only fields, all the browser's own `/favicon.ico` request sent after `/http2`: `h2 #2` `header order`, `:method`, `:authority`, `:scheme`, `:path`, `sec-ch-ua-platform`, `user-agent`, `sec-ch-ua`, `sec-ch-ua-mobile`, `accept`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `referer`, `accept-encoding`, `accept-language`, `priority`, and `frame 3`; `chrome-158-linux`'s report lists the same 18.
 
 ## brave-157-macos
 

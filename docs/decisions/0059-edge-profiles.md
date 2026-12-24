@@ -4,14 +4,15 @@
 - Date: 2026-11-06
 - Commits: the ones that close [#65](https://github.com/roachadam/mimicry/issues/65)
 
-**Summary.** `edge-157-macos` and `edge-157-windows` are Microsoft Edge
-on macOS and Windows, captured like every other profile: the full set of
-scenarios and replays, three samples each, on the second Mac and the
-Windows PC. Edge is Chromium, but it does not send Chrome's first request:
-no Trust Anchor IDs, no `image/jxl` in `accept`, its own brands and full
-versions, and a different packet number length. So it gets its own
-profiles and inherits nothing from Chrome's. Edge on the two platforms is
-the same but for the platform and the machine.
+**Summary.** `edge-157-macos`, `edge-157-windows` and `edge-157-linux`
+are Microsoft Edge on macOS, Windows and Linux, captured like every other
+profile: the full set of scenarios and replays, three samples each, on
+the second Mac, the Windows PC and in WSL on it. Edge is Chromium, but it
+does not send Chrome's first request: no Trust Anchor IDs, no `image/jxl`
+in `accept`, its own brands and full versions, and a different packet
+number length. So it gets its own profiles and inherits nothing from
+Chrome's. Edge on the three platforms is the same but for the platform
+and the machine.
 
 ## Problem
 
@@ -53,9 +54,11 @@ name. The captures below show both are detectable.
 
 ## Decision
 
-- Profiles `edge-<major>-<platform>` (`profiles.EdgeMacOS()`, `profiles.EdgeWindows()`), refreshed
-  by `cmd/refresh -browser edge -mini <alias>` (and `edge-windows` with
-  `-windows`). `releasewatch` reads Edge Stable from Microsoft's
+- Profiles `edge-<major>-<platform>` (`profiles.EdgeMacOS()`,
+  `profiles.EdgeWindows()`, `profiles.EdgeLinux()`), refreshed by
+  `cmd/refresh -browser edge -mini <alias>` (and `edge-windows` with
+  `-windows`, `edge-linux` with `-linux`, and `-wsl` for a WSL
+  distribution). `releasewatch` reads Edge Stable from Microsoft's
   `edgeupdates` feed.
 - The capture tooling treats Edge as a Chromium browser
   (`capture.Chromium`): Chrome's launch flags, warm-up, DevTools driving,
@@ -111,7 +114,7 @@ Microsoft's package before capturing), 71 captures:
 
 ## Consequences
 
-- Edge has a profile of its own on macOS and Windows. On Windows, the
+- Edge has a profile of its own on macOS, Windows and Linux. On Windows, the
   PC's Edge policies (`HKLM` and `HKCU` `SOFTWARE\Policies\Microsoft\Edge`,
   about 35 settings from a debloat tool, `ConfigureDoNotTrack` among
   them) made Edge add `dnt: 1` to every request after its first few, which
