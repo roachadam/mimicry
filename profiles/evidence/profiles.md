@@ -234,8 +234,10 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - **Priorities:** a request at the default urgency sends no `priority` header, where 161 sent `u=4`. `fetchpriority=high` sends `u=2` (none before) and `low` `u=4` (`u=5` before). Over HTTP/2 and HTTP/3 alike.
   - **PRIORITY_UPDATE:** each HTTP/3 request with a `priority` header gets one, after its HEADERS in the packet, without the header's space (`u=0,i`). A 0-RTT request without the header gets `u=4` (21 of 21).
   - **Own captures beside the quick set:** `redirects2`, `headers-order`, `cors`, `cors-edge` (and their `-cookies`), `bodiless`, `proxy-plain` and the proxied WebSockets, whose inherited requests carry the old priorities.
-- **Side connections:** in every sample, on every platform (`capture.SideConnection`).
-  - They use up the session, so nothing in `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` resumes as it does without them. 162's captures of those pages, taken the same day, derive no GET or HEAD in 0-RTT and no `hold`. The profiles inherit 158's and 159's, taken without side connections.
+- **Side connections:** in every sample of the full HTTP/3 pages, on every platform (`capture.SideConnection`).
+  - The version does not decide it: Firefox 158 on Linux, captured the same day, had them in every sample of `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` too, where the earlier captures of 158 and 159 had them in some. What does is not captured.
+  - So there is no `firefox-158-linux`: with nothing older on Linux to inherit from, those pages gave it no GET or HEAD in 0-RTT.
+  - They use up the session, so nothing in `h3-early`, `h3-too-early`, `h3-resume-table`, `h3-broken` and `h3-streams-blocked` resumes as it does without them. 162's captures of those pages, taken the same day, derive no GET or HEAD in 0-RTT and no `hold`. The profiles inherit 158's and 159's, which have samples without side connections.
   - `raceAfterGoaway` is not measured for the same reason, and stays 159's.
 - **SOCKS5:** Firefox 162 on macOS moved the capture page to another HTTP/2 connection through a SOCKS5 proxy, in 3 of 3 attempts, so `proxy-socks5` was not captured and is inherited. Cause not investigated.
 - **Pinned gaps:** as 159's, now by rule for every later version.

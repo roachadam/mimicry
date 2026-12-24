@@ -10,8 +10,9 @@ import (
 
 // SideConnection reports whether q, of a page captured from p's browser, is
 // one of the QUIC connections desktop Firefox opens beside those carrying a
-// page's requests: in some samples up to 159 and in every one from 160 on,
-// one for nearly every request. It carries no request, and Firefox closes it
+// page's requests, one for nearly every request: in some samples captured by
+// November 2026, and in every one of December 24, 2026, of 158 on Linux as
+// of 160 to 162. So the version does not decide it. It carries no request, and Firefox closes it
 // itself (H3_NO_ERROR) 1 to 13 ms after opening it, often before its last
 // NEW_CONNECTION_ID or its control stream left. The first to a host takes
 // its session ticket and token, so later connections to the host in the
