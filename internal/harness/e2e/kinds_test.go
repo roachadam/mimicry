@@ -268,7 +268,8 @@ func sameHostSplit(label, got, want string) bool {
 
 	h := host(got)
 
-	return (h == "ss" || h == "cs") && host(want) == h && strings.Contains(host(label), h)
+	// Mimicry keeps them on the connection the host's first script opened.
+	return (got == "script.ss" || got == "script-async.cs") && host(want) == h && strings.Contains(host(label), h)
 }
 
 // firefox159WindowsPartitionGaps are Firefox 159 on Windows': Firefox's,

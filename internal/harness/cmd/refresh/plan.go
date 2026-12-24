@@ -873,6 +873,11 @@ func (p *plan) choosePrevious(builtins map[string]*profile.Spec, v int, m *machi
 		return
 	}
 
+	// The newest not newer than it, if there is one.
+	if p.Previous, _ = newestProfileBelow(builtins, p.Browser, platformMacOS, v); p.Previous != "" {
+		return
+	}
+
 	if p.Previous, _ = newestProfile(builtins, p.Browser, platformMacOS); p.Previous != "" {
 		return
 	}

@@ -216,7 +216,7 @@ func TestProxyMatchesBrowser(t *testing.T) {
 					}
 
 					line := portless([]string{g.Line})[0]
-					if why, ok := proxyPlainGaps[gapSource(map[string]bool{}, src)+" "+line]; ok {
+					if why, ok := proxyPlainGaps[gapSource(proxyPlainSources, src)+" "+line]; ok {
 						seen[src+" "+line] = true
 						t.Logf("known gap: %s: %s", line, why)
 
@@ -320,6 +320,19 @@ var proxyPlainGaps = func() map[string]string {
 	}
 
 	return gaps
+}()
+
+// proxyPlainSources are the profiles with proxyPlainGaps.
+var proxyPlainSources = func() map[string]bool {
+	out := map[string]bool{}
+
+	for key := range proxyPlainGaps {
+		source, _, _ := strings.Cut(key, " ")
+
+		out[source] = true
+	}
+
+	return out
 }()
 
 // What a profile does not describe is an error, not a guess: a proxy without

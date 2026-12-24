@@ -116,6 +116,16 @@ func TestChoosePrevious(t *testing.T) {
 			newPlatform: true,
 		},
 		{
+			name:        "asked for, older than every profile there, from an older one on macOS",
+			builtins:    builtins("chrome-154-macos", "chrome-158-macos", "chrome-158-windows"),
+			browser:     "chrome",
+			platform:    platformWindows,
+			version:     156,
+			want:        "156",
+			previous:    "chrome-154-macos",
+			newPlatform: true,
+		},
+		{
 			name:     "asked for, newer than the newest",
 			builtins: chrome,
 			browser:  "chrome",

@@ -50,7 +50,7 @@ func TestECHMatchesBrowser(t *testing.T) {
 
 			for si, page := range pages {
 				want := echConnections(page)
-				if raced := dropRacedRejections(want); len(raced) < len(want) {
+				if raced := dropRacedRejections(want); desktopFirefox(p.Name) && len(raced) < len(want) {
 					t.Logf("sample %d: %d connections, %d of them a rejected offer again (hellogen's echGaps)", si+1, len(want), len(want)-len(raced))
 
 					want = raced

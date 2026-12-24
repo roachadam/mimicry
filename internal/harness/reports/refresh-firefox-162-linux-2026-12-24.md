@@ -1,6 +1,6 @@
 # Refresh of firefox-162-linux, 2026-12-24
 
-firefox 162.0.2 on the Linux machine (WSL2 on the Windows PC), quick mode: new profile, copied from firefox-159-linux. Made by `go run ./cmd/refresh` (staging `.refresh/ff162`).
+firefox 162.0.2 on the Linux machine (WSL2 on the Windows PC), quick mode: new profile, copied from firefox-159-linux. Made by `go run ./cmd/refresh` (staging `.refresh/p162`).
 
 ## Captures
 
@@ -147,9 +147,48 @@ No firefox profile beyond the newest 5 supported ones; none deprecated.
 
 ## Verification
 
-Tests (`MIMICRY_PROFILES=firefox-162-linux go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)`, 3m34s): passed. Output: `.refresh/ff162/firefox-linux/tests.log`.
+Tests: not run.
 
-realcheck: not run.
+realcheck (`realcheck -browsers firefox -profiles firefox-162-linux (on the Linux machine (WSL2 on the Windows PC))`, 1m20s): ran. Output: `.refresh/p162/firefox-linux/realcheck/compare.md`.
+
+```
+# Echo endpoints: browser vs mimicry
+
+## browser-firefox-162-linux vs firefox-162-linux
+
+| Endpoint | Browser proto (tries) | mimicry proto (tries) | Fields | Same | Random by design | Differ | One side only |
+|---|---|---|---|---|---|---|---|
+| peet | h2 (1) | h2 (1) | 56 | 54 | 0 | 2 | 0 |
+| browserleaks-tls |  (1) |  (1) | 11 | 11 | 0 | 0 | 0 |
+| browserleaks-h2 |  (1) |  (1) | 22 | 22 | 0 | 0 | 0 |
+| impersonate-h2 | h2 (1) | h2 (1) | 49 | 48 | 1 | 0 | 0 |
+| impersonate-h3 | h3 (2) | h3 (2) | 48 | 45 | 3 | 0 | 0 |
+
+| Field | Browser | mimicry | |
+|---|---|---|---|
+| JA4 | `t13d1517h2_8daaf6152771_3cbfd9057e0d` | `t13d1517h2_8daaf6152771_3cbfd9057e0d` | ✓ |
+| JA3 hash, extensions sorted (JA3N) | `f9c6a2c424206e61efb6c1a6325596b5` | `f9c6a2c424206e61efb6c1a6325596b5` | ✓ |
+| JA3 hash, as sent | `9d42e90b0225e779f03141ddcd699df2` | `9d42e90b0225e779f03141ddcd699df2` | ✓ |
+| peetprint hash | `a4bbbc7e3adf3db97d276fd0adb1efc4` | `a4bbbc7e3adf3db97d276fd0adb1efc4` | ✓ |
+| Akamai HTTP/2 | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | ✓ |
+| HTTP/2 header order | `:method,:path,:authority,:scheme,user-agent,accept,accept-language,accept-encoding,upgrade…` | `:method,:path,:authority,:scheme,user-agent,accept,accept-language,accept-encoding,upgrade…` | ✓ |
+| HTTP/2 HEADERS flags and priority | `{"flags":["EndStream (0x1)","EndHeaders (0x4)","Priority (0x20)"],"priority":{"depends_on"…` | `{"flags":["EndStream (0x1)","EndHeaders (0x4)","Priority (0x20)"],"priority":{"depends_on"…` | ✓ |
+| impersonate.pro /api/http3 protocol | `http3` | `http3` | ✓ |
+| QUIC JA3N | `872c3d8d0635e4167234d6c87532fb0b` | `872c3d8d0635e4167234d6c87532fb0b` | ✓ |
+| HTTP/3 fingerprint (perk, normalized) | `1:65536;7:20;727725890:0;16765559:1;51:1;8:1\|m,s,a,p\|1:30000;4:25165824;5:12582912;6:10485…` | `1:65536;7:20;727725890:0;16765559:1;51:1;8:1\|m,s,a,p\|1:30000;4:25165824;5:12582912;6:10485…` | ✓ |
+| HTTP/3 header order | `:method,:scheme,:authority,:path,user-agent,accept,accept-language,accept-encoding,alt-use…` | `:method,:scheme,:authority,:path,user-agent,accept,accept-language,accept-encoding,alt-use…` | ✓ |
+
+Random by design (the browser's value among the profile's choices):
+
+- GREASE ECH cipher suite, one of 0x0001/0x0001, 0x0001/0x0003: impersonate-h2 ext ECH cipher suite
+- random first packet number: impersonate-h3 quic.initial_packet_number
+- extension order, shuffled per connection: impersonate-h3 tls.ja3.text, impersonate-h3 tls.ja3.hash
+
+Differences:
+
+- peet `tcpip.p0f` (differs): browser `4:45+?:0:1240:64480,10:mss,sok,ts,nop,ws:df,id+:0`, mimicry `4:41+?:0:1240:64480,10:mss,sok,ts,nop,ws:df,id+:0`
+- peet `tcpip.tcp_syn.ttl` (differs): browser `45`, mimicry `41`
+```
 
 ## To do by hand
 

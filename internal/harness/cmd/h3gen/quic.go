@@ -584,9 +584,9 @@ func connectionIDs(s *captureSet, e *collector) (int, string, int) {
 	}
 
 	// neqo picks max(8, 5 + (v & v>>4)): 8 at least 9 times in 16, up to 20.
-	// Fewer eights than that by over 4 standard deviations are another pick.
+	// Fewer eights than that by over 3 standard deviations are another pick.
 	n := float64(len(dcids))
-	if slices.Min(dcids) != 8 || slices.Max(dcids) > 20 || float64(eights) < n*9/16-4*math.Sqrt(n*9/16*7/16) {
+	if slices.Min(dcids) != 8 || slices.Max(dcids) > 20 || float64(eights) < n*9/16-3*math.Sqrt(n*9/16*7/16) {
 		e.add(s.conns[0], "first DCID lengths %v are neither one length nor neqo's biased pick", dcids)
 	}
 
