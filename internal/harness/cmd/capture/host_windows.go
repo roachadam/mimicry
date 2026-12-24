@@ -204,7 +204,9 @@ func cleanUp(dataDir string) error {
 		rerr = fmt.Errorf("checking the refresh lock: %w", herr)
 	} else if !held {
 		var restored []string
+
 		restored, rerr = restorePolicyBackups(ctx)
+
 		for _, d := range restored {
 			log.Print(d)
 		}
