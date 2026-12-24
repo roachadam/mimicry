@@ -435,12 +435,20 @@ const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) 
     if ($key.GetValueNames() -contains $e.name) { $key.Close(); $base.Close(); continue }
     $kind = [Microsoft.Win32.RegistryValueKind]$e.kind
     $data = $e.data
-    switch ($e.kind) {
-      'DWord' { $data = [int]$e.data }
-      'QWord' { $data = [long]$e.data }
-      'String' { $data = [string]$e.data }
-      'ExpandString' { $data = [string]$e.data }
-      'MultiString' { $data = [string[]]@($e.data) }
+    if ($e.kind -eq 'DWord') { $data = [int]$e.data }
+    elseif ($e.kind -eq 'QWord') { $data = [long]$e.data }
+    elseif ($e.kind -eq 'String') { $data = [string]$e.data }
+    elseif ($e.kind -eq 'ExpandString') { $data = [string]$e.data }
+    elseif ($e.kind -eq 'MultiString') {
+      if ($null -eq $e.data) { $data = [string[]]@() } else { $data = [string[]]@($e.data) }
+    }
+    elseif ($e.kind -eq 'Binary') { $data = [Convert]::FromBase64String([string]$e.data) }
+    else {
+      [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: unsupported registry value type $($e.kind)")
+      $failed = $true
+      $key.Close()
+      $base.Close()
+      continue
     }
     try { $key.SetValue($e.name, $data, $kind) }
     catch { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)"); $failed = $true }

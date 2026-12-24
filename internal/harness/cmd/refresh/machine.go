@@ -613,13 +613,13 @@ func (m *machine) fetchWindows(ctx context.Context, remote, local string) error 
 	return nil
 }
 
-// policyKeys are the Windows registry policy keys whose capture-breaking
-// values refresh sets aside before capturing and restores in cleanWindows,
-// even after an interrupt. backup is the forensic reg export kept under
-// policy-backup in m.dir; it is never imported automatically. Only the
-// offending values (DnsOverHttpsMode and DNT, ConfigureDoNotTrack) are
-// removed: the rest of Edge's policies, such as HideFirstRunExperience, are
-// what keep its fresh profile from stopping at a first-run dialog.
+// policyKeys are the Windows registry policy keys whose values refresh sets
+// aside before capturing and restores in cleanWindows, even after an
+// interrupt. backup is the forensic reg export kept under policy-backup in
+// m.dir; it is never imported automatically. Every value under these keys,
+// and under any subkey of them, is recorded in the manifest and removed:
+// Chromium browsers apply any machine policy, and a single unrelated value
+// can turn secure DNS off for the ech scenario.
 var policyKeys = []struct{ name, backup string }{
 	{`HKLM\SOFTWARE\Policies\Google\Chrome`, "chrome-hklm.reg"},
 	{`HKCU\SOFTWARE\Policies\Google\Chrome`, "chrome-hkcu.reg"},
@@ -628,10 +628,6 @@ var policyKeys = []struct{ name, backup string }{
 	{`HKLM\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hklm.reg"},
 	{`HKCU\SOFTWARE\Policies\BraveSoftware\Brave`, "brave-hkcu.reg"},
 }
-
-// policyValues are the policy values that break captures: DoH instead of
-// the browsers' own host mapping, and Do Not Track changing the requests.
-var policyValues = []string{"DnsOverHttpsMode", "DnsOverHttpsTemplates", "ConfigureDoNotTrack"}
 
 // policyBackup is where setAsidePolicies keeps its manifest and forensic
 // reg exports, in m.dir.
@@ -660,12 +656,20 @@ const psRestoreManifestFunc = `function Restore-Manifest([string]$manifestPath) 
     if ($key.GetValueNames() -contains $e.name) { $key.Close(); $base.Close(); continue }
     $kind = [Microsoft.Win32.RegistryValueKind]$e.kind
     $data = $e.data
-    switch ($e.kind) {
-      'DWord' { $data = [int]$e.data }
-      'QWord' { $data = [long]$e.data }
-      'String' { $data = [string]$e.data }
-      'ExpandString' { $data = [string]$e.data }
-      'MultiString' { $data = [string[]]@($e.data) }
+    if ($e.kind -eq 'DWord') { $data = [int]$e.data }
+    elseif ($e.kind -eq 'QWord') { $data = [long]$e.data }
+    elseif ($e.kind -eq 'String') { $data = [string]$e.data }
+    elseif ($e.kind -eq 'ExpandString') { $data = [string]$e.data }
+    elseif ($e.kind -eq 'MultiString') {
+      if ($null -eq $e.data) { $data = [string[]]@() } else { $data = [string[]]@($e.data) }
+    }
+    elseif ($e.kind -eq 'Binary') { $data = [Convert]::FromBase64String([string]$e.data) }
+    else {
+      [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: unsupported registry value type $($e.kind)")
+      $failed = $true
+      $key.Close()
+      $base.Close()
+      continue
     }
     try { $key.SetValue($e.name, $data, $kind) }
     catch { [Console]::Out.WriteLine("restoring $($e.key)\$($e.name) failed: $($_.Exception.Message)"); $failed = $true }
@@ -806,70 +810,18 @@ func (m *machine) markActive(ctx context.Context) error {
 	return nil
 }
 
-// setAsidePolicies writes a policy-backup manifest of exactly the
-// capture-breaking policy values it removes, each with key, value name,
+// setAsidePolicies writes a policy-backup manifest of every policy value it
+// removes (under policyKeys and their subkeys), each with key, value name,
 // type and data, and keeps a forensic reg export of each key it touches
 // (never imported automatically); cleanWindows restores missing values
-// from the manifest.
+// from the manifest. Values of a type the manifest cannot carry are refused
+// before anything is removed.
 func (m *machine) setAsidePolicies(ctx context.Context) error {
 	if !m.windows {
 		return nil
 	}
 
-	var script strings.Builder
-	script.WriteString(m.psDir())
-	script.WriteString("$ErrorActionPreference = 'Continue'\n")
-	fmt.Fprintf(&script, "$backup = Join-Path $d %s\n", psQuote(policyBackup))
-
-	quotedValues := make([]string, len(policyValues))
-	for i, v := range policyValues {
-		quotedValues[i] = psQuote(v)
-	}
-
-	fmt.Fprintf(&script, "$values = @(%s)\n", strings.Join(quotedValues, ", "))
-	script.WriteString("$keys = @(\n")
-
-	for _, k := range policyKeys {
-		fmt.Fprintf(&script, "  @{ Name = %s; Backup = %s }\n", psQuote(k.name), psQuote(k.backup))
-	}
-
-	script.WriteString(`)
-$entries = New-Object System.Collections.ArrayList
-$removals = New-Object System.Collections.ArrayList
-foreach ($k in $keys) {
-  $hive = if ($k.Name.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
-  $sub = $k.Name.Substring(5)
-  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
-  $key = $base.OpenSubKey($sub, $true)
-  if ($null -eq $key) { $base.Close(); continue }
-  $found = @()
-  foreach ($v in $key.GetValueNames()) {
-    if ($values -contains $v) { $found += $v }
-  }
-  if ($found.Count -eq 0) { $key.Close(); $base.Close(); continue }
-  New-Item -ItemType Directory -Force -Path $backup | Out-Null
-  $out = Join-Path $backup $k.Backup
-  & reg.exe export $k.Name $out /y | Out-Null
-  if ($LASTEXITCODE -ne 0) { [Console]::Out.WriteLine("reg export $($k.Name) failed: $LASTEXITCODE"); $key.Close(); $base.Close(); exit 1 }
-  foreach ($v in $found) {
-    $kind = $key.GetValueKind($v).ToString()
-    $data = $key.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-    [void]$entries.Add(@{ key = $k.Name; name = $v; kind = $kind; data = $data })
-    [void]$removals.Add(@{ key = $k.Name; name = $v })
-  }
-  $key.Close()
-  $base.Close()
-}
-if ($entries.Count -eq 0) { [Console]::Out.WriteLine("no capture-breaking policy values to set aside"); exit 0 }
-$manifest = Join-Path $backup 'manifest.json'
-ConvertTo-Json -InputObject @{ entries = @($entries) } -Depth 5 | Set-Content -LiteralPath $manifest -Encoding UTF8
-foreach ($r in $removals) {
-  Remove-ItemProperty -LiteralPath ('Registry::' + $r.key) -Name $r.name -ErrorAction Stop
-  [Console]::Out.WriteLine("set aside $($r.key): $($r.name) (manifest in ` + policyBackup + `\manifest.json; forensic export kept)")
-}
-`)
-
-	out, err := powershell(ctx, m.host, script.String()).CombinedOutput()
+	out, err := powershell(ctx, m.host, m.setAsidePoliciesScript()).CombinedOutput()
 	if s := strings.TrimSpace(string(out)); s != "" {
 		for line := range strings.SplitSeq(s, "\n") {
 			log.Printf("%s: %s", m, strings.TrimSpace(line))
@@ -881,6 +833,95 @@ foreach ($r in $removals) {
 	}
 
 	return nil
+}
+
+// setAsidePoliciesScript is the PowerShell setAsidePolicies runs on a
+// Windows host: every value under policyKeys (and their subkeys) is
+// recorded in the manifest, with its exact registry type and data, then
+// removed. An unsupported type or unreadable subkey stops it before any
+// value is removed.
+func (m *machine) setAsidePoliciesScript() string {
+	var script strings.Builder
+	script.WriteString(m.psDir())
+	script.WriteString("$ErrorActionPreference = 'Continue'\n")
+	fmt.Fprintf(&script, "$backup = Join-Path $d %s\n", psQuote(policyBackup))
+	script.WriteString("$keys = @(\n")
+
+	for _, k := range policyKeys {
+		fmt.Fprintf(&script, "  @{ Name = %s; Backup = %s }\n", psQuote(k.name), psQuote(k.backup))
+	}
+
+	script.WriteString(`)
+$entries = New-Object System.Collections.ArrayList
+$removals = New-Object System.Collections.ArrayList
+$touched = New-Object System.Collections.ArrayList
+$script:ok = $true
+function Read-PolicyValues([string]$keyPath, [Microsoft.Win32.RegistryKey]$key) {
+  foreach ($v in $key.GetValueNames()) {
+    $kind = $key.GetValueKind($v).ToString()
+    $raw = $key.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $data = $raw
+    switch ($kind) {
+      'DWord' { $data = [int]$raw }
+      'QWord' { $data = [long]$raw }
+      'String' { $data = [string]$raw }
+      'ExpandString' { $data = [string]$raw }
+      'MultiString' { $data = [string[]]@($raw) }
+      'Binary' {
+        if ($null -eq $raw) { $raw = [byte[]]@() }
+        $data = [Convert]::ToBase64String([byte[]]$raw)
+      }
+      default {
+        [Console]::Out.WriteLine("cannot set aside $keyPath\$v: unsupported registry value type $kind")
+        $script:ok = $false
+        return
+      }
+    }
+    [void]$entries.Add(@{ key = $keyPath; name = $v; kind = $kind; data = $data })
+    [void]$removals.Add(@{ key = $keyPath; name = $v })
+  }
+  foreach ($child in $key.GetSubKeyNames()) {
+    $sub = $key.OpenSubKey($child, $true)
+    if ($null -eq $sub) {
+      [Console]::Out.WriteLine("cannot set aside subkey $keyPath\$child: cannot open it")
+      $script:ok = $false
+      return
+    }
+    Read-PolicyValues ($keyPath + '\' + $child) $sub
+    $sub.Close()
+    if (-not $script:ok) { return }
+  }
+}
+foreach ($k in $keys) {
+  $hive = if ($k.Name.StartsWith('HKLM\')) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+  $sub = $k.Name.Substring(5)
+  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+  $key = $base.OpenSubKey($sub, $true)
+  if ($null -eq $key) { $base.Close(); continue }
+  $before = $entries.Count
+  Read-PolicyValues $k.Name $key
+  if ($entries.Count -gt $before) { [void]$touched.Add($k) }
+  $key.Close()
+  $base.Close()
+  if (-not $script:ok) { exit 1 }
+}
+if ($entries.Count -eq 0) { [Console]::Out.WriteLine("no policy values to set aside"); exit 0 }
+New-Item -ItemType Directory -Force -Path $backup | Out-Null
+foreach ($k in $touched) {
+  $out = Join-Path $backup $k.Backup
+  & reg.exe export $k.Name $out /y | Out-Null
+  if ($LASTEXITCODE -ne 0) { [Console]::Out.WriteLine("reg export $($k.Name) failed: $LASTEXITCODE"); exit 1 }
+}
+$manifest = Join-Path $backup 'manifest.json'
+ConvertTo-Json -InputObject @{ entries = @($entries) } -Depth 5 | Set-Content -LiteralPath $manifest -Encoding UTF8
+foreach ($r in $removals) {
+  try { Remove-ItemProperty -LiteralPath ('Registry::' + $r.key) -Name $r.name -ErrorAction Stop }
+  catch { [Console]::Out.WriteLine("set aside $($r.key): $($r.name) failed: $($_.Exception.Message)"); exit 1 }
+  [Console]::Out.WriteLine("set aside $($r.key): $($r.name) (manifest in ` + policyBackup + `\manifest.json; forensic export kept)")
+}
+`)
+
+	return script.String()
 }
 
 // cleanWindows stops what the run left running in m.dir on a Windows

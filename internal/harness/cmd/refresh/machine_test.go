@@ -75,6 +75,56 @@ func TestPipeEndsWithEitherSide(t *testing.T) {
 // (PowerShell or cmd) would read but one double-quoted word of base64 and
 // fixed characters, and that word, run by bash, runs the step's own line:
 // quotes, $, backslashes, newlines and non-ASCII text arrive as written.
+// The policy manifest covers every value under the listed keys, not just the
+// three that broke captures before: it has to round-trip each registry type
+// (including Binary) and subkeys' values, and refuse a type it cannot carry
+// before removing anything.
+func TestPolicyManifestCoversEveryValue(t *testing.T) {
+	m := &machine{host: "pc", dir: "run", windows: true}
+	script := m.setAsidePoliciesScript()
+
+	for _, want := range []string{
+		"GetValueNames()",
+		"GetSubKeyNames()",
+		"OpenSubKey($child, $true)",
+		"DoNotExpandEnvironmentNames",
+		"'DWord'",
+		"'QWord'",
+		"'String'",
+		"'ExpandString'",
+		"'MultiString'",
+		"'Binary'",
+		"ToBase64String",
+		"unsupported registry value type",
+		"manifest in policy-backup\\manifest.json",
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("set-aside script lacks %q", want)
+		}
+	}
+
+	if strings.Contains(script, "$values") {
+		t.Error("set-aside script still filters to fixed value names")
+	}
+
+	for _, k := range policyKeys {
+		if !strings.Contains(script, k.name) {
+			t.Errorf("set-aside script lacks key %s", k.name)
+		}
+	}
+
+	for _, want := range []string{
+		"GetValueNames() -contains $e.name",
+		"elseif ($e.kind -eq 'Binary') { $data = [Convert]::FromBase64String([string]$e.data) }",
+		"unsupported registry value type $($e.kind)",
+		"$key.SetValue($e.name, $data, $kind)",
+	} {
+		if !strings.Contains(psRestoreManifestFunc, want) {
+			t.Errorf("restore function lacks %q", want)
+		}
+	}
+}
+
 func TestWSLLineRunsTheLineAsWritten(t *testing.T) {
 	bash := ""
 

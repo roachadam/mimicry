@@ -224,6 +224,10 @@ func run() error {
 		defer r.cleanWindows(ctx)
 		defer r.cleanMacs(ctx)
 
+		if err := r.checkCaptured(); err != nil {
+			return err
+		}
+
 		return r.finish(ctx, cfg)
 	}
 
@@ -285,12 +289,47 @@ func run() error {
 	}
 
 	if cfg.captureOnly {
+		if failed := r.captureFailures(); len(failed) > 0 {
+			return fmt.Errorf("capture failed for %s (staged in %s)", strings.Join(failed, ", "), r.Dir)
+		}
+
 		log.Printf("captures staged in %s; resume with -resume %s", r.Dir, r.Dir)
 
 		return nil
 	}
 
 	return r.finish(ctx, cfg)
+}
+
+// captureFailures lists the targets whose capture failed.
+func (r *refreshRun) captureFailures() []string {
+	var out []string
+
+	for _, p := range r.Plans {
+		if p.CaptureErr != "" {
+			out = append(out, p.Target)
+		}
+	}
+
+	return out
+}
+
+// checkCaptured refuses -resume when any target's capture is incomplete:
+// deriving a profile from a partial or failed capture set would be wrong.
+func (r *refreshRun) checkCaptured() error {
+	var incomplete []string
+
+	for _, p := range r.Plans {
+		if p.CaptureErr != "" || p.Finished.IsZero() {
+			incomplete = append(incomplete, p.Target)
+		}
+	}
+
+	if len(incomplete) > 0 {
+		return fmt.Errorf("cannot resume %s: capture is incomplete for %s; capture them again with a new run (not -resume)", r.Dir, strings.Join(incomplete, ", "))
+	}
+
+	return nil
 }
 
 // cleanWindows runs machine.cleanWindows once on each Windows PC of the
@@ -394,16 +433,27 @@ func lanIPv4(s string) bool {
 func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 	outcomes := make([]*outcome, len(r.Plans))
 	for i, p := range r.Plans {
-		outcomes[i] = &outcome{
+		o := &outcome{
 			p:   p,
 			rep: &report{plan: p, run: r},
 		}
+		if p.CaptureErr != "" {
+			o.capture = true
+			o.fail(errors.New(p.CaptureErr))
+		}
+
+		outcomes[i] = o
 	}
 
 	// Derive: generators write only into each target's own staging
-	// directory, so every target derives at once.
+	// directory, so every target derives at once. A target whose capture
+	// failed has no complete capture set to derive from.
 	var wg sync.WaitGroup
 	for _, o := range outcomes {
+		if o.capture {
+			continue
+		}
+
 		wg.Go(func() {
 			d, err := r.derive(ctx, o.p, o.rep)
 			if err != nil {
@@ -511,6 +561,9 @@ type outcome struct {
 	p       *plan
 	rep     *report
 	derived string
+	// capture marks a target whose capture failed: it has no complete
+	// capture set and is not derived, installed or tested.
+	capture bool
 	errs    []error
 }
 
@@ -648,7 +701,13 @@ func (r *refreshRun) summary(outcomes []*outcome) error {
 		}
 
 		failed = append(failed, o.p.Target)
-		fmt.Fprintf(&b, "  %s: FAIL: %s\n", o.p.Target, strings.ReplaceAll(errors.Join(o.errs...).Error(), "\n", "\n      "))
+
+		status := "FAIL"
+		if o.capture {
+			status = "FAIL (capture)"
+		}
+
+		fmt.Fprintf(&b, "  %s: %s: %s\n", o.p.Target, status, strings.ReplaceAll(errors.Join(o.errs...).Error(), "\n", "\n      "))
 	}
 
 	path := filepath.Join(r.Dir, "summary.txt")
