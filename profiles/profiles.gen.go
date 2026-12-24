@@ -60,11 +60,11 @@ func EdgeMacOS() profile.Profile {
 	return load("edge-159-macos")
 }
 
-// EdgeLinux returns the newest edge profile on linux, now edge-157-linux (edge 157 on linux).
+// EdgeLinux returns the newest edge profile on linux, now edge-159-linux (edge 159 on linux).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func EdgeLinux() profile.Profile {
-	return load("edge-157-linux")
+	return load("edge-159-linux")
 }
 
 // EdgeWindows returns the newest edge profile on windows, now edge-159-windows (edge 159 on windows).
@@ -241,6 +241,11 @@ func Edge157Windows() profile.Profile {
 	return load("edge-157-windows")
 }
 
+// Edge158Linux returns the edge-158-linux profile (edge 158 on linux).
+func Edge158Linux() profile.Profile {
+	return load("edge-158-linux")
+}
+
 // Edge158MacOS returns the edge-158-macos profile (edge 158 on macos).
 func Edge158MacOS() profile.Profile {
 	return load("edge-158-macos")
@@ -249,6 +254,11 @@ func Edge158MacOS() profile.Profile {
 // Edge158Windows returns the edge-158-windows profile (edge 158 on windows).
 func Edge158Windows() profile.Profile {
 	return load("edge-158-windows")
+}
+
+// Edge159Linux returns the edge-159-linux profile (edge 159 on linux).
+func Edge159Linux() profile.Profile {
+	return load("edge-159-linux")
 }
 
 // Edge159MacOS returns the edge-159-macos profile (edge 159 on macos).
@@ -337,8 +347,10 @@ var names = []string{
 	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
+	"edge-158-linux",
 	"edge-158-macos",
 	"edge-158-windows",
+	"edge-159-linux",
 	"edge-159-macos",
 	"edge-159-windows",
 	"firefox-158-macos",
@@ -379,8 +391,10 @@ var supported = []string{
 	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
+	"edge-158-linux",
 	"edge-158-macos",
 	"edge-158-windows",
+	"edge-159-linux",
 	"edge-159-macos",
 	"edge-159-windows",
 	"firefox-158-macos",

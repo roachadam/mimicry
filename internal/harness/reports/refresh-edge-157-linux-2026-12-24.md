@@ -255,7 +255,45 @@ No edge profile beyond the newest 5 supported ones; none deprecated.
 
 Tests (`MIMICRY_PROFILES=edge-157-linux go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)`, 4m10s): passed. Output: `.refresh/20261224-024143-38913/edge-linux/tests.log`.
 
-realcheck: not run.
+realcheck (`realcheck -browsers edge -profiles edge-157-linux (on the Linux machine (WSL2 on the Windows PC))`, 1m23s): ran. Output: `.refresh/20261224-024143-38913/edge-linux/realcheck/compare.md`.
+
+```
+# Echo endpoints: browser vs mimicry
+
+## browser-edge-157-linux vs edge-157-linux
+
+| Endpoint | Browser proto (tries) | mimicry proto (tries) | Fields | Same | Random by design | Differ | One side only |
+|---|---|---|---|---|---|---|---|
+| peet | h2 (1) | h2 (1) | 59 | 57 | 2 | 0 | 0 |
+| browserleaks-tls |  (1) |  (1) | 11 | 7 | 4 | 0 | 0 |
+| browserleaks-h2 |  (1) |  (1) | 23 | 23 | 0 | 0 | 0 |
+| impersonate-h2 | h2 (1) | h2 (1) | 52 | 49 | 3 | 0 | 0 |
+| impersonate-h3 | h3 (2) | h3 (2) | 46 | 40 | 6 | 0 | 0 |
+
+| Field | Browser | mimicry | |
+|---|---|---|---|
+| JA4 | `t13d1516h2_8daaf6152771_806a8c22fdea` | `t13d1516h2_8daaf6152771_806a8c22fdea` | ✓ |
+| JA3 hash, extensions sorted (JA3N) | `8e19337e7524d2573be54efb2b0784c9` | `8e19337e7524d2573be54efb2b0784c9` | ✓ |
+| JA3 hash, as sent | `a785647a472ca7a5f1b599026754d0c6` | `49bb18c63b58172e4b8d5fb14b3e2e8f` | ✓ random: extension order, shuffled per connection |
+| peetprint hash | `8f568b2a409b82d0ec24cb84bf3bc3fc` | `8f568b2a409b82d0ec24cb84bf3bc3fc` | ✓ |
+| Akamai HTTP/2 | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | ✓ |
+| HTTP/2 header order | `:method,:authority,:scheme,:path,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-ins…` | `:method,:authority,:scheme,:path,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-ins…` | ✓ |
+| HTTP/2 HEADERS flags and priority | `{"flags":["EndStream (0x1)","EndHeaders (0x4)","Priority (0x20)"],"priority":{"depends_on"…` | `{"flags":["EndStream (0x1)","EndHeaders (0x4)","Priority (0x20)"],"priority":{"depends_on"…` | ✓ |
+| impersonate.pro /api/http3 protocol | `http3` | `http3` | ✓ |
+| QUIC JA3N | `36b3da67265214a919829c5e959f7425` | `36b3da67265214a919829c5e959f7425` | ✓ |
+| HTTP/3 fingerprint (perk, normalized) | `1:65536;6:262144;7:100;51:1;GREASE\|m,a,s,p\|1:30000;3:1472;4:15728640;5:6291456;6:6291456;7…` | `1:65536;6:262144;7:100;51:1;GREASE\|m,a,s,p\|1:30000;3:1472;4:15728640;5:6291456;6:6291456;7…` | ✓ |
+| HTTP/3 header order | `:method,:authority,:scheme,:path,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-ins…` | `:method,:authority,:scheme,:path,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-ins…` | ✓ |
+
+Random by design (the browser's value among the profile's choices):
+
+- extension order, shuffled per connection: peet tls.ja3, peet tls.ja3_hash, browserleaks-tls ja4_o, browserleaks-tls ja4_ro, browserleaks-tls ja3_hash, browserleaks-tls ja3_text, impersonate-h2 tls.ja3.text, impersonate-h2 tls.ja3.hash, impersonate-h3 tls.ja3.text, impersonate-h3 tls.ja3.hash
+- GREASE ECH payload length, one of 144/176/208/240: impersonate-h2 ext ECH payload length, impersonate-h3 ext ECH payload length
+- QUIC transport parameter order, shuffled per connection: impersonate-h3 http3.perk_hash, impersonate-h3 http3.perk_text, impersonate-h3 ext quic_transport_parameters order
+
+Differences:
+
+- none
+```
 
 ## To do by hand
 

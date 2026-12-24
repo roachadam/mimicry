@@ -30,7 +30,7 @@ Below in this file: [how rows are classed](#how-rows-are-classed), [behaviour in
 | Chrome | `chrome-155-macos`, `chrome-156-macos`, `chrome-156-windows`, `chrome-157-macos`, `chrome-157-linux`, `chrome-157-ios` |
 | Firefox | `firefox-158-macos`, `firefox-158-windows`, `firefox-159-macos`, `firefox-159-windows`, `firefox-159-linux`, `firefox-159-ios` |
 | Safari | `safari-27-macos`, `safari-26-macos`, `safari-27-ios`, `safari-26-ios` |
-| Edge | `edge-157-macos`, `edge-157-windows` |
+| Edge | `edge-157-macos`, `edge-157-windows`, `edge-157-linux`, `edge-158-linux`, `edge-159-linux` |
 | Brave | `brave-157-macos`, `brave-157-windows`, `brave-157-linux` |
 
 Where each was captured:
@@ -40,8 +40,8 @@ Where each was captured:
   - Safari 26 on a second Mac kept on macOS 26.
   - Chrome 157, Firefox 159, Edge 157 and Brave 157 on that second Mac (on 26.2 by Edge's run).
 - **Windows:** Chrome 156, Firefox 158 and 159, Edge 157 and Brave 157, on Windows 10.
-- **Linux:** Chrome 157.0.8103.38, Firefox 159.0.1 and Brave 1.99.55.
-  - Google's, Mozilla's and Brave's own builds.
+- **Linux:** Chrome 157.0.8103.38, Firefox 159.0.1, Edge 157.0.4341.60, 158.0.4370.61 and 159.0.4402.72, and Brave 1.99.55.
+  - Google's, Mozilla's, Microsoft's and Brave's own builds.
   - In WSL2 (Ubuntu 24.04) on that Windows PC.
 - **iOS:**
   - Safari 27.2, Chrome 157.0.8103.24 and Firefox 159.1 on an iPhone on iOS 27.2.
@@ -183,3 +183,4 @@ Behaviour mimicry's code fixes for every profile. Each item: what it does, the e
 - 2026-11-09:
   - the Brave profiles (0067);
   - `chrome-157-macos`, quick refresh.
+- 2026-12-24: `edge-157-linux`, `edge-158-linux` and `edge-159-linux` (0059).
