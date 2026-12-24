@@ -2,6 +2,7 @@ package capture
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/profile"
@@ -22,7 +23,8 @@ func SideConnection(p *profile.Spec, page *Page, q *quictrace.Conn) bool {
 		return false
 	}
 
-	closed := q.H3 != nil && len(q.H3.Requests) == 0 && q.Close != nil && q.Close.By == "client"
+	closed := q.H3 != nil && len(q.H3.Requests) == 0 && q.Close != nil && q.Close.By == "client" &&
+		q.Close.Millis-q.Millis <= sideMillis && strings.Contains(q.Close.Error, "0x100 ")
 	if !closed && !cutOff(page, q) {
 		return false
 	}
@@ -32,12 +34,26 @@ func SideConnection(p *profile.Spec, page *Page, q *quictrace.Conn) bool {
 	})
 }
 
-// cutOff reports whether the sample ended with q's first flight: the server
-// had not answered it, and it started within 50 ms of the page's last
-// HTTP/3 request, on another connection to its host.
+// sideMillis bounds how long a side connection lives, and how far from the
+// page's last request one cut off started: 13 and 4 ms at most in the
+// captures, with room for a loaded machine.
+const sideMillis = 50
+
+// cutOff reports whether the sample ended with q's first flight: a fresh
+// handshake's Initials alone, which the server had not answered, started
+// within sideMillis of the page's last HTTP/3 request, on another
+// connection to its host.
 func cutOff(page *Page, q *quictrace.Conn) bool {
-	if q.H3 != nil || q.Close != nil || len(q.Server) > 0 {
+	if q.H3 != nil || q.Close != nil || q.Resumed || len(q.Server) > 0 {
 		return false
+	}
+
+	for _, d := range q.Datagrams {
+		for _, pk := range d.Packets {
+			if pk.Type != quictrace.PacketInitial {
+				return false
+			}
+		}
 	}
 
 	last, host := int64(-1), ""
@@ -54,7 +70,7 @@ func cutOff(page *Page, q *quictrace.Conn) bool {
 		}
 	}
 
-	return host == q.Host && max(q.Millis-last, last-q.Millis) <= 50
+	return host == q.Host && max(q.Millis-last, last-q.Millis) <= sideMillis
 }
 
 // HasSideConnection reports whether page has a SideConnection to host.

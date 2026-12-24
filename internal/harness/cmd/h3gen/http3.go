@@ -815,6 +815,7 @@ func priorityUpdate(s *captureSet, done []*conn, h *profile.HTTP3, e *collector)
 
 			u, has := updates[q.Stream]
 			late := u.Millis > q.Millis && !h.PriorityUpdateAfterHeaders
+			ahead := u.Millis < q.Millis && h.PriorityUpdateAfterHeaders
 
 			switch {
 			case !ok && has && earlyRequest(c, q):
@@ -826,7 +827,7 @@ func priorityUpdate(s *captureSet, done []*conn, h *profile.HTTP3, e *collector)
 				matched++
 			case ok && u.Priority == want && late:
 				e.addPin(c, "priorityUpdate "+q.Path, "%s: PRIORITY_UPDATE %q at %d ms for priority %q at %d ms", q.Path, u.Priority, u.Millis, value, q.Millis)
-			case ok && (u.Priority != want || late):
+			case ok && (u.Priority != want || late || ahead):
 				e.add(c, "%s: PRIORITY_UPDATE %q at %d ms for priority %q at %d ms", q.Path, u.Priority, u.Millis, value, q.Millis)
 			case ok:
 				matched++

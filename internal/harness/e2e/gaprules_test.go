@@ -291,23 +291,6 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 		)
 	}
 
-	// Firefox's first side connection to a host takes its session, so the
-	// page's later connections start fresh where mimicry's resume.
-	for _, platform := range desktopPlatforms {
-		p := "firefox-*-" + platform
-		for _, key := range []string{
-			"transport /h3/after-goaway.so", "transport /h3/after-idle.so", "transport /done",
-			"TCP www.h3-a.test #2 goaway", "connection 0-RTT", "connection 0-RTT packets", "connection resumed",
-			"packets sends STREAM", "HTTP/3 requests", "HTTP/3 /h3/after-idle.so PRIORITY_UPDATE",
-		} {
-			out = append(out, gaprule.Rule{Profile: p, Pattern: p + "/h3-discovery " + key, Why: firefoxSideFresh, Max: 1})
-		}
-
-		// The fetch after the server's close is on the raced TCP connection
-		// in mimicry, so nothing of it is on the QUIC one.
-		out = append(out, gaprule.Rule{Profile: p, Pattern: p + "/h3-discovery HTTP/3 /h3/after-goaway.so *", Why: firefoxSideFresh, Max: 8})
-	}
-
 	// The h3-early and h3-resume-table pages' pairs on Firefox: which of the
 	// two requests starts the resumed connection, and which flight the
 	// second shares.

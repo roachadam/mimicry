@@ -1206,7 +1206,7 @@ func (c *Conn) start(ctx context.Context, hd head, end, mayEarly bool) (s *quic.
 	switch {
 	case pu && (!opened || c.h3.PriorityUpdateAfterHeaders):
 		c.writePriorityUpdate(id, hd.priority)
-	case early && hd.priority == "" && c.h3.PriorityUpdateEarly != "":
+	case c.h3.PriorityUpdate && early && hd.priority == "" && c.h3.PriorityUpdateEarly != "":
 		c.writePriorityUpdate(id, c.h3.PriorityUpdateEarly)
 	}
 

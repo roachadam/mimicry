@@ -97,6 +97,7 @@ func TestHTTP3MatchesBrowser(t *testing.T) {
 				want := h3Captures(t, p, sc)
 				got := runH3Page(t, p, sc, want[0])
 				skip, unused := gapsFor(t, capture.Source(p, sc.Name)+"/"+sc.Name)
+				skip = sideGaps(t, p, sc, skip)
 				compareH3Page(t, p, got, want, flightRefs(t, p), skip)
 				unused()
 			})
@@ -1041,9 +1042,53 @@ const echEarlySpare = "Chrome opened its second connection to www.ech.test 4-46 
 // too: its header list is otherwise the browser's (compareHintRequests).
 const noWidth = "Chrome sent width and sec-ch-width (the image's layout width from its sizes, 100 on macOS, 50 on Windows and Linux; 3 of 3 samples each; Edge on macOS 100, 3 of 3) on the <img srcset sizes> of an origin that opted in; mimicry has no sizes or layout width, so sends neither, and the rest of the header list is Chrome's"
 
-// firefoxSideFresh is the gap Firefox's side connections leave
-// (capture.SideConnection; h3GapRules).
-const firefoxSideFresh = "in every sample with Firefox's side connections the first took the host's session ticket, so after the server's close Firefox raced no TCP and dialled a fresh QUIC connection, and after the idle one more, neither resumed; mimicry opens no side connections, so it races TCP and resumes, as Firefox does in the samples without them"
+// sideFreshKeys are the h3-discovery features Firefox's side connections
+// change (capture.SideConnection): the first takes the host's session
+// ticket, so after the server's close Firefox races no TCP and dials a fresh
+// QUIC connection, and after the idle one more, neither resumed. Mimicry
+// opens no side connections, so it races TCP, which the fetch after the
+// close then takes, and resumes, as Firefox does in the samples without them.
+var sideFreshKeys = []string{
+	"transport /h3/after-goaway.so", "transport /h3/after-idle.so", "transport /done",
+	"TCP www.h3-a.test #2 goaway",
+	"connection 0-RTT", "connection 0-RTT packets", "connection resumed", "packets sends STREAM",
+	"HTTP/3 requests", "HTTP/3 /h3/after-goaway.so *", "HTTP/3 /h3/after-idle.so PRIORITY_UPDATE",
+}
+
+// sideGaps is skip, and sideFreshKeys' features too where a sample of p's
+// capture of sc has side connections to the page's host.
+func sideGaps(t *testing.T, p *profile.Spec, sc *server.Scenario, skip func(string) bool) func(string) bool {
+	t.Helper()
+
+	path, _, _ := capturePath(t, p, sc.Name, ".local-roots.pagetrace.json.gz")
+	if sc != server.H3Discovery || p.Browser != "firefox" || !exists(path) {
+		return skip
+	}
+
+	pages, err := capture.LoadPages(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	host := h3Steps(sc)[0].Host
+	if !slices.ContainsFunc(pages, func(page *capture.Page) bool {
+		return capture.HasSideConnection(p, page, host)
+	}) {
+		return skip
+	}
+
+	return func(key string) bool {
+		if slices.ContainsFunc(sideFreshKeys, func(k string) bool {
+			return gaprule.Match(k, key)
+		}) {
+			t.Logf("known gap (Firefox's side connections): %s", key)
+
+			return true
+		}
+
+		return skip(key)
+	}
+}
 
 // firefoxFont is Firefox's FontFace gap (h3Gaps), on macOS, Windows and Linux.
 const firefoxFont = "FontFace loads are no request kind of mimicry's (the kinds test skips them too): its Font kind is a stylesheet's @font-face load, which Firefox sends with accept-encoding identity"

@@ -228,8 +228,6 @@ func run() (retErr error) {
 
 		defer func() { retErr = joinLockError(r, retErr) }()
 
-		// Only realcheck needs the browsers' machines; without it a run
-		// derives and tests beside another run's captures.
 		if cfg.realcheck && !cfg.deriveOnly {
 			if err := r.lockWindows(ctx); err != nil {
 				return err
@@ -238,6 +236,8 @@ func run() (retErr error) {
 			defer func() { _ = r.unlockWindows(ctx) }()
 			defer r.cleanWindows(ctx)
 			defer r.cleanMacs(ctx)
+		} else {
+			r.cleanLeftovers(ctx)
 		}
 
 		if err := r.checkCaptured(); err != nil {
@@ -348,6 +348,22 @@ func (r *refreshRun) captureFailures() []string {
 	}
 
 	return out
+}
+
+// cleanLeftovers removes what a killed capture left on the run's machines,
+// for a resumed run that uses none of them (only realcheck does): it holds
+// the refresh locks just for that, and leaves a machine another refresh is
+// using to that one, so the run derives and tests beside it.
+func (r *refreshRun) cleanLeftovers(ctx context.Context) {
+	if err := r.lockWindows(ctx); err != nil {
+		log.Printf("not cleaning up what the capture may have left: %v", err)
+
+		return
+	}
+
+	r.cleanMacs(ctx)
+	r.cleanWindows(ctx)
+	_ = r.unlockWindows(ctx)
 }
 
 // checkCaptured refuses -resume when any target's capture is incomplete:

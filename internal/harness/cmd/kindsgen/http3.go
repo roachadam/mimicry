@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
@@ -87,6 +88,9 @@ type h3Request struct {
 	names         []string
 	fields        []profile.Header
 	priority      string
+	// side: Firefox opened side connections to its host in the sample
+	// (capture.SideConnection).
+	side bool
 }
 
 // deriveH3 derives http3.headers, http3.high, http3.low and the h3-only
@@ -248,7 +252,7 @@ func h3Headers(p *profile.Spec, reqs []h3Request) (*profile.H3Headers, error) {
 			continue
 		}
 
-		if _, ok := gaps.Lookup(q.at); !ok {
+		if _, ok := gaps.Lookup(q.at); !ok || !q.side {
 			why := fmt.Sprintf("alt-used sent by some requests of %s only", q.kind)
 
 			errs = append(errs, fmt.Errorf("%s: %s\n  %s", q.at, why, gaprule.PinLine(q.at, why)))
@@ -455,6 +459,7 @@ func h3Requests(dir string, p *profile.Spec) ([]h3Request, error) {
 						kind:          kind,
 						method:        r.Method,
 						fetchPriority: steps[r.Path].Priority,
+						side:          capture.HasSideConnection(p, page, c.Host),
 					}
 					for _, f := range r.Section.Fields {
 						switch {

@@ -146,7 +146,7 @@ func TestConnectionMatchesBrowserTrace(t *testing.T) {
 						continue
 					}
 
-					if gap == "" {
+					if gap == "" || inc > 4<<20 {
 						t.Errorf("%s credit increment %d, outside the browser's %d..%d (± one frame)", where, inc, low[where], high[where])
 					} else {
 						t.Logf("known gap: %s credit increment %d, outside the browser's %d..%d: %s", where, inc, low[where], high[where], gap)
