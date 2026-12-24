@@ -1,0 +1,275 @@
+[
+  [
+    {
+      "kind": "connect",
+      "conn": 23,
+      "status": 407,
+      "target": "www.ws-a.test:38707",
+      "lines": [
+        "CONNECT www.ws-a.test:38707 HTTP/1.1",
+        "Host: www.ws-a.test:38707",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 26,
+      "status": 407,
+      "target": "www.ws-a.test:38707",
+      "lines": [
+        "CONNECT www.ws-a.test:38707 HTTP/1.1",
+        "Host: www.ws-a.test:38707",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 26,
+      "status": 200,
+      "target": "www.ws-a.test:38707",
+      "lines": [
+        "CONNECT www.ws-a.test:38707 HTTP/1.1",
+        "Host: www.ws-a.test:38707",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 28,
+      "status": 200,
+      "target": "h1.ws-a.test:38707",
+      "lines": [
+        "CONNECT h1.ws-a.test:38707 HTTP/1.1",
+        "Host: h1.ws-a.test:38707",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 29,
+      "status": 200,
+      "target": "h1.ws-a.test:38707",
+      "lines": [
+        "CONNECT h1.ws-a.test:38707 HTTP/1.1",
+        "Host: h1.ws-a.test:38707",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 35,
+      "status": 200,
+      "target": "h1.ws-a.test:38707",
+      "lines": [
+        "CONNECT h1.ws-a.test:38707 HTTP/1.1",
+        "Host: h1.ws-a.test:38707",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 40,
+      "status": 200,
+      "target": "www.ws-a.test:43601",
+      "lines": [
+        "CONNECT www.ws-a.test:43601 HTTP/1.1",
+        "Host: www.ws-a.test:43601",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 23,
+      "status": 407,
+      "target": "www.ws-a.test:43965",
+      "lines": [
+        "CONNECT www.ws-a.test:43965 HTTP/1.1",
+        "Host: www.ws-a.test:43965",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 26,
+      "status": 407,
+      "target": "www.ws-a.test:43965",
+      "lines": [
+        "CONNECT www.ws-a.test:43965 HTTP/1.1",
+        "Host: www.ws-a.test:43965",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 26,
+      "status": 200,
+      "target": "www.ws-a.test:43965",
+      "lines": [
+        "CONNECT www.ws-a.test:43965 HTTP/1.1",
+        "Host: www.ws-a.test:43965",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 28,
+      "status": 200,
+      "target": "h1.ws-a.test:43965",
+      "lines": [
+        "CONNECT h1.ws-a.test:43965 HTTP/1.1",
+        "Host: h1.ws-a.test:43965",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 29,
+      "status": 200,
+      "target": "h1.ws-a.test:43965",
+      "lines": [
+        "CONNECT h1.ws-a.test:43965 HTTP/1.1",
+        "Host: h1.ws-a.test:43965",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 35,
+      "status": 200,
+      "target": "h1.ws-a.test:43965",
+      "lines": [
+        "CONNECT h1.ws-a.test:43965 HTTP/1.1",
+        "Host: h1.ws-a.test:43965",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 40,
+      "status": 200,
+      "target": "www.ws-a.test:37169",
+      "lines": [
+        "CONNECT www.ws-a.test:37169 HTTP/1.1",
+        "Host: www.ws-a.test:37169",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    }
+  ],
+  [
+    {
+      "kind": "connect",
+      "conn": 23,
+      "status": 407,
+      "target": "www.ws-a.test:36205",
+      "lines": [
+        "CONNECT www.ws-a.test:36205 HTTP/1.1",
+        "Host: www.ws-a.test:36205",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 26,
+      "status": 407,
+      "target": "www.ws-a.test:36205",
+      "lines": [
+        "CONNECT www.ws-a.test:36205 HTTP/1.1",
+        "Host: www.ws-a.test:36205",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 26,
+      "status": 200,
+      "target": "www.ws-a.test:36205",
+      "lines": [
+        "CONNECT www.ws-a.test:36205 HTTP/1.1",
+        "Host: www.ws-a.test:36205",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 28,
+      "status": 200,
+      "target": "h1.ws-a.test:36205",
+      "lines": [
+        "CONNECT h1.ws-a.test:36205 HTTP/1.1",
+        "Host: h1.ws-a.test:36205",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 29,
+      "status": 200,
+      "target": "h1.ws-a.test:36205",
+      "lines": [
+        "CONNECT h1.ws-a.test:36205 HTTP/1.1",
+        "Host: h1.ws-a.test:36205",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 35,
+      "status": 200,
+      "target": "h1.ws-a.test:36205",
+      "lines": [
+        "CONNECT h1.ws-a.test:36205 HTTP/1.1",
+        "Host: h1.ws-a.test:36205",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    },
+    {
+      "kind": "connect",
+      "conn": 40,
+      "status": 200,
+      "target": "www.ws-a.test:43199",
+      "lines": [
+        "CONNECT www.ws-a.test:43199 HTTP/1.1",
+        "Host: www.ws-a.test:43199",
+        "Proxy-Connection: keep-alive",
+        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "Proxy-Authorization: Basic bWltaWNyeTpjYXB0dXJl"
+      ]
+    }
+  ]
+]

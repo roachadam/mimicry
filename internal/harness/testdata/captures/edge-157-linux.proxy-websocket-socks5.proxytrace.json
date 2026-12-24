@@ -1,0 +1,92 @@
+[
+  [
+    {
+      "kind": "socks5",
+      "conn": 23,
+      "target": "www.ws-a.test:42985",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e74657374a7e9"
+    },
+    {
+      "kind": "socks5",
+      "conn": 27,
+      "target": "h1.ws-a.test:42985",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374a7e9"
+    },
+    {
+      "kind": "socks5",
+      "conn": 28,
+      "target": "h1.ws-a.test:42985",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374a7e9"
+    },
+    {
+      "kind": "socks5",
+      "conn": 33,
+      "target": "h1.ws-a.test:42985",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374a7e9"
+    }
+  ],
+  [
+    {
+      "kind": "socks5",
+      "conn": 23,
+      "target": "www.ws-a.test:44795",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e74657374aefb"
+    },
+    {
+      "kind": "socks5",
+      "conn": 27,
+      "target": "h1.ws-a.test:44795",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374aefb"
+    },
+    {
+      "kind": "socks5",
+      "conn": 28,
+      "target": "h1.ws-a.test:44795",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374aefb"
+    },
+    {
+      "kind": "socks5",
+      "conn": 33,
+      "target": "h1.ws-a.test:44795",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e74657374aefb"
+    }
+  ],
+  [
+    {
+      "kind": "socks5",
+      "conn": 23,
+      "target": "www.ws-a.test:36239",
+      "greeting": "050100",
+      "request": "050100030d7777772e77732d612e746573748d8f"
+    },
+    {
+      "kind": "socks5",
+      "conn": 27,
+      "target": "h1.ws-a.test:36239",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e746573748d8f"
+    },
+    {
+      "kind": "socks5",
+      "conn": 28,
+      "target": "h1.ws-a.test:36239",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e746573748d8f"
+    },
+    {
+      "kind": "socks5",
+      "conn": 33,
+      "target": "h1.ws-a.test:36239",
+      "greeting": "050100",
+      "request": "050100030c68312e77732d612e746573748d8f"
+    }
+  ]
+]

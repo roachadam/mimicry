@@ -60,6 +60,13 @@ func EdgeMacOS() profile.Profile {
 	return load("edge-159-macos")
 }
 
+// EdgeLinux returns the newest edge profile on linux, now edge-157-linux (edge 157 on linux).
+// It moves to each new version as that version is added; use a
+// versioned accessor where a version must stay fixed.
+func EdgeLinux() profile.Profile {
+	return load("edge-157-linux")
+}
+
 // EdgeWindows returns the newest edge profile on windows, now edge-159-windows (edge 159 on windows).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
@@ -219,6 +226,11 @@ func Chrome159Windows() profile.Profile {
 	return load("chrome-159-windows")
 }
 
+// Edge157Linux returns the edge-157-linux profile (edge 157 on linux).
+func Edge157Linux() profile.Profile {
+	return load("edge-157-linux")
+}
+
 // Edge157MacOS returns the edge-157-macos profile (edge 157 on macos).
 func Edge157MacOS() profile.Profile {
 	return load("edge-157-macos")
@@ -322,6 +334,7 @@ var names = []string{
 	"chrome-159-linux",
 	"chrome-159-macos",
 	"chrome-159-windows",
+	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
 	"edge-158-macos",
@@ -363,6 +376,7 @@ var supported = []string{
 	"chrome-159-linux",
 	"chrome-159-macos",
 	"chrome-159-windows",
+	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
 	"edge-158-macos",
