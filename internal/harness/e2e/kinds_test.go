@@ -20,6 +20,7 @@ import (
 	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/clientcert"
+	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -253,6 +254,21 @@ var firefoxPartitionGaps = map[string]string{
 	"xhr.ss":          "mimicry with script.ss, browser with script-cors.ss",
 }
 
+// partitionGapsOf are source's partitionGaps, and whether they show in only
+// some samples. Firefox on Windows and Linux from 160 on may show Firefox's
+// in any sample, or in none.
+func partitionGapsOf(source string) (gaps map[string]string, inSome bool) {
+	if gaps, ok := partitionGaps[source]; ok {
+		return gaps, partitionGapsInSome[source]
+	}
+
+	if gaprule.Match("firefox-*-windows", source) || gaprule.Match("firefox-*-linux", source) {
+		return firefoxPartitionGaps, true
+	}
+
+	return nil, false
+}
+
 // firefox159WindowsPartitionGaps are Firefox 159 on Windows': Firefox's,
 // and in its one kinds sample the cross-site credential-less requests on
 // the connection font-css.cs opened, where mimicry puts them with
@@ -275,7 +291,7 @@ func checkConnections(t *testing.T, source string, got *capture.Page, want []*ca
 	t.Helper()
 
 	g := connGroups(got, labels)
-	known := partitionGaps[source]
+	known, inSome := partitionGapsOf(source)
 	seen := map[string]int{}
 
 	for i, page := range want {
@@ -303,10 +319,10 @@ func checkConnections(t *testing.T, source string, got *capture.Page, want []*ca
 		k, isKnown := known[l]
 
 		switch {
-		case !isKnown:
+		case !isKnown || partitionGaps[source] == nil:
 		case seen[l] == 0:
 			t.Errorf("connections: %s: known gap %q no longer seen", l, k)
-		case seen[l] < len(want) && !partitionGapsInSome[source]:
+		case seen[l] < len(want) && !inSome:
 			t.Errorf("connections: %s: known gap %q seen in %d of %d samples, listed for every sample", l, k, seen[l], len(want))
 		}
 	}

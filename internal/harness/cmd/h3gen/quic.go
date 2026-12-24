@@ -584,9 +584,9 @@ func connectionIDs(s *captureSet, e *collector) (int, string, int) {
 }
 
 // newConnectionIDs is how many NEW_CONNECTION_ID frames every completed
-// connection sent: sequence numbers from 1, SCID-long, retiring none. A
-// pinned connection ("newConnectionIDs") may send fewer: one that closed
-// before the last of them.
+// connection sent: sequence numbers from 1, SCID-long, retiring none. One
+// of Firefox's side connections (capture.SideConnection) or a pinned one
+// ("newConnectionIDs") may send fewer: closed before the last of them.
 func newConnectionIDs(s *captureSet, scid int, e *collector) int {
 	count := -1
 	for _, c := range s.done() {
@@ -612,13 +612,13 @@ func newConnectionIDs(s *captureSet, scid int, e *collector) int {
 			}
 		}
 
-		if count == -1 {
+		if count == -1 && !c.side {
 			count = len(seqs)
 		}
 
 		if len(seqs) > count {
 			e.add(c, "%d NEW_CONNECTION_IDs, another connection %d", len(seqs), count)
-		} else if len(seqs) < count && !s.gap(c, "newConnectionIDs") {
+		} else if len(seqs) < count && !c.side && !s.gap(c, "newConnectionIDs") {
 			e.addPin(c, "newConnectionIDs", "%d NEW_CONNECTION_IDs, another connection %d", len(seqs), count)
 		}
 	}

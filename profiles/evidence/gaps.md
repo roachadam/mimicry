@@ -502,19 +502,18 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **To close**: Not planned (same amendment).
 - **Firefox's short-lived QUIC side connections**
   - **Browsers**: Firefox, macOS, Windows and Linux.
-  - **What differs**: Firefox intermittently opens QUIC connections beside the page's that carry no
-    request and closes each 1–5 ms after its handshake, H3_NO_ERROR: Firefox 158 on Windows in 2 of
-    its 36 HTTP/3 page samples (`h3-broken`, `h3-download`, one per request: 14 and 7); Firefox
-    159 in 3 of 6 macOS and 4 of 6 Windows `h3-discovery`/`h3-page` samples with locally trusted
-    roots (8–20 per sample, about 300 ms apart), after which later connections to the host in the
-    sample resume nothing and carry no token, and the server's close in `h3-discovery` got no TCP
-    race; on Linux in about half of the `h3-*` samples (15 per sample) and in every
-    `h3-streams-blocked` sample (6, each within 4 ms of a fetch), and in those samples no GET or
-    HEAD went in 0-RTT and the resumed attempt after the server's close ended silently; mimicry
-    opens none; trigger unknown.
-  - **Detection**: Low.
-  - **To close**: More samples to find when (h3gen's `sampleGaps`, kindsgen's `h3AltUsedGaps`,
-    `h3EdgeGaps`).
+  - **What differs**: Firefox opens QUIC connections beside the page's that carry no request, about
+    one per request, and closes each 1–13 ms after opening it, H3_NO_ERROR: 158 on Windows in 2 of
+    its 36 HTTP/3 page samples, 159 in about half of its `h3-*` samples on every platform, 160 to
+    162 in every `h3-discovery` and `h3-page` sample (8–21 per sample). The first takes the host's
+    session, so later connections to it in the sample resume nothing and carry no token, no GET or
+    HEAD goes in 0-RTT, and the server's close gets no TCP race and a fresh QUIC connection whose
+    request has no `alt-used`; mimicry opens none, so it resumes and races as Firefox does without
+    them (`raceAfterGoaway` is kept from the last samples without any); trigger unknown.
+  - **Detection**: Low to medium: a server that counts connections sees none from mimicry, though
+    Firefox 160 and later opened them in every sample.
+  - **To close**: Find the trigger (the harness's `capture.SideConnection` leaves them out of the
+    generators and tests; kindsgen's `h3AltUsedGapRules`, the e2e `h3GapRules`).
 - **Firefox on Windows's resumed attempt**
   - **Browsers**: Firefox on Windows.
   - **What differs**: After the server's close, its resumed attempt first probed 1.7–1.9 s after its

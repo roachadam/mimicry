@@ -151,7 +151,10 @@ func spinBit(s *captureSet) string {
 
 // tokens: a connection carries a token when an earlier one in its sample
 // went to the same host and received one; the first never does. A
-// browser none of whose connections carries one does not use them.
+// browser none of whose connections carries one does not use them. After
+// the first of Firefox's side connections to a host (capture.SideConnection), which
+// takes the session ticket and the token, later connections to it in the
+// sample start fresh, without either: not measured.
 func tokens(s *captureSet, e *collector) bool {
 	used := false
 	for _, c := range s.conns {
@@ -169,7 +172,7 @@ func tokens(s *captureSet, e *collector) bool {
 		switch got := token(c) > 0; {
 		case got && !earlier:
 			e.add(c, "a token, but no earlier connection to %s received one", c.c.Host)
-		case !got && earlier && !s.gap(c, "tokens"):
+		case !got && earlier && !afterSide(s, c) && !s.gap(c, "tokens"):
 			e.addPin(c, "tokens", "no token, though an earlier connection to %s received one", c.c.Host)
 		}
 	}
@@ -185,6 +188,14 @@ func token(c *conn) int {
 	}
 
 	return 0
+}
+
+// afterSide reports whether one of Firefox's side connections went to c's
+// host earlier in its sample.
+func afterSide(s *captureSet, c *conn) bool {
+	return slices.ContainsFunc(s.conns, func(o *conn) bool {
+		return o.side && o.page == c.page && o.c.Host == c.c.Host && o.c.Millis < c.c.Millis
+	})
 }
 
 // earlierToken reports whether a completed connection of c's sample to

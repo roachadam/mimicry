@@ -5,6 +5,7 @@ import (
 	"maps"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,7 +47,7 @@ func TestRegenerateReproducesProfiles(t *testing.T) {
 // A new version that shows none of the layout-priority noise passes the
 // priority rules; only the Maximum matters for them.
 func TestNoiseGapRulesAllowZero(t *testing.T) {
-	set := gaprule.New(nil, h3PriorityGapRules)
+	set := gaprule.New(nil, slices.Concat(h3PriorityGapRules, h3AltUsedGapRules))
 	if errs := set.Violations([]string{"firefox-160-macos", "firefox-160-linux", "firefox-160-windows", "brave-160-windows"}); len(errs) > 0 {
 		t.Fatalf("zero priority gaps produced violations: %v", errs)
 	}
@@ -64,13 +65,16 @@ func TestRegenerateReportsAllRefusals(t *testing.T) {
 
 	savedRules := h3PriorityGapRules
 	savedAlt := maps.Clone(h3AltUsedGaps)
+	savedAltRules := h3AltUsedGapRules
 
 	t.Cleanup(func() {
 		h3PriorityGapRules = savedRules
 		h3AltUsedGaps = savedAlt
+		h3AltUsedGapRules = savedAltRules
 	})
 
 	h3PriorityGapRules = nil
+	h3AltUsedGapRules = nil
 
 	for k := range h3AltUsedGaps {
 		if strings.HasPrefix(k, name+".") {

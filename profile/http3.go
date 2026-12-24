@@ -38,9 +38,18 @@ type HTTP3 struct {
 	// QPACK is how field sections are encoded.
 	QPACK QPACK `json:"qpack"`
 	// PriorityUpdate sends a PRIORITY_UPDATE frame (RFC 9218) on the
-	// control stream before each request carrying a priority header, in
-	// the same packet (Chrome).
-	PriorityUpdate bool `json:"priorityUpdate,omitempty"`
+	// control stream for each request carrying a priority header, in the
+	// same packet: before the request's HEADERS (Chrome), or after them
+	// with PriorityUpdateAfterHeaders (Firefox).
+	PriorityUpdate             bool `json:"priorityUpdate,omitempty"`
+	PriorityUpdateAfterHeaders bool `json:"priorityUpdateAfterHeaders,omitempty"`
+	// PriorityUpdateCompact writes the frame's value without the header's
+	// space after a comma: "u=0,i" for the header "u=0, i" (Firefox).
+	PriorityUpdateCompact bool `json:"priorityUpdateCompact,omitempty"`
+	// PriorityUpdateEarly is the value of the PRIORITY_UPDATE sent for a
+	// 0-RTT request that carries no priority header (Firefox: "u=4").
+	// Empty: such a request gets none.
+	PriorityUpdateEarly string `json:"priorityUpdateEarly,omitempty"`
 	// CloseOnGoAway closes the connection (CONNECTION_CLOSE, H3_NO_ERROR)
 	// as soon as the server's GOAWAY has arrived and no request on it is
 	// open (Safari); otherwise it stays open until the server closes it or

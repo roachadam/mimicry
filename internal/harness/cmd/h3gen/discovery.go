@@ -24,7 +24,9 @@ type sent struct {
 
 // discovery derives when the browser moves an origin to HTTP/3, from the
 // h3-discovery samples where QUIC completed: the switch rule, GOAWAY on
-// replaced HTTP/2 connections, and what it dials after a QUIC GOAWAY.
+// replaced HTTP/2 connections, and what it dials after a QUIC GOAWAY. A
+// sample with Firefox's side connections (capture.SideConnection) does not
+// show the last: they leave no session to resume, and no TCP races.
 func discovery(s *captureSet, e *collector) profile.Discovery {
 	var out profile.Discovery
 	if len(s.discovery) == 0 {
@@ -45,7 +47,7 @@ func discovery(s *captureSet, e *collector) profile.Discovery {
 		delays   []int
 	)
 
-	raced, alone := 0, []string{}
+	raced, alone, unmeasured := 0, []string{}, 0
 	goAways, replaced := 0, 0
 
 	for _, dp := range s.discovery {
@@ -83,6 +85,8 @@ func discovery(s *captureSet, e *collector) profile.Discovery {
 
 				delays = append(delays, int(quic-tcp))
 
+			case capture.HasSideConnection(s.p, page, q.Host):
+				unmeasured++
 			case s.pinned(dp.at + ", " + q.Host + ": raceAfterGoAway"):
 			default:
 				alone = append(alone, dp.at+", "+q.Host)
@@ -114,6 +118,12 @@ func discovery(s *captureSet, e *collector) profile.Discovery {
 	case raced > 0:
 		out.RaceAfterGoAway = true
 		out.RaceDelayMillis = span(delays)
+
+	case len(alone) == 0 && unmeasured > 0 && s.p.HTTP3 != nil:
+		// Side connections in every sample: the rule stays the one the
+		// profile started from.
+		out.RaceAfterGoAway = s.p.HTTP3.Discovery.RaceAfterGoAway
+		out.RaceDelayMillis = s.p.HTTP3.Discovery.RaceDelayMillis
 	}
 
 	return out

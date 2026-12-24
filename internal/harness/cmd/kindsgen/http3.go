@@ -3,10 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
@@ -54,13 +56,24 @@ var h3PriorityGapRules = func() []gaprule.Rule {
 // differs from their kind's for a reason the profile does not model; the
 // alt-used rule leaves them out. Inheriting profiles take the pin too. A pin
 // of a capture read whose request never matches is an error.
-var h3AltUsedGaps = map[string]string{
-	"firefox-159-macos.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 11, /h3/after-goaway.so":   "in the samples with Firefox's burst of side connections (h3gen's sampleGaps, firefox-159-macos.h3-discovery.local-roots: sample 1, QUIC connection 3: tokens) Firefox raced no TCP after the server's close, and this fetch went on a fresh QUIC connection without alt-used; in sample 3, without the burst, and in all of firefox-158-macos's, it went on the raced TCP connection",
-	"firefox-159-macos.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 11, /h3/after-goaway.so":   "as sample 1",
-	"firefox-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 1, QUIC connection 10, /h3/after-goaway.so": "as firefox-159-macos's: in the burst's samples, a fresh QUIC connection without alt-used, no TCP race",
-	"firefox-159-windows.h3-discovery.local-roots.pagetrace.json.gz: sample 3, QUIC connection 11, /h3/after-goaway.so": "as sample 1",
-	"firefox-159-linux.h3-discovery.local-roots.pagetrace.json.gz: sample 2, QUIC connection 9, /h3/after-goaway.so":    "as firefox-159-macos's: in the burst's sample, a fresh QUIC connection without alt-used, no TCP race; samples 1 and 3 raced TCP",
-}
+var h3AltUsedGaps = map[string]string{}
+
+// h3AltUsedGapRules are the recurring h3AltUsedGaps pins, independent of the
+// browser version: the fetch after the server's close on Firefox.
+var h3AltUsedGapRules = func() []gaprule.Rule {
+	out := make([]gaprule.Rule, 0, 3)
+
+	for _, platform := range []string{"macos", "windows", "linux"} {
+		out = append(out, gaprule.Rule{
+			Profile: "firefox-*-" + platform,
+			Pattern: "firefox-*-" + platform + ".h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/after-goaway.so",
+			Why:     "in the samples where Firefox opens side connections (capture.SideConnection) it races no TCP after the server's close, and this fetch goes on a fresh QUIC connection without alt-used; in those without, on the raced TCP connection",
+			Max:     3,
+		})
+	}
+
+	return out
+}()
 
 // h3Request is one HTTP/3 request of the h3 captures. priority is "" when
 // the header is absent.
@@ -75,6 +88,9 @@ type h3Request struct {
 	names         []string
 	fields        []profile.Header
 	priority      string
+	// side: Firefox opened side connections to its host in the sample
+	// (capture.SideConnection).
+	side bool
 }
 
 // deriveH3 derives http3.headers, http3.high, http3.low and the h3-only
@@ -214,7 +230,9 @@ func h3Headers(p *profile.Spec, reqs []h3Request) (*profile.H3Headers, error) {
 		return nil, errors.Join(errs...)
 	}
 
+	gaps := gaprule.New(h3AltUsedGaps, h3AltUsedGapRules)
 	files, pinned := map[string]bool{}, map[string]bool{}
+
 	for _, q := range reqs {
 		files[strings.SplitN(q.at, ":", 2)[0]] = true
 
@@ -230,12 +248,23 @@ func h3Headers(p *profile.Spec, reqs []h3Request) (*profile.H3Headers, error) {
 			continue
 		}
 
-		if !matches {
+		if matches {
+			continue
+		}
+
+		if _, ok := gaps.Lookup(q.at); !ok || !q.side {
 			why := fmt.Sprintf("alt-used sent by some requests of %s only", q.kind)
 
 			errs = append(errs, fmt.Errorf("%s: %s\n  %s", q.at, why, gaprule.PinLine(q.at, why)))
 		}
 	}
+
+	sources := map[string]bool{}
+	for file := range files {
+		sources[strings.SplitN(file, ".", 2)[0]] = true
+	}
+
+	errs = append(errs, gaps.Violations(slices.Sorted(maps.Keys(sources)))...)
 
 	for at := range h3AltUsedGaps {
 		if files[strings.SplitN(at, ":", 2)[0]] && !pinned[at] {
@@ -430,6 +459,7 @@ func h3Requests(dir string, p *profile.Spec) ([]h3Request, error) {
 						kind:          kind,
 						method:        r.Method,
 						fetchPriority: steps[r.Path].Priority,
+						side:          capture.HasSideConnection(p, page, c.Host),
 					}
 					for _, f := range r.Section.Fields {
 						switch {
