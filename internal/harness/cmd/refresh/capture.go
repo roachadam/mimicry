@@ -173,6 +173,17 @@ const (
 	failOther                     = "other"
 )
 
+// validCaptureCategory reports whether category is one of the persisted
+// capture categories (or other).
+func validCaptureCategory(category string) bool {
+	switch category {
+	case failCaptureLockLost, failCaptureMachineUnreachable, failCaptureBrowserNotStarted, failCaptureScenarioIncomplete, failCaptureVersionDrift, failOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // classifyCaptureError maps a raw capture error to a fixed safe category.
 func classifyCaptureError(err error, r *refreshRun) string {
 	if r != nil && r.lockError() != nil {

@@ -506,6 +506,12 @@ func loadRun(dir string) (*refreshRun, error) {
 		return nil, fmt.Errorf("%s: %w", dir, err)
 	}
 
+	for _, p := range r.Plans {
+		if p.CaptureCategory != "" && !validCaptureCategory(p.CaptureCategory) {
+			p.CaptureCategory = failOther
+		}
+	}
+
 	return &r, nil
 }
 

@@ -25,12 +25,78 @@ var generatorRulePatterns = []*regexp.Regexp{
 	regexp.MustCompile(`rule "([^"]+)"`),
 }
 
-// generatorRuleName extracts a safe rule name from a generator's raw
-// refusal, or "" when it names none it can safely report.
+// knownGeneratorRuleNames are the generators' rule list names.
+var knownGeneratorRuleNames = map[string]bool{
+	"sampleGaps":         true,
+	"localSampleGaps":    true,
+	"echGaps":            true,
+	"headersGaps":        true,
+	"downlinkGaps":       true,
+	"h3PriorityGaps":     true,
+	"h3AltUsedGaps":      true,
+	"sampleGapRules":     true,
+	"echGapRules":        true,
+	"downlinkGapRules":   true,
+	"h3PriorityGapRules": true,
+	"h3AltUsedGapRules":  true,
+}
+
+var generatorRuleKey = regexp.MustCompile(`^(?:chrome|firefox|edge|brave|safari)-(?:[0-9]+|\*)-(?:macos|windows|linux|ios|\*)\.[a-z0-9]+(?:-[a-z0-9*]+)*(?:\.[A-Za-z0-9_.-]+)*$`)
+
+// knownGeneratorRuleList is knownGeneratorRuleNames ordered longest first.
+var knownGeneratorRuleList = []string{
+	"h3PriorityGapRules",
+	"h3AltUsedGapRules",
+	"downlinkGapRules",
+	"localSampleGaps",
+	"sampleGapRules",
+	"echGapRules",
+	"sampleGaps",
+	"headersGaps",
+	"echGaps",
+	"downlinkGaps",
+	"h3PriorityGaps",
+	"h3AltUsedGaps",
+}
+
+// validGeneratorRule accepts a known rule list name or a safe key whose
+// profile and scenario use the generators' naming.
+func validGeneratorRule(rule string) bool {
+	return knownGeneratorRuleNames[rule] || generatorRuleKey.MatchString(rule)
+}
+
+// normalizeGeneratorRule returns the safe rule name to report for a
+// candidate key, or "" if it is not accepted.
+func normalizeGeneratorRule(candidate string) string {
+	if knownGeneratorRuleNames[candidate] {
+		return candidate
+	}
+
+	if i := strings.Index(candidate, ":"); i >= 0 {
+		candidate = candidate[:i]
+	}
+
+	if validGeneratorRule(candidate) {
+		return candidate
+	}
+
+	return ""
+}
+
+// generatorRuleName extracts an accepted, safe rule name from a generator's
+// raw refusal, or "" when it names none it can safely report.
 func generatorRuleName(raw string) string {
 	for _, re := range generatorRulePatterns {
-		if m := re.FindStringSubmatch(raw); len(m) > 1 && safeIdentifier.MatchString(m[1]) {
-			return m[1]
+		if m := re.FindStringSubmatch(raw); len(m) > 1 {
+			if rule := normalizeGeneratorRule(m[1]); rule != "" {
+				return rule
+			}
+		}
+	}
+
+	for _, name := range knownGeneratorRuleList {
+		if strings.Contains(raw, name) {
+			return name
 		}
 	}
 

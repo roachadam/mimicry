@@ -21,6 +21,10 @@ type allowedFiles struct {
 func (a allowedFiles) allow(path string) bool {
 	path = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(path)), "./")
 
+	if a.underStaging(path) {
+		return false
+	}
+
 	if a.exact[path] {
 		return true
 	}
@@ -34,9 +38,82 @@ func (a allowedFiles) allow(path string) bool {
 	return false
 }
 
+// underStaging reports whether the repository-relative path lies under the
+// run's staging directory, which is never committed.
+func (a allowedFiles) underStaging(path string) bool {
+	if a.staging == "" {
+		return false
+	}
+
+	if a.repoRoot != "" {
+		abs := filepath.Join(a.repoRoot, filepath.FromSlash(path))
+		if pathWithinDir(abs, a.staging) {
+			return true
+		}
+
+		if rel, err := filepath.Rel(a.repoRoot, a.staging); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+			rel = filepath.ToSlash(rel)
+			if path == rel || strings.HasPrefix(path, rel+"/") {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func pathWithinDir(path, dir string) bool {
+	if dir == "" {
+		return false
+	}
+
+	p, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+
+	rel, err := filepath.Rel(d, p)
+
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// findRepoRoot walks up from the working directory to a .git entry.
+func findRepoRoot() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir
+		}
+
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+
+		dir = parent
+	}
+}
+
 func (r *refreshRun) allowedRunFiles(outcomes []*outcome) allowedFiles {
+	root := findRepoRoot()
+	staging := ""
+	if r.Dir != "" {
+		staging, _ = filepath.Abs(r.Dir)
+	}
+
 	a := allowedFiles{
-		exact: map[string]bool{},
+		exact:    map[string]bool{},
+		repoRoot: root,
+		staging:  staging,
 	}
 
 	for _, o := range outcomes {
@@ -227,7 +304,12 @@ func (r *refreshRun) prBody(outcomes []*outcome, needsLook bool) string {
 			}
 
 			if f.rule != "" {
-				fmt.Fprintf(&b, "  - Rule: `%s`\n", f.rule)
+				rule := f.rule
+				if !validGeneratorRule(rule) {
+					rule = failOther
+				}
+
+				fmt.Fprintf(&b, "  - Rule: `%s`\n", rule)
 			}
 
 			if tests := safeNames(f.tests); len(tests) > 0 {

@@ -532,7 +532,9 @@ redirects", even restarted): take them again as single-sample runs and join the 
    by hand.
 
 `-capture-only` stops after step 2 and `-derive-only` after step 3. Nothing
-in the repository changes before step 4. `-scenarios name:samples,...`
+in the repository changes before step 4. `-staging` may not be inside
+`testdata`, `profiles` or `reports`; with `-pr`, no path under the staging
+directory is ever committed. `-scenarios name:samples,...`
 replaces the mode's scenario set, to try the tool on one scenario, or, with
 `-capture-only`, to add one scenario to existing profiles.
 `-app browser=path` runs another build on every machine of the run
@@ -559,9 +561,11 @@ sample counts, durations, strict test names, profile field paths with old
 and new values, and realcheck counts. Failures use fixed categories (for
 capture: lock lost, machine unreachable, browser did not start, scenario
 incomplete, version drift; generator names the generator and a safe rule
-name; tests list safe test names; realcheck gives counts; otherwise
-other), and the PR points to refresh.log in the run's staging directory by
-stamp. Raw errors, command and test or realcheck output stay on the local
+name (a known rule-list name or the generators' profile/scenario key
+naming, otherwise other); tests list safe test names; realcheck gives
+counts; otherwise other), and the PR points to refresh.log in the run's
+staging directory by stamp. A persisted capture category is checked against
+those constants when plan.json is loaded. Raw errors, command and test or realcheck output stay on the local
 terminal and in staging logs. The typed report is the only committed one
 and names report-local.md in the run's staging directory, where the full
 detail (commands, output paths, excerpts, driver columns and raw

@@ -272,8 +272,12 @@ func TestFailureCategories(t *testing.T) {
 		raw  string
 		want string
 	}{
-		{`gap rule "tls.foo" matched too few`, "tls.foo"},
-		{`pin: "kinds.foo": "why",`, "kinds.foo"},
+		{`gap rule "chrome-159-macos.h3-page.local-roots: sample 1" matched too few`, "chrome-159-macos.h3-page.local-roots"},
+		{`pin: "firefox-*-macos.ech.pagetrace.json.gz: sample *, connection *": "why",`, "firefox-*-macos.ech.pagetrace.json.gz"},
+		{`sampleGaps pins "chrome-159-macos.h3-page: sample *", which no longer appears`, "chrome-159-macos.h3-page"},
+		{`sampleGaps pins "firefox-159-linux.h3-broken.local-roots: sample 2: keepAlive"`, "firefox-159-linux.h3-broken.local-roots"},
+		{`gap rule "tls.foo"`, ""},
+		{`pin: "kinds.foo": "why",`, ""},
 		{`bad name with spaces "no rule"`, ""},
 	} {
 		if got := generatorRuleName(tc.raw); got != tc.want {
@@ -293,7 +297,8 @@ func TestFailureCategories(t *testing.T) {
 		},
 		rep: &report{plan: &plan{Name: "chrome-157-macos"}},
 		failures: []failure{
-			{category: failGenerator, generator: "hellogen", rule: "tls.foo"},
+			{category: failGenerator, generator: "hellogen", rule: "chrome-159-macos.h3-page.local-roots"},
+			{category: failGenerator, generator: "h3gen", rule: "tls.foo"},
 			{category: failTests, tests: []string{"TestHTTP3", "bad name"}},
 			{category: failRealcheck, counts: realcheckCounts{ComparedEndpoints: 2, Fields: 4, Same: 3, Differ: 1}},
 		},
@@ -303,7 +308,9 @@ func TestFailureCategories(t *testing.T) {
 	for _, want := range []string{
 		"category `generator`",
 		"Generator: `hellogen`",
-		"Rule: `tls.foo`",
+		"Rule: `chrome-159-macos.h3-page.local-roots`",
+		"Generator: `h3gen`",
+		"Rule: `other`",
 		"category `tests`",
 		"Failing tests: TestHTTP3",
 		"category `realcheck`",
@@ -317,5 +324,95 @@ func TestFailureCategories(t *testing.T) {
 
 	if strings.Contains(body, "bad name") {
 		t.Errorf("unsafe test name entered PR body:\n%s", body)
+	}
+}
+
+// -pr excludes every path under the staging directory from allowedRunFiles.
+func TestAllowedRunFilesExcludesStaging(t *testing.T) {
+	root := findRepoRoot()
+	if root == "" {
+		t.Fatal("no repository root")
+	}
+
+	r := &refreshRun{
+		Dir:  filepath.Join(root, "profiles", "data"),
+		Mode: modeQuick,
+	}
+	p := &plan{
+		Name:      "chrome-157-macos",
+		Browser:   "chrome",
+		Platform:  platformMacOS,
+		Installed: "157.0.8103.39",
+		Target:    "chrome",
+	}
+	o := &outcome{
+		p:      p,
+		rep:    &report{installed: true},
+		report: "reports/refresh-chrome-157-macos-2026-12-25.md",
+	}
+
+	allowed := r.allowedRunFiles([]*outcome{o})
+	if allowed.allow("profiles/data/chrome-157-macos.json") {
+		t.Error("a profile under the staging directory was allowed")
+	}
+
+	if !allowed.allow("internal/harness/testdata/captures/chrome-157-macos.json") {
+		t.Error("a capture outside the staging directory was refused")
+	}
+}
+
+// -staging inside testdata, profiles or reports is refused.
+func TestStagingInsideInputsRefused(t *testing.T) {
+	t.Chdir("../..") // internal/harness
+
+	root := findRepoRoot()
+	for _, bad := range []string{
+		"testdata/staging",
+		"testdata",
+		"reports/staging",
+		"../../profiles/data/staging",
+		"../../profiles",
+		filepath.Join(root, "profiles", "staging"),
+	} {
+		if err := validateStagingDir(bad); err == nil {
+			t.Errorf("validateStagingDir(%q) = nil; want a refusal", bad)
+		}
+	}
+
+	for _, ok := range []string{".refresh", "staging", ".git/refresh"} {
+		if err := validateStagingDir(ok); err != nil {
+			t.Errorf("validateStagingDir(%q) returned %v; want allowed", ok, err)
+		}
+	}
+}
+
+// A persisted CaptureCategory that is not one of the constants becomes
+// other when plan.json is loaded.
+func TestLoadRunValidatesCaptureCategory(t *testing.T) {
+	r := &refreshRun{
+		Dir:   t.TempDir(),
+		Stamp: "stamp",
+		Mode:  modeQuick,
+		Plans: []*plan{
+			{Target: "chrome", Browser: "chrome", Platform: platformMacOS, CaptureErr: "x", CaptureCategory: failCaptureLockLost},
+			{Target: "firefox", Browser: "firefox", Platform: platformMacOS, CaptureErr: "y", CaptureCategory: "not-a-category"},
+		},
+	}
+
+	if err := r.save(); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := loadRun(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Plans[0].CaptureCategory != failCaptureLockLost {
+		t.Errorf("valid category became %q", got.Plans[0].CaptureCategory)
+	}
+
+	if got.Plans[1].CaptureCategory != failOther {
+		t.Errorf("unknown category became %q; want %q", got.Plans[1].CaptureCategory, failOther)
 	}
 }

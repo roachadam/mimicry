@@ -231,6 +231,10 @@ func execute(ctx context.Context, cancel context.CancelFunc, cfg config, browser
 		return errors.New("run refresh in internal/harness/")
 	}
 
+	if err := validateStagingDir(cfg.staging); err != nil {
+		return err
+	}
+
 	if cfg.pr {
 		if cfg.prClient == nil {
 			client, err := newGitHubPRClient(ctx)
@@ -347,6 +351,62 @@ func execute(ctx context.Context, cancel context.CancelFunc, cfg config, browser
 	}
 
 	return r.finish(ctx, cfg)
+}
+
+// validateStagingDir refuses a -staging directory inside the repository's
+// inputs or reports.
+func validateStagingDir(staging string) error {
+	if staging == "" {
+		return nil
+	}
+
+	abs, err := filepath.Abs(staging)
+	if err != nil {
+		return err
+	}
+
+	dirs := []struct {
+		name string
+		path string
+	}{
+		{"testdata", "testdata"},
+		{"profiles", "../../profiles"},
+		{"reports", "reports"},
+	}
+
+	if root := findRepoRoot(); root != "" {
+		dirs = append(dirs,
+			struct {
+				name string
+				path string
+			}{"testdata", filepath.Join(root, "testdata")},
+			struct {
+				name string
+				path string
+			}{"profiles", filepath.Join(root, "profiles")},
+			struct {
+				name string
+				path string
+			}{"testdata", filepath.Join(root, "internal", "harness", "testdata")},
+			struct {
+				name string
+				path string
+			}{"reports", filepath.Join(root, "internal", "harness", "reports")},
+		)
+	}
+
+	for _, d := range dirs {
+		dir, err := filepath.Abs(d.path)
+		if err != nil {
+			return err
+		}
+
+		if pathWithinDir(abs, dir) {
+			return fmt.Errorf("-staging %q is inside %s; choose a directory outside testdata, profiles and reports", staging, d.name)
+		}
+	}
+
+	return nil
 }
 
 // runStamp is the staging directory's name: the start time and this
@@ -814,11 +874,16 @@ func (o *outcome) fail(category string, err error) {
 }
 
 func (o *outcome) failGenerator(generator string, err error) {
+	rule := generatorRuleName(err.Error())
+	if rule == "" {
+		rule = failOther
+	}
+
 	o.errs = append(o.errs, err)
 	o.failures = append(o.failures, failure{
 		category:  failGenerator,
 		generator: generator,
-		rule:      generatorRuleName(err.Error()),
+		rule:      rule,
 	})
 }
 
