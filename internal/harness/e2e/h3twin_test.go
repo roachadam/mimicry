@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"reflect"
 	"strings"
@@ -34,7 +35,7 @@ func chromeTwin(t *testing.T, p *profile.Spec) string {
 			t.Fatal(err)
 		}
 
-		if c.Browser == "chrome" && c.Platform == p.Platform && reflect.DeepEqual(h3Rules(t, c), h3Rules(t, p)) {
+		if c.Browser == "chrome" && c.Platform == p.Platform && sameRules("", h3Rules(t, c), h3Rules(t, p)) {
 			return name
 		}
 	}
@@ -42,10 +43,9 @@ func chromeTwin(t *testing.T, p *profile.Spec) string {
 	return ""
 }
 
-// h3Rules are p's http3 and quic sections without what differs between two
-// samples of one browser, or is checked on the healthy pages alone: measured
-// times, the first CRYPTO frame's length, the shuffled transport parameters'
-// order and the Initial packet numbers.
+// h3Rules are p's http3 and quic sections without what TestHTTP3MatchesBrowser
+// checks for every profile: the first CRYPTO frame's length, the shuffled
+// transport parameters' order and the Initial packet numbers.
 func h3Rules(t *testing.T, p *profile.Spec) map[string]any {
 	t.Helper()
 
@@ -85,26 +85,62 @@ func h3Rules(t *testing.T, p *profile.Spec) map[string]any {
 
 	delete(quic, "packetNumbers")
 	delete(quic, "crypto")
-	dropTimes(rules)
 
 	return rules
 }
 
-// dropTimes removes the measured times (keys ending in Ms) under v.
-func dropTimes(v any) {
-	switch v := v.(type) {
-	case map[string]any:
-		for k, e := range v {
-			if strings.HasSuffix(k, "Ms") {
-				delete(v, k)
-			} else {
-				dropTimes(e)
-			}
+// sameRules reports whether a and b, under the key k, are the same rules:
+// equal, but for measured times (keys ending in Ms, and what is in them),
+// which two captures of one browser give a little apart (sameTime).
+func sameRules(k string, a, b any) bool {
+	if strings.HasSuffix(k, "Ms") {
+		return sameTime(a, b)
+	}
+
+	am, aok := a.(map[string]any)
+	bm, bok := b.(map[string]any)
+
+	if !aok || !bok {
+		return reflect.DeepEqual(a, b)
+	}
+
+	if len(am) != len(bm) {
+		return false
+	}
+
+	for k, v := range am {
+		if w, ok := bm[k]; !ok || !sameRules(k, v, w) {
+			return false
 		}
+	}
+
+	return true
+}
+
+// sameTime reports whether two measured times are one browser's: numbers
+// within triggerSlack or a tenth of each other, ranges whose ends are, and
+// lists of samples whose medians are.
+func sameTime(a, b any) bool {
+	switch a := a.(type) {
+	case float64:
+		b, ok := b.(float64)
+
+		return ok && math.Abs(a-b) <= max(triggerSlack, max(a, b)/10)
+
+	case map[string]any:
+		b, ok := b.(map[string]any)
+
+		return ok && len(a) == len(b) && sameTime(a["min"], b["min"]) && sameTime(a["max"], b["max"])
 
 	case []any:
-		for _, e := range v {
-			dropTimes(e)
+		b, ok := b.([]any)
+		if !ok || len(a) == 0 || len(b) == 0 {
+			return ok && len(a) == len(b)
 		}
+
+		return sameTime(a[len(a)/2], b[len(b)/2])
+
+	default:
+		return reflect.DeepEqual(a, b)
 	}
 }

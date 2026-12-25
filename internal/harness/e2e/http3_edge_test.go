@@ -1880,7 +1880,7 @@ func checkDialDelays(t *testing.T, p *profile.Spec, got *capture.Page, browser b
 		}
 	}
 
-	return raw
+	return net
 }
 
 // dialRecord gathers each profile's dial delays (checkDialDelays), per
@@ -1943,7 +1943,8 @@ func (r *dialRecord) add(name string, p *profile.Spec, browser bool, raw [2][]in
 // median delay above the fast one's by at least half the samples' median:
 // the delay is applied with Config.BrowserDialDelay and not by default.
 // Where the fast mode's own dials, which nothing delays, spread wider than
-// that median (spread), the machine's noise hides it: not compared.
+// that median and dialClock (spread), net of the process's stalls, the
+// machine's noise hides it: not compared.
 // It needs minDials dials in each mode. The browser mode runs every page,
 // so with fewer there the edge pages cannot measure the kind; with enough
 // there and fewer in the fast mode once every page of the profile has run
@@ -1988,8 +1989,8 @@ func (r *dialRecord) compare(t *testing.T, complete func(name string) bool) {
 
 			t.Logf("%s: the dials (resumed %v): %d with BrowserDialDelay, %d without", name, kind == 1, len(browser), len(fast))
 
-			if n := spread(fast); n > int64(s[len(s)/2]) {
-				t.Logf("%s: the dials (resumed %v): without BrowserDialDelay they spread over %d ms, more than the samples' median delay (%d ms): the machine is too busy to show it; not compared", name, kind == 1, n, s[len(s)/2])
+			if n := spread(fast); n > int64(s[len(s)/2]+dialClock) {
+				t.Logf("%s: the dials (resumed %v): without BrowserDialDelay they spread over %d ms, more than the samples' median delay (%d ms) and the clock's step: the machine is too busy to show it; not compared", name, kind == 1, n, s[len(s)/2])
 
 				continue
 			}
