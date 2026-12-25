@@ -20,7 +20,7 @@ MADE_UP = ("internal/bench/", "internal/harness/cmd/interop/")
 # Matched against lowercased content.
 PATTERNS = {
     "home directory": re.compile(
-        rb"(?:\\?/users\\?/|\\?/home\\?/|c:[\\/]+users[\\/]+)(?!(?:example|runner|capture)\b)[a-z0-9_-]+"
+        rb"(?:/users|/home|\\users)[\\/]+(?!(?:example|runner|capture)\b)[a-z0-9_-]+"
     ),
     "private address": re.compile(
         rb"(?<![0-9.])(?:192\.168|10\.[0-9]{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])"
@@ -28,6 +28,15 @@ PATTERNS = {
     ),
     "private IPv6 address": re.compile(rb"(?<![0-9a-z:])(?:fd[0-9a-f]{2}|fe80):[0-9a-f:]*:[0-9a-f]+"),
     "Windows host name": re.compile(rb"\bdesktop-(?=[a-z]*[0-9])[a-z0-9]{7}(?![a-z0-9-])"),
+}
+
+
+# What a match of each pattern holds: looking for it first is much faster.
+LITERALS = {
+    "home directory": (b"/users", b"/home", b"\\users"),
+    "private address": (b"192.168.", b"10.", b"172.", b"100."),
+    "private IPv6 address": (b"fe80:", b"fd"),
+    "Windows host name": (b"desktop-",),
 }
 
 
@@ -42,6 +51,7 @@ def check(path):
         f"::error file={path},line={data.count(b'\n', 0, m.start()) + 1}::holds a {kind}"
         for kind, pattern in PATTERNS.items()
         if not kind.startswith("private") or not path.endswith("_test.go") and not path.startswith(MADE_UP)
+        if any(literal in data for literal in LITERALS[kind])
         for m in pattern.finditer(data)
     ]
 
