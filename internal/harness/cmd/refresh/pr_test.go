@@ -704,14 +704,16 @@ func TestReportTypedFactsNoRawText(t *testing.T) {
 		Mini:  "build-host-7",
 	}
 	p := &plan{
-		Target:    "chrome",
-		Browser:   "chrome",
-		Platform:  platformMacOS,
-		Host:      "mac.example",
-		Name:      "chrome-157-macos",
-		Previous:  "chrome-156-macos",
-		Installed: "157.0.8103.39",
-		Finished:  time.Now(),
+		Target:     "chrome-windows",
+		Browser:    "chrome",
+		Platform:   platformWindows,
+		Host:       "pc",
+		Name:       "chrome-157-windows",
+		Previous:   "chrome-156-windows",
+		Installed:  "157.0.8103.39",
+		Finished:   time.Now(),
+		Measured:   []summaryLine{{Scenario: "page", Samples: 3, Seconds: 1, UserAgent: rawLeakText(), Driver: rawLeakText()}},
+		CaptureErr: rawLeakText(),
 	}
 
 	if err := os.MkdirAll(filepath.Join(r.Dir, p.Target), 0o750); err != nil {
