@@ -69,6 +69,16 @@ type refreshRun struct {
 	// UseInstalled captures the browsers installed where they run
 	// (-installed) instead of fetching each from its vendor.
 	UseInstalled bool `json:"useInstalled,omitempty"`
+	// Retries is the number of automatic retries for a target whose capture
+	// fails within the run (-retries, default 1).
+	Retries int `json:"retries,omitempty"`
+	// PR* is the state of the run's draft PR branch, so a re-run reuses the
+	// run's own branch and commits.
+	PRBranch string `json:"prBranch,omitempty"`
+	PRBase   string `json:"prBase,omitempty"`
+	PRCommit string `json:"prCommit,omitempty"`
+	PRURL    string `json:"prUrl,omitempty"`
+	PRNumber int    `json:"prNumber,omitempty"`
 
 	// port443 is, by host, the lock a capture step holds while its
 	// scenarios bind port 443 there (port443Lock): one step at a time
@@ -237,9 +247,21 @@ type plan struct {
 	// installed Edge must be this version.
 	RequiredVersion string `json:"requiredVersion,omitempty"`
 	// CaptureErr is why this target's capture failed, empty when its
-	// captures are complete; persisted so -resume refuses to derive from
-	// an incomplete capture set.
+	// captures are complete; persisted so -resume recaptures only the
+	// incomplete targets.
 	CaptureErr string `json:"captureErr,omitempty"`
+	// CaptureNoRetry marks a capture failure that retrying cannot fix (a
+	// preflight problem or a browser version drift).
+	CaptureNoRetry bool `json:"captureNoRetry,omitempty"`
+	// CaptureCategory is the safe failure category for CaptureErr.
+	CaptureCategory string `json:"captureCategory,omitempty"`
+	// CaptureAttempt counts this target's capture attempts, so each attempt
+	// has its own output and summary paths.
+	CaptureAttempt int `json:"captureAttempt,omitempty"`
+	// Completed records the scenarios proven complete in the staged captures
+	// (every file's SHA-256, sample count and browser version), so -resume
+	// or a retry can reuse them only when the staged set matches exactly.
+	Completed []scenarioProof `json:"completed,omitempty"`
 	// Name and Version (the major) are the profile's.
 	Name    string `json:"name"`
 	Version string `json:"version"`
@@ -284,6 +306,21 @@ func (c planned) label() string {
 	}
 
 	return c.Scenario
+}
+
+// scenarioProof proves a finished scenario's staged capture set: every file
+// it wrote with its SHA-256, the sample count and the browser version.
+type scenarioProof struct {
+	Label          string         `json:"label"`
+	Samples        int            `json:"samples"`
+	BrowserVersion string         `json:"browserVersion"`
+	Files          []capturedFile `json:"files"`
+}
+
+// capturedFile is one staged capture file and its SHA-256.
+type capturedFile struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
 }
 
 // summaryLine is a line of the capture tool's -summary file.
@@ -420,7 +457,42 @@ func (r *refreshRun) save() error {
 		return err
 	}
 
-	return os.WriteFile(filepath.Join(r.Dir, "plan.json"), append(data, '\n'), 0o600)
+	data = append(data, '\n')
+
+	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
+		return err
+	}
+
+	tmp, err := os.CreateTemp(r.Dir, "plan.json.tmp-*")
+	if err != nil {
+		return err
+	}
+
+	name := tmp.Name()
+
+	defer func() {
+		_ = os.Remove(name)
+	}()
+
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(name, 0o600); err != nil {
+		return err
+	}
+
+	return os.Rename(name, filepath.Join(r.Dir, "plan.json"))
 }
 
 func loadRun(dir string) (*refreshRun, error) {
@@ -432,6 +504,12 @@ func loadRun(dir string) (*refreshRun, error) {
 	var r refreshRun
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+
+	for _, p := range r.Plans {
+		if p.CaptureCategory != "" && !validCaptureCategory(p.CaptureCategory) {
+			p.CaptureCategory = failOther
+		}
 	}
 
 	return &r, nil
@@ -535,7 +613,7 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 
 		log.Printf("preflight on %s", m)
 
-		rep, err := runPreflight(ctx, m)
+		rep, err := preflightFunc(ctx, m)
 		if err != nil {
 			return err
 		}
@@ -653,6 +731,12 @@ func (r *refreshRun) fetch(ctx context.Context, m *machine, on *plan) error {
 
 	return nil
 }
+
+// preflightFunc and buildFunc are fakes in tests.
+var (
+	preflightFunc = runPreflight
+	buildFunc     = build
+)
 
 func runPreflight(ctx context.Context, m *machine) (*preflightReport, error) {
 	out, err := m.output(ctx, m.bin("capture"), m.captureArgs("-preflight")...)
@@ -1599,8 +1683,13 @@ func linuxSteps(w *strings.Builder, p *plan, m *machine) {
 // port443Lock (also between a Windows PC and its WSL distribution, one
 // host). The iPhone's browsers take turns on the one phone.
 func (r *refreshRun) schedule() map[string][][]*plan {
+	return r.schedulePlans(r.Plans)
+}
+
+// schedulePlans is schedule for plans.
+func (r *refreshRun) schedulePlans(plans []*plan) map[string][][]*plan {
 	out := map[string][][]*plan{}
-	for _, p := range r.Plans {
+	for _, p := range plans {
 		steps := out[p.Host]
 		i := -1
 

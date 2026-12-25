@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -37,11 +39,75 @@ var capturePlanFn = (*refreshRun).capturePlan
 // completed; only a failure of the shared preparation, saving, or an
 // interrupt is returned here. Interrupts stop the run.
 func (r *refreshRun) capture(ctx context.Context) error {
-	if err := r.prepareWindows(ctx); err != nil {
+	return r.captureTargets(ctx, r.Plans)
+}
+
+// captureTargets runs captures for plans, retrying a failed target up to
+// r.Retries times within the run. Preflight refusals, a cancelled context
+// and a lost lock are not retried. Each attempt saves plan.json, and the
+// target's completed scenarios are kept when proven complete.
+func (r *refreshRun) captureTargets(ctx context.Context, plans []*plan) error {
+	if len(plans) == 0 {
+		return nil
+	}
+
+	if err := r.prepareWindows(ctx, plans); err != nil {
 		return err
 	}
 
-	if err := r.preparePages(ctx); err != nil {
+	if err := r.preparePages(ctx, plans); err != nil {
+		return err
+	}
+
+	pending := plans
+
+	for attempt := 0; ; attempt++ {
+		if err := r.captureRound(ctx, pending); err != nil {
+			return err
+		}
+
+		if ctx.Err() != nil || r.lockError() != nil {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+
+			return r.lockError()
+		}
+
+		if attempt >= r.Retries {
+			return nil
+		}
+
+		var failed []*plan
+
+		for _, p := range pending {
+			if p.CaptureErr != "" && !p.CaptureNoRetry {
+				failed = append(failed, p)
+			}
+		}
+
+		if len(failed) == 0 {
+			return nil
+		}
+
+		log.Printf("retrying capture for %s (attempt %d of %d)", planTargets(failed), attempt+2, r.Retries+1)
+
+		pending = failed
+	}
+}
+
+// captureRound runs one capture attempt for plans, schedules them by their
+// machines, and saves the state afterwards.
+func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
+	for _, p := range plans {
+		p.CaptureErr = ""
+		p.CaptureNoRetry = false
+		p.CaptureCategory = ""
+		p.Finished = time.Time{}
+		p.CaptureAttempt++
+	}
+
+	if err := r.save(); err != nil {
 		return err
 	}
 
@@ -50,18 +116,22 @@ func (r *refreshRun) capture(ctx context.Context) error {
 		wg sync.WaitGroup
 	)
 
-	for _, steps := range r.schedule() {
+	for _, steps := range r.schedulePlans(plans) {
 		wg.Go(func() {
 			for _, step := range steps {
 				var swg sync.WaitGroup
 				for _, p := range step {
 					swg.Go(func() {
-						p.CaptureErr = ""
-
 						if err := capturePlanFn(r, ctx, p); err != nil {
 							mu.Lock()
 
 							p.CaptureErr = err.Error()
+							p.Finished = time.Time{}
+							p.CaptureCategory = classifyCaptureError(err, r)
+
+							var nr *noRetryError
+
+							p.CaptureNoRetry = errors.As(err, &nr)
 
 							mu.Unlock()
 						}
@@ -90,16 +160,81 @@ func (r *refreshRun) capture(ctx context.Context) error {
 	return nil
 }
 
+// Capture failure categories: fixed strings safe for committed text.
+const (
+	failCaptureLockLost           = "capture: lock lost"
+	failCaptureMachineUnreachable = "capture: machine unreachable"
+	failCaptureBrowserNotStarted  = "capture: browser did not start"
+	failCaptureScenarioIncomplete = "capture: scenario incomplete"
+	failCaptureVersionDrift       = "capture: version drift"
+	failGenerator                 = "generator"
+	failTests                     = "tests"
+	failRealcheck                 = "realcheck"
+	failOther                     = "other"
+)
+
+// validCaptureCategory reports whether category is one of the persisted
+// capture categories (or other).
+func validCaptureCategory(category string) bool {
+	switch category {
+	case failCaptureLockLost, failCaptureMachineUnreachable, failCaptureBrowserNotStarted, failCaptureScenarioIncomplete, failCaptureVersionDrift, failOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// classifyCaptureError maps a raw capture error to a fixed safe category.
+func classifyCaptureError(err error, r *refreshRun) string {
+	if r != nil && r.lockError() != nil {
+		return failCaptureLockLost
+	}
+
+	if err == nil {
+		return failOther
+	}
+
+	msg := strings.ToLower(err.Error())
+
+	switch {
+	case strings.Contains(msg, "refresh lock"), strings.Contains(msg, "lock lost"), strings.Contains(msg, "another refresh"):
+		return failCaptureLockLost
+	case strings.Contains(msg, "updated during the run"), strings.Contains(msg, "version changed"), strings.Contains(msg, "refusing to mix browser builds"):
+		return failCaptureVersionDrift
+	case strings.Contains(msg, "ssh:"), strings.Contains(msg, "connection refused"), strings.Contains(msg, "connection reset"), strings.Contains(msg, "no route to host"), strings.Contains(msg, "network is unreachable"), strings.Contains(msg, "i/o timeout"), strings.Contains(msg, "operation timed out"), strings.Contains(msg, "temporary failure in name resolution"), strings.Contains(msg, "permission denied (publickey)"), strings.Contains(msg, "exit status 255"):
+		return failCaptureMachineUnreachable
+	case strings.Contains(msg, "browser did not start"), strings.Contains(msg, "failed to start"), strings.Contains(msg, "failed to launch"), strings.Contains(msg, "cannot launch"), strings.Contains(msg, "browser exited"):
+		return failCaptureBrowserNotStarted
+	case strings.Contains(msg, "capture summary"), strings.Contains(msg, "captures in"), strings.Contains(msg, "refused"), strings.Contains(msg, "no request"), strings.Contains(msg, "captured no files"), strings.Contains(msg, "missing its file"), strings.Contains(msg, "no capture of"), strings.Contains(msg, "incomplete"), strings.Contains(msg, "scenario"), strings.Contains(msg, "exit status 1"):
+		return failCaptureScenarioIncomplete
+	default:
+		return failOther
+	}
+}
+
+// noRetryError marks a capture failure retrying cannot fix.
+type noRetryError struct {
+	err error
+}
+
+func (e *noRetryError) Error() string {
+	return e.err.Error()
+}
+
+func (e *noRetryError) Unwrap() error {
+	return e.err
+}
+
 // prepareWindows recovers any policies left set aside by an earlier run
 // on each Windows PC, sets aside the capture-breaking policy values and
 // trusts the capture CA once there for the whole run, so its browsers can
 // capture at once instead of each adding and removing the CA around its
 // own run (capture -ca-installed); cleanWindows restores the policies and
 // removes the CA with capture -cleanup.
-func (r *refreshRun) prepareWindows(ctx context.Context) error {
+func (r *refreshRun) prepareWindows(ctx context.Context, plans []*plan) error {
 	done := map[string]bool{}
 
-	for _, p := range r.Plans {
+	for _, p := range plans {
 		m := r.machine(p)
 		if !m.windows || done[m.host] {
 			continue
@@ -137,10 +272,10 @@ func (r *refreshRun) prepareWindows(ctx context.Context) error {
 // preparePages copies testdata/pages to each remote machine that captures
 // a replay scenario, once before its plans start, so parallel plans on one
 // machine never upload it over another's reading.
-func (r *refreshRun) preparePages(ctx context.Context) error {
+func (r *refreshRun) preparePages(ctx context.Context, plans []*plan) error {
 	done := map[string]bool{}
 
-	for _, p := range r.Plans {
+	for _, p := range plans {
 		if p.Host == "" || !slices.ContainsFunc(p.Captures, func(c planned) bool {
 			return strings.HasPrefix(c.Scenario, "replay-")
 		}) {
@@ -164,7 +299,10 @@ func (r *refreshRun) preparePages(ctx context.Context) error {
 
 // capturePlan runs p's captures: one capture tool run for the unforced
 // scenarios, one with -h3-local-roots for the forced ones, then copies
-// them into staging and checks them.
+// them into staging and checks them. Scenarios proven complete by an
+// earlier attempt (every file's SHA-256, sample count and browser version
+// in plan.json, and the staged set matching exactly) are kept; otherwise
+// the target is recaptured whole.
 func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 	m := r.machine(p)
 	staged := r.stagedCaptures(p)
@@ -173,9 +311,44 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		return err
 	}
 
+	reused, lines, proven := r.provenCompleted(p)
+	if !proven {
+		if err := os.RemoveAll(staged); err != nil {
+			return err
+		}
+
+		if err := os.MkdirAll(staged, 0o750); err != nil {
+			return err
+		}
+
+		_ = os.Remove(r.summaryPath(p))
+
+		reused, lines = map[string]scenarioProof{}, nil
+		p.Completed, p.Measured = nil, nil
+	}
+
+	if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
+		return err
+	}
+
+	p.Measured = slices.Clone(lines)
+	p.Finished = time.Time{}
+
+	if p.Started.IsZero() {
+		p.Started = time.Now()
+	}
+
 	logFile := filepath.Join(r.Dir, p.Target, "capture.log")
-	out := m.path("out-" + p.Target)
-	summary := m.path("summary-" + p.Target + ".jsonl")
+
+	var out, summary string
+	if m.host == "" {
+		// Captured straight into staging, with an attempt-specific summary.
+		out = staged
+		summary = filepath.Join(r.Dir, p.Target, "capture-summary-"+strconv.Itoa(p.CaptureAttempt)+".jsonl")
+	} else {
+		out = "out-" + p.Target + "-" + strconv.Itoa(p.CaptureAttempt)
+		summary = "summary-" + p.Target + "-" + strconv.Itoa(p.CaptureAttempt) + ".jsonl"
+	}
 
 	pages, err := filepath.Abs(pagesDir)
 	if err != nil {
@@ -186,21 +359,25 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		pages = "pages"
 	}
 
-	if p.Host == "" {
-		// Captured straight into staging.
-		out = staged
-	}
-
-	p.Started = time.Now()
-
 	// A step's scenarios either all bind port 443 or none do, so the
 	// others capture at once with other plans' (schedule).
 	for _, step := range []struct{ forced, port443 bool }{{false, false}, {false, true}, {true, false}, {true, true}} {
-		var entries []string
+		var (
+			entries  []string
+			expected []planned
+		)
+
 		for _, c := range p.Captures {
-			if c.LocalRoots == step.forced && defaultPort(c.Scenario) == step.port443 {
-				entries = append(entries, c.Scenario+":"+strconv.Itoa(c.Samples))
+			if c.LocalRoots != step.forced || defaultPort(c.Scenario) != step.port443 {
+				continue
 			}
+
+			if _, ok := reused[c.label()]; ok {
+				continue
+			}
+
+			entries = append(entries, c.Scenario+":"+strconv.Itoa(c.Samples))
+			expected = append(expected, c)
 		}
 
 		if len(entries) == 0 {
@@ -276,24 +453,321 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		if err != nil {
 			return err
 		}
+
+		data, err := m.readFile(ctx, summary)
+		if err != nil {
+			return err
+		}
+
+		stepLines, err := parseSummary(data)
+		if err != nil {
+			return err
+		}
+
+		byLabel := map[string]summaryLine{}
+		for _, l := range stepLines {
+			byLabel[summaryLabel(l)] = l
+		}
+
+		for _, c := range expected {
+			l, ok := byLabel[c.label()]
+			if !ok {
+				return fmt.Errorf("capture summary for %s has no %s", p.Target, c.label())
+			}
+
+			if l.Name != p.Name || l.Samples != c.Samples || l.UserAgent == "" {
+				return fmt.Errorf("capture summary for %s: %s names %s with %d samples and user agent %q", p.Target, c.label(), l.Name, l.Samples, l.UserAgent)
+			}
+
+			if _, err := os.Stat(filepath.Join(staged, l.File)); err != nil {
+				return fmt.Errorf("capture summary for %s: %s is missing its file %s: %w", p.Target, c.label(), l.File, err)
+			}
+		}
+
+		for _, c := range expected {
+			if !slices.ContainsFunc(lines, func(l summaryLine) bool {
+				return summaryLabel(l) == c.label()
+			}) {
+				lines = append(lines, byLabel[c.label()])
+			}
+
+			proof, err := r.makeScenarioProof(p, staged, c)
+			if err != nil {
+				return err
+			}
+
+			p.Completed = slices.DeleteFunc(p.Completed, func(old scenarioProof) bool {
+				return old.Label == proof.Label
+			})
+			p.Completed = append(p.Completed, proof)
+		}
+
+		if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
+			return err
+		}
+
+		p.Measured = slices.Clone(lines)
+
+		if err := r.save(); err != nil {
+			return err
+		}
 	}
 
 	p.Finished = time.Now()
+	p.Measured = lines
 
-	data, err := m.readFile(ctx, summary)
+	if err := r.checkCaptures(ctx, p); err != nil {
+		p.Finished = time.Time{}
+		p.Completed, p.Measured = nil, nil
+
+		return err
+	}
+
+	return nil
+}
+
+// summaryLabel is l's scenario label as planned.
+func summaryLabel(l summaryLine) string {
+	if l.Scenario == "" {
+		return capture.DefaultScenario
+	}
+
+	return l.Scenario
+}
+
+// summaryPath is the target's accumulated capture summary in staging.
+func (r *refreshRun) summaryPath(p *plan) string {
+	return filepath.Join(r.Dir, p.Target, "summary.jsonl")
+}
+
+// makeScenarioProof hashes every staged file of scenario c and records the
+// sample count and browser version.
+func (r *refreshRun) makeScenarioProof(p *plan, staged string, c planned) (scenarioProof, error) {
+	files, err := scenarioFiles(staged, p.Name, c.label())
 	if err != nil {
-		return err
+		return scenarioProof{}, err
 	}
 
-	if err := os.WriteFile(filepath.Join(r.Dir, p.Target, "summary.jsonl"), data, 0o600); err != nil {
-		return err
+	proof := scenarioProof{
+		Label:          c.label(),
+		Samples:        c.Samples,
+		BrowserVersion: p.Installed,
 	}
 
-	if p.Measured, err = parseSummary(data); err != nil {
-		return err
+	for _, name := range files {
+		sum, err := hashFile(filepath.Join(staged, name))
+		if err != nil {
+			return scenarioProof{}, err
+		}
+
+		proof.Files = append(proof.Files, capturedFile{
+			Name:   name,
+			SHA256: sum,
+		})
 	}
 
-	return r.checkCaptures(ctx, p)
+	if len(proof.Files) == 0 {
+		return scenarioProof{}, fmt.Errorf("capture of %s for %s wrote no files", c.label(), p.Target)
+	}
+
+	return proof, nil
+}
+
+// scenarioFiles lists the staged files belonging to scenario label, sorted.
+func scenarioFiles(staged, profileName, label string) ([]string, error) {
+	entries, err := os.ReadDir(staged)
+	if err != nil {
+		return nil, err
+	}
+
+	var out []string
+
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+
+		if l, ok := captureLabelOfFile(profileName, e.Name()); ok && l == label {
+			out = append(out, e.Name())
+		}
+	}
+
+	slices.Sort(out)
+
+	return out, nil
+}
+
+// hashFile is the file's SHA-256 as lowercase hex.
+func hashFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+
+	h := sha256.New()
+
+	if _, err := io.Copy(h, f); err != nil {
+		_ = f.Close()
+		return "", err
+	}
+
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+// provenCompleted returns the scenarios p.Completed proves complete and
+// their summary lines, false unless the staged set matches the proofs
+// exactly: no file missing, extra or changed, and the browser version and
+// sample count match the plan.
+func (r *refreshRun) provenCompleted(p *plan) (map[string]scenarioProof, []summaryLine, bool) {
+	if len(p.Completed) == 0 {
+		return nil, nil, false
+	}
+
+	planned := map[string]planned{}
+	for _, c := range p.Captures {
+		planned[c.label()] = c
+	}
+
+	staged := r.stagedCaptures(p)
+	byLabel := map[string]scenarioProof{}
+	expectedFiles := map[string]string{}
+
+	for _, proof := range p.Completed {
+		c, ok := planned[proof.Label]
+		if !ok || !proof.matches(c.Samples, p.Installed) || len(proof.Files) == 0 {
+			return nil, nil, false
+		}
+
+		if _, duplicate := byLabel[proof.Label]; duplicate {
+			return nil, nil, false
+		}
+
+		byLabel[proof.Label] = proof
+
+		for _, f := range proof.Files {
+			if f.Name == "" || filepath.Base(f.Name) != f.Name || f.SHA256 == "" {
+				return nil, nil, false
+			}
+
+			if _, duplicate := expectedFiles[f.Name]; duplicate {
+				return nil, nil, false
+			}
+
+			expectedFiles[f.Name] = proof.Label
+
+			full := filepath.Join(staged, f.Name)
+
+			info, err := os.Stat(full)
+			if err != nil || !info.Mode().IsRegular() {
+				return nil, nil, false
+			}
+
+			sum, err := hashFile(full)
+			if err != nil || sum != f.SHA256 {
+				return nil, nil, false
+			}
+		}
+	}
+
+	entries, err := os.ReadDir(staged)
+	if err != nil {
+		return nil, nil, false
+	}
+
+	for _, e := range entries {
+		if e.IsDir() {
+			return nil, nil, false
+		}
+
+		label, ok := captureLabelOfFile(p.Name, e.Name())
+		if !ok || expectedFiles[e.Name()] != label {
+			return nil, nil, false
+		}
+	}
+
+	data, err := os.ReadFile(r.summaryPath(p))
+	if err != nil {
+		return nil, nil, false
+	}
+
+	lines, err := parseSummary(data)
+	if err != nil {
+		return nil, nil, false
+	}
+
+	lineByLabel := map[string]summaryLine{}
+
+	for _, l := range lines {
+		label := summaryLabel(l)
+		proof, ok := byLabel[label]
+
+		if !ok || l.Name != p.Name || l.Samples != proof.Samples || l.UserAgent == "" {
+			return nil, nil, false
+		}
+
+		if _, duplicate := lineByLabel[label]; duplicate {
+			return nil, nil, false
+		}
+
+		if expectedFiles[l.File] != label {
+			return nil, nil, false
+		}
+
+		lineByLabel[label] = l
+	}
+
+	if len(lineByLabel) != len(byLabel) {
+		return nil, nil, false
+	}
+
+	out := make([]summaryLine, 0, len(byLabel))
+	for _, c := range p.Captures {
+		if l, ok := lineByLabel[c.label()]; ok {
+			out = append(out, l)
+		}
+	}
+
+	return byLabel, out, true
+}
+
+// matches reports whether proof is for samples and browser version.
+func (p scenarioProof) matches(samples int, version string) bool {
+	return p.Samples == samples && p.BrowserVersion == version
+}
+
+// captureLabelOfFile is the planned label of a capture file of profile.
+func captureLabelOfFile(profile, file string) (string, bool) {
+	sc, ok := capture.ScenarioOf(profile, file)
+	if !ok {
+		return "", false
+	}
+
+	if strings.Contains(strings.TrimPrefix(file, profile+"."), ".local-roots") {
+		return sc + ".local-roots", true
+	}
+
+	return sc, true
+}
+
+// writeSummaryLines writes lines as the capture tool's summary format.
+func writeSummaryLines(path string, lines []summaryLine) error {
+	var buf bytes.Buffer
+
+	for _, l := range lines {
+		data, err := json.Marshal(l)
+		if err != nil {
+			return err
+		}
+
+		buf.Write(data)
+		buf.WriteByte('\n')
+	}
+
+	return os.WriteFile(path, buf.Bytes(), 0o600)
 }
 
 // clientCertEntry reports whether a -scenarios entry (name:samples) is a
@@ -419,15 +893,24 @@ func (r *refreshRun) checkCaptures(ctx context.Context, p *plan) error {
 
 	rep, err := runPreflight(ctx, r.machine(p))
 	if err != nil {
-		return err
+		return &noRetryError{err}
 	}
 
+	drift := false
+
 	if v := rep.installedVersion(p.tool()); v != p.Installed {
+		drift = true
+
 		problems = append(problems, fmt.Sprintf("%s is %s on %s now, %s when the run started: it updated during the run; capture again", p.Browser, v, r.machine(p), p.Installed))
 	}
 
 	if len(problems) > 0 {
-		return fmt.Errorf("captures in %s refused:\n  %s", r.stagedCaptures(p), strings.Join(problems, "\n  "))
+		err := fmt.Errorf("captures in %s refused:\n  %s", r.stagedCaptures(p), strings.Join(problems, "\n  "))
+		if drift {
+			return &noRetryError{err}
+		}
+
+		return err
 	}
 
 	log.Printf("%s: %d captures staged in %s, all from %s", p.Target, len(p.Measured), r.stagedCaptures(p), p.Installed)

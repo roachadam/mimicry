@@ -85,6 +85,10 @@ type config struct {
 	serial      bool
 	verify      bool
 	realcheck   bool
+	retries     int
+	pr          bool
+	// prClient is the git and gh interface (-pr); tests replace it.
+	prClient prClient
 }
 
 func run() (retErr error) {
@@ -135,6 +139,8 @@ func run() (retErr error) {
 	flag.BoolVar(&cfg.serial, "serial", false, "capture the mini's browsers one after the other in quick mode too")
 	flag.BoolVar(&cfg.verify, "verify", true, "run the profile's e2e tests after installing it")
 	flag.BoolVar(&cfg.realcheck, "realcheck", true, "run cmd/realcheck for the browser after installing the profile")
+	flag.IntVar(&cfg.retries, "retries", 1, "automatic retries for a target whose capture fails within the run")
+	flag.BoolVar(&cfg.pr, "pr", false, "after installing and verifying, commit the files the run wrote, push a branch and open a draft pull request (requires a clean worktree based on current origin/main and gh auth)")
 	flag.Parse()
 
 	if *browsers == "" && cfg.resume == "" {
@@ -142,12 +148,26 @@ func run() (retErr error) {
 		os.Exit(2)
 	}
 
+	if cfg.retries < 0 {
+		return fmt.Errorf("-retries %d: must be zero or more", cfg.retries)
+	}
+
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+
+	ctx, cancel := context.WithCancel(signalCtx)
+	defer cancel()
+
+	return execute(ctx, cancel, cfg, *browsers)
+}
+
+func execute(ctx context.Context, cancel context.CancelFunc, cfg config, browsers string) (retErr error) {
 	if cfg.mode != modeQuick && cfg.mode != modeFull {
 		return fmt.Errorf("-mode %q: quick or full", cfg.mode)
 	}
 
-	if *browsers != "" {
-		cfg.targets = expandBrowsers(*browsers)
+	if browsers != "" {
+		cfg.targets = expandBrowsers(browsers)
 
 		var mini, windows, linux, iphone bool
 
@@ -211,11 +231,24 @@ func run() (retErr error) {
 		return errors.New("run refresh in internal/harness/")
 	}
 
-	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer stop()
+	if err := validateStagingDir(cfg.staging); err != nil {
+		return err
+	}
 
-	ctx, cancel := context.WithCancel(signalCtx)
-	defer cancel()
+	if cfg.pr {
+		if cfg.prClient == nil {
+			client, err := newGitHubPRClient(ctx)
+			if err != nil {
+				return fmt.Errorf("-pr: %w", err)
+			}
+
+			cfg.prClient = client
+		}
+
+		if err := cfg.prClient.Preflight(ctx); err != nil {
+			return fmt.Errorf("-pr refused: %w", err)
+		}
+	}
 
 	if cfg.resume != "" {
 		r, err := loadRun(cfg.resume)
@@ -225,22 +258,19 @@ func run() (retErr error) {
 
 		r.Keep = cfg.keep
 		r.cancel = cancel
+		r.Retries = cfg.retries
 
 		defer func() { retErr = joinLockError(r, retErr) }()
 
-		if cfg.realcheck && !cfg.deriveOnly {
-			if err := r.lockWindows(ctx); err != nil {
-				return err
-			}
-
-			defer func() { _ = r.unlockWindows(ctx) }()
-			defer r.cleanWindows(ctx)
-			defer r.cleanMacs(ctx)
-		} else {
-			r.cleanLeftovers(ctx)
+		if err := r.lockWindows(ctx); err != nil {
+			return err
 		}
 
-		if err := r.checkCaptured(); err != nil {
+		defer func() { _ = r.unlockWindows(ctx) }()
+		defer r.cleanWindows(ctx)
+		defer r.cleanMacs(ctx)
+
+		if err := r.resumeCapture(ctx); err != nil {
 			return err
 		}
 
@@ -265,6 +295,7 @@ func run() (retErr error) {
 		WSL:          cfg.wsl,
 		WSLUser:      cfg.wslUser,
 		UseInstalled: cfg.installed,
+		Retries:      cfg.retries,
 	}
 
 	if len(cfg.apps) > 0 {
@@ -322,6 +353,62 @@ func run() (retErr error) {
 	return r.finish(ctx, cfg)
 }
 
+// validateStagingDir refuses a -staging directory inside the repository's
+// inputs or reports.
+func validateStagingDir(staging string) error {
+	if staging == "" {
+		return nil
+	}
+
+	abs, err := filepath.Abs(staging)
+	if err != nil {
+		return err
+	}
+
+	dirs := []struct {
+		name string
+		path string
+	}{
+		{"testdata", "testdata"},
+		{"profiles", "../../profiles"},
+		{"reports", "reports"},
+	}
+
+	if root := findRepoRoot(); root != "" {
+		dirs = append(dirs,
+			struct {
+				name string
+				path string
+			}{"testdata", filepath.Join(root, "testdata")},
+			struct {
+				name string
+				path string
+			}{"profiles", filepath.Join(root, "profiles")},
+			struct {
+				name string
+				path string
+			}{"testdata", filepath.Join(root, "internal", "harness", "testdata")},
+			struct {
+				name string
+				path string
+			}{"reports", filepath.Join(root, "internal", "harness", "reports")},
+		)
+	}
+
+	for _, d := range dirs {
+		dir, err := filepath.Abs(d.path)
+		if err != nil {
+			return err
+		}
+
+		if pathWithinDir(abs, dir) {
+			return fmt.Errorf("-staging %q is inside %s; choose a directory outside testdata, profiles and reports", staging, d.name)
+		}
+	}
+
+	return nil
+}
+
 // runStamp is the staging directory's name: the start time and this
 // process's id, so two runs starting in the same second never share one.
 func runStamp(now time.Time, pid int) string {
@@ -350,36 +437,97 @@ func (r *refreshRun) captureFailures() []string {
 	return out
 }
 
-// cleanLeftovers removes what a killed capture left on the run's machines,
-// for a resumed run that uses none of them (only realcheck does): it holds
-// the refresh locks just for that, and leaves a machine another refresh is
-// using to that one, so the run derives and tests beside it.
-func (r *refreshRun) cleanLeftovers(ctx context.Context) {
-	if err := r.lockWindows(ctx); err != nil {
-		log.Printf("not cleaning up what the capture may have left: %v", err)
-
-		return
-	}
-
-	r.cleanMacs(ctx)
-	r.cleanWindows(ctx)
-
-	_ = r.unlockWindows(ctx)
-}
-
-// checkCaptured refuses -resume when any target's capture is incomplete:
-// deriving a profile from a partial or failed capture set would be wrong.
-func (r *refreshRun) checkCaptured() error {
-	var incomplete []string
+// incompletePlans lists the targets whose capture is incomplete: their
+// CaptureErr is set or they never finished capturing.
+func (r *refreshRun) incompletePlans() []*plan {
+	var out []*plan
 
 	for _, p := range r.Plans {
 		if p.CaptureErr != "" || p.Finished.IsZero() {
-			incomplete = append(incomplete, p.Target)
+			out = append(out, p)
 		}
 	}
 
-	if len(incomplete) > 0 {
-		return fmt.Errorf("cannot resume %s: capture is incomplete for %s; capture them again with a new run (not -resume)", r.Dir, strings.Join(incomplete, ", "))
+	return out
+}
+
+// resumeCapture recaptures only the incomplete targets of a resumed run,
+// leaving complete targets untouched. It takes the same preflight as a new
+// run for the machines involved and refuses a browser whose version there
+// no longer matches the run's plan, so a profile never mixes builds.
+func (r *refreshRun) resumeCapture(ctx context.Context) error {
+	plans := r.incompletePlans()
+	if len(plans) == 0 {
+		return nil
+	}
+
+	if err := r.resumePreflight(ctx, plans); err != nil {
+		return err
+	}
+
+	return r.captureTargets(ctx, plans)
+}
+
+// resumePreflight builds and runs the capture tool's preflight on each
+// machine involved in the incomplete targets' recapture, without fetching
+// a new build.
+func (r *refreshRun) resumePreflight(ctx context.Context, plans []*plan) error {
+	bins := map[string]string{}
+	reports := map[string]*preflightReport{}
+
+	for _, p := range plans {
+		if len(p.Problems) > 0 {
+			return fmt.Errorf("cannot resume %s: preflight found problems for %s: %s", r.Dir, p.Target, strings.Join(p.Problems, "; "))
+		}
+
+		m := r.machine(p)
+		if _, ok := reports[m.String()]; ok {
+			continue
+		}
+
+		bin, built := bins[m.goos()]
+		if !built {
+			var err error
+			if bin, err = buildFunc(ctx, r.Dir, "capture", m.goos()); err != nil {
+				return err
+			}
+
+			bins[m.goos()] = bin
+		}
+
+		if err := m.put(ctx, bin); err != nil {
+			return err
+		}
+
+		if m.windows {
+			if err := m.recoverPolicies(ctx); err != nil {
+				return err
+			}
+		}
+
+		rep, err := preflightFunc(ctx, m)
+		if err != nil {
+			return err
+		}
+
+		reports[m.String()] = rep
+	}
+
+	return r.checkResumeVersions(plans, reports)
+}
+
+// checkResumeVersions refuses a resumed capture when a browser on its
+// machine is no longer the version the plan captured or planned.
+func (r *refreshRun) checkResumeVersions(plans []*plan, reports map[string]*preflightReport) error {
+	for _, p := range plans {
+		rep := reports[r.machine(p).String()]
+		if rep == nil {
+			return fmt.Errorf("cannot resume %s: no preflight on %s", p.Target, r.machine(p))
+		}
+
+		if v := rep.installedVersion(p.tool()); v != p.Installed {
+			return fmt.Errorf("cannot resume %s: %s on %s is %s now, %s when the run started; refusing to mix browser builds (start a new run instead)", p.Target, p.Browser, r.machine(p), v, p.Installed)
+		}
 	}
 
 	return nil
@@ -400,25 +548,30 @@ func (r *refreshRun) cleanWindows(ctx context.Context) {
 
 		done[m.host] = true
 
-		if lock := r.lockFor(m); lock != nil {
-			vctx, vcancel := context.WithTimeout(ctx, 15*time.Second)
+		lock := r.lockFor(m)
+		if lock == nil {
+			// Never run Windows cleanup without holding that PC's lock
+			// (a dry run, or a run that never acquired it, holds none).
+			continue
+		}
 
-			verr := lock.verify(vctx)
+		vctx, vcancel := context.WithTimeout(ctx, 15*time.Second)
 
-			vcancel()
+		verr := lock.verify(vctx)
 
-			if verr != nil {
-				err := fmt.Errorf("%s: %w; leaving %s and its policy backup manifest in place; restore them after the other run finishes", m, verr, m.windowsDir())
-				log.Printf("%s", err)
-				r.setLockError(err)
+		vcancel()
 
-				continue
-			}
+		if verr != nil {
+			err := fmt.Errorf("%s: %w; leaving %s and its policy backup manifest in place; restore them after the other run finishes", m, verr, m.windowsDir())
+			log.Printf("%s", err)
+			r.setLockError(err)
+
+			continue
 		}
 
 		log.Printf("cleaning up on %s", m)
 
-		if err := m.cleanWindows(ctx, filepath.Join(r.Dir, "cleanup-"+m.host+".log"), r.Keep); err != nil {
+		if err := machineCleanWindows(m, ctx, filepath.Join(r.Dir, "cleanup-"+m.host+".log"), r.Keep); err != nil {
 			dir := `$env:USERPROFILE\` + strings.ReplaceAll(m.dir, "/", `\`)
 			log.Printf("cleaning up on %s failed (%v); there, in an administrator PowerShell, restore the manifest's absent policy values, run capture -cleanup, then remove the directory (never import the forensic .reg exports):\n    cd %s; .\\capture.exe -restore-policies; if ($LASTEXITCODE -eq 0) { .\\capture.exe -cleanup -browser-data browser-data }; if ($LASTEXITCODE -eq 0) { cd ~; Remove-Item -Recurse -Force %s } else { 'kept %s: restore policy-backup\\manifest.json by hand' }",
 				m, err, dir, dir, dir)
@@ -451,6 +604,9 @@ func (r *refreshRun) cleanMacs(ctx context.Context) {
 		}
 	}
 }
+
+// machineCleanWindows is a fake in tests; it must only run under m's lock.
+var machineCleanWindows = (*machine).cleanWindows
 
 // wslName is what -wsl and -wsl-user may be (or empty): they go into the
 // command line of the Windows PC's ssh shell unquoted (wslLine).
@@ -508,7 +664,14 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		}
 		if p.CaptureErr != "" {
 			o.capture = true
-			o.fail(errors.New(p.CaptureErr))
+
+			category := p.CaptureCategory
+
+			if category == "" {
+				category = classifyCaptureError(errors.New(p.CaptureErr), r)
+			}
+
+			o.fail(category, errors.New(p.CaptureErr))
 		}
 
 		outcomes[i] = o
@@ -526,7 +689,12 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		wg.Go(func() {
 			d, err := r.derive(ctx, o.p, o.rep)
 			if err != nil {
-				o.fail(err)
+				if refusal, ok := errors.AsType[*generatorRefusalError](err); ok {
+					o.failGenerator(refusal.generator, err)
+				} else {
+					o.fail(failOther, err)
+				}
+
 				log.Printf("%s: %v", o.p.Target, err)
 
 				return
@@ -562,7 +730,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
 				}
 
-				o.fail(err)
+				o.fail(failOther, err)
 				log.Printf("%s: %v", o.p.Target, err)
 
 				continue
@@ -578,7 +746,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 				}
 
 				for _, o := range installed {
-					o.fail(err)
+					o.fail(failOther, err)
 					log.Printf("%s: %v", o.p.Target, err)
 				}
 
@@ -609,16 +777,71 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 
 		path, err := o.rep.write()
 		if err != nil {
-			o.fail(err)
+			o.fail(failOther, err)
 			log.Printf("%s: %v", o.p.Target, err)
 
 			continue
 		}
 
+		o.report = path
 		log.Printf("%s: report in %s", o.p.Target, path)
 	}
 
-	return r.summary(outcomes)
+	r.writeRefreshLog(outcomes)
+
+	var prErr error
+	if !cfg.deriveOnly && !cfg.captureOnly {
+		prErr = r.openPR(ctx, cfg, outcomes)
+	}
+
+	return errors.Join(prErr, r.summary(outcomes))
+}
+
+// writeRefreshLog keeps the raw failure and verification detail in the
+// staging directory's refresh.log, never committed.
+func (r *refreshRun) writeRefreshLog(outcomes []*outcome) {
+	if r.Dir == "" {
+		return
+	}
+
+	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
+		return
+	}
+
+	path := filepath.Join(r.Dir, "refresh.log")
+
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+
+	defer func() {
+		_ = f.Close()
+	}()
+
+	for _, o := range outcomes {
+		_, _ = fmt.Fprintf(f, "== %s (%s) ==\n", o.p.Target, o.p.Name)
+
+		for _, err := range o.errs {
+			_, _ = fmt.Fprintf(f, "error: %v\n", err)
+		}
+
+		for _, res := range []*result{o.rep.tests, o.rep.realcheck} {
+			if res == nil {
+				continue
+			}
+
+			_, _ = fmt.Fprintf(f, "command: %s\noutput: %s\n", res.command, res.output)
+
+			if res.err != nil {
+				_, _ = fmt.Fprintf(f, "result: %v\n", res.err)
+			}
+
+			if res.summary != "" {
+				_, _ = fmt.Fprintf(f, "%s\n", res.summary)
+			}
+		}
+	}
 }
 
 // outcome is one target's progress through finish.
@@ -626,14 +849,58 @@ type outcome struct {
 	p       *plan
 	rep     *report
 	derived string
+	// report is the written report's path, when one was written.
+	report string
 	// capture marks a target whose capture failed: it has no complete
 	// capture set and is not derived, installed or tested.
 	capture bool
 	errs    []error
+	// failures are the typed failures safe for committed text.
+	failures []failure
 }
 
-func (o *outcome) fail(err error) {
+// failure is one step's typed failure safe for committed text.
+type failure struct {
+	category  string
+	generator string
+	rule      string
+	tests     []string
+	counts    realcheckCounts
+}
+
+func (o *outcome) fail(category string, err error) {
 	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{category: category})
+}
+
+func (o *outcome) failGenerator(generator string, err error) {
+	rule := generatorRuleName(err.Error())
+	if rule == "" {
+		rule = failOther
+	}
+
+	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{
+		category:  failGenerator,
+		generator: generator,
+		rule:      rule,
+	})
+}
+
+func (o *outcome) failTests(tests []string, err error) {
+	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{
+		category: failTests,
+		tests:    safeNames(tests),
+	})
+}
+
+func (o *outcome) failRealcheck(counts realcheckCounts, err error) {
+	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{
+		category: failRealcheck,
+		counts:   counts,
+	})
 }
 
 // verify runs tests for every installed target at once and realcheck on
@@ -712,7 +979,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 
 				if err := realcheckBin(m); err != nil {
 					o.rep.realcheck = &result{err: err}
-					o.fail(fmt.Errorf("realcheck: %w", err))
+					o.failRealcheck(realcheckCounts{}, fmt.Errorf("realcheck: %w", err))
 					log.Printf("%s: realcheck: %v", o.p.Target, err)
 
 					return
@@ -725,7 +992,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 				l.Unlock()
 
 				if o.rep.realcheck.err != nil {
-					o.fail(fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
+					o.failRealcheck(o.rep.realcheck.realcheck, fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
 					log.Printf("%s: realcheck failed: %v", o.p.Target, o.rep.realcheck.err)
 				}
 			}
@@ -745,7 +1012,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 		}
 
 		if t.err != nil {
-			o.fail(fmt.Errorf("tests failed: %w", t.err))
+			o.failTests(t.failedTests, fmt.Errorf("tests failed: %w", t.err))
 			log.Printf("%s: tests failed: %v", o.p.Target, t.err)
 		}
 	}

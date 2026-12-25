@@ -25,6 +25,9 @@ go run ./cmd/refresh -browser brave-linux -linux <alias> -wsl Ubuntu-24.04 -wsl-
 go run ./cmd/refresh -browser safari-ios -listen <mac-ip>   # Safari on an iPhone, served from this Mac
 go run ./cmd/refresh -browser chrome-ios -listen <mac-ip>   # Chrome on an iPhone, served from this Mac
 go run ./cmd/refresh -browser firefox-ios -listen <mac-ip>  # Firefox on an iPhone, served from this Mac
+go run ./cmd/refresh -browser chrome -mini <alias> -resume <staging>  # recapture only incomplete targets, then derive/install/verify
+go run ./cmd/refresh -browser chrome -mini <alias> -retries 2   # retry a failed capture up to twice
+go run ./cmd/refresh -browser chrome -mini <alias> -pr   # open a draft PR with the run's files and report
 ```
 
 The setup assumes two Macs: the one you work on, which only runs the tool
@@ -237,7 +240,8 @@ reclaims the lock. The lock file names the
 run directory that holds it; before setting policies aside, before
 cleanup restores them, and before releasing, a run checks it still owns
 the lock and aborts without restoring over another run if it does not.
-`-dry-run` takes no lock. Staging directories on the Mac are named with
+`-dry-run` takes no lock and runs no Windows cleanup; cleanup never runs
+without holding that PC's lock. Staging directories on the Mac are named with
 the start time and process id, so two runs starting in the same second do
 not share one.
 
@@ -488,11 +492,24 @@ redirects", even restarted): take them again as single-sample runs and join the 
    themselves, and an update between two launches would split the run. A
    sample whose page moved to another connection before finishing, or whose
    browser exited before reaching the page, is taken again, up to twice.
-   A target whose capture fails is listed as `FAIL (capture)` in the
-   summary and does not stop the other targets from going on to derive,
-   install and verify; the run still exits non-zero, and `-resume` refuses
-   a run whose capture is incomplete for any target (a hard-killed run's
-   active marker and policy backup are still recovered as usual).
+   A target whose capture fails is retried automatically up to `-retries`
+   times (default 1); a preflight problem, a cancelled context and a lost
+   lock are not retried. State is saved after each attempt, so a killed
+   retry can be resumed again. A target that still fails is listed as
+   `FAIL (capture)` in the summary and does not stop the other targets
+   from going on to derive, install and verify; the run still exits
+   non-zero. `-resume <staging>` recaptures only the targets whose capture
+   is incomplete (`CaptureErr` set or `Finished` zero), leaving complete
+   targets untouched. It reuses a target's finished scenarios only when
+   `plan.json` records every file each scenario wrote with its SHA-256,
+   sample count and browser version, and the staged set matches exactly
+   with nothing missing, extra or changed; otherwise it recaptures that
+   target whole. It takes the same locks, cleanup and preflight as a new
+   run for the machines involved, and refuses to recapture when the
+   browser version there no longer matches the plan, so a profile never
+   mixes builds. `plan.json` is written through a temporary file, synced
+   and renamed. A hard-killed run's active marker and policy backup are
+   still recovered as usual.
 3. **Derive.** The previous profile is copied and renamed. From the new
    captures it takes the ClientHello, the HTTP/2 preface, and the
    navigation's headers over HTTP/2 and HTTP/1.1. Headers the request fills
@@ -515,13 +532,50 @@ redirects", even restarted): take them again as single-sample runs and join the 
    by hand.
 
 `-capture-only` stops after step 2 and `-derive-only` after step 3. Nothing
-in the repository changes before step 4. `-scenarios name:samples,...`
+in the repository changes before step 4. `-staging` may not be inside
+`testdata`, `profiles` or `reports`; with `-pr`, no path under the staging
+directory is ever committed. `-scenarios name:samples,...`
 replaces the mode's scenario set, to try the tool on one scenario, or, with
 `-capture-only`, to add one scenario to existing profiles.
 `-app browser=path` runs another build on every machine of the run
 instead of fetching one (Chrome for Testing; [capturing](capturing.md)),
 and the preflight reads that build's version, so the plan picks its
 profile.
+
+`-pr` is off by default. At the start, before any capture, it refuses
+unless the worktree is clean, `HEAD` equals current `origin/main`, and
+`gh auth status` works. After install and verification it creates, or
+reuses when its head is the commit this run recorded, its own
+`refresh/<stamp>` branch, commits only the files the run wrote, pushes
+without force, and opens a DRAFT pull request or updates the run's
+existing draft; it never merges it or marks it ready. A branch whose head
+is not the run's recorded commit, or which has no recorded commit, is
+refused; if the recorded commit's branch disappeared, it is recreated at
+that commit when the commit exists locally and descends from the run's
+base, otherwise refused. A PR that is no longer a draft, merged or closed
+is refused. `.github/scripts/private-check.py` checks the tree, title, body
+and commit message before committing and again before pushing; a hit
+leaves no commit and aborts before any push. Committed text is built only
+from typed facts: browser, version, target, step, scenario names and
+sample counts, durations, strict test names, profile field paths with old
+and new values, and realcheck counts. Failures use fixed categories (for
+capture: lock lost, machine unreachable, browser did not start, scenario
+incomplete, version drift; generator names the generator and a safe rule
+name (a known rule-list name or the generators' profile/scenario key
+naming, otherwise other); tests list safe test names; realcheck gives
+counts; otherwise other), and the PR points to refresh.log in the run's
+staging directory by stamp. A persisted capture category is checked against
+those constants when plan.json is loaded. Raw errors, command and test or realcheck output stay on the local
+terminal and in staging logs. The typed report is the only committed one
+and names report-local.md in the run's staging directory, where the full
+detail (commands, output paths, excerpts, driver columns and raw
+verification) is written and never committed. If a generator refuses or
+tests fail, it still opens the draft with a title prefixed
+`needs a look:`; a profile the generators refused is never committed, and
+the body says what is missing. It also drafts the
+`profiles/evidence/profiles.md` notes from facts in the run, claiming
+captures and field changes only when they were produced (with anything
+needing judgement marked in the PR body).
 
 ## What stays manual
 
@@ -542,7 +596,10 @@ profile.
 - New Safari versions come only with macOS updates: update the second
   Mac's macOS to capture one. It moved to macOS 27 in December 2026, which
   ended Safari 26's captures; the `safari-26-*` profiles keep theirs.
-- Committing: the tool never touches git.
+- Committing and merging: without `-pr` the tool never touches git. With
+  `-pr` it commits only the files the run wrote and opens a draft PR for
+  review; reviewing its evidence notes and differences, merging, and any
+  gap entries remain manual.
 
 What the tool runs underneath, and how to capture by hand:
 [Capturing browsers](capturing.md).

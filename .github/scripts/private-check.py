@@ -10,6 +10,7 @@ pattern, and listing them here would publish them: review catches those.
 
 import gzip
 import multiprocessing
+import os
 import re
 import subprocess
 import sys
@@ -57,6 +58,9 @@ def check(path):
 
 
 def main():
+    # Paths are from the root, wherever it is run.
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True)
+    os.chdir(root.stdout.rstrip("\n"))
     files = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True, text=True).stdout.split("\0")
     with multiprocessing.Pool() as pool:
         errors = [e for found in pool.imap_unordered(check, filter(None, files), 16) for e in found]

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -59,8 +60,127 @@ func (rep *report) write() (string, error) {
 		}
 	}
 
-	fmt.Fprintf(&b, "%s %s on %s, %s: %s. Made by `go run ./cmd/refresh` (staging `%s`).\n\n",
-		p.Browser, p.Installed, rep.run.machine(p).role(), mode, how, harnessPath(rep.run.Dir))
+	runName := rep.run.Stamp
+	if runName == "" {
+		runName = "run"
+	}
+
+	fmt.Fprintf(&b, "%s %s on %s, %s: %s. Made by `go run ./cmd/refresh` (run `%s`).\n\n",
+		p.Browser, p.Installed, rep.run.machine(p).role(), mode, how, runName)
+	fmt.Fprintf(&b, "Full detail is in `report-local.md` in the run's staging directory `%s`.\n\n", runName)
+
+	b.WriteString("## Captures\n\n")
+	fmt.Fprintf(&b, "Every capture names %s, and the browser's version was %s before and after the run.\n\n", p.Name, p.Installed)
+
+	b.WriteString("| Scenario | Samples | Measured | Estimated |\n|---|---|---|---|\n")
+
+	measured := map[string]summaryLine{}
+
+	var total float64
+
+	for _, l := range p.Measured {
+		sc := l.Scenario
+		if sc == "" {
+			sc = capture.DefaultScenario
+		}
+
+		measured[sc] = l
+
+		total += l.Seconds
+	}
+
+	var estimated time.Duration
+	for _, c := range p.Captures {
+		m := "not captured"
+		if l, ok := measured[c.label()]; ok {
+			m = (time.Duration(l.Seconds) * time.Second).String()
+		}
+
+		estimated += c.Estimate
+
+		fmt.Fprintf(&b, "| %s | %d | %s | %s |\n", c.label(), c.Samples, m, c.Estimate.Round(time.Second))
+	}
+
+	fmt.Fprintf(&b, "| total | | %s | %s |\n\n", (time.Duration(total) * time.Second).String(), estimated.Round(time.Second))
+
+	if !p.Started.IsZero() && !p.Finished.IsZero() {
+		fmt.Fprintf(&b, "Wall time of the capture run (launches, copies and checks included): %s.\n\n", p.Finished.Sub(p.Started).Round(time.Second))
+	}
+
+	b.WriteString("## Inherited scenarios\n\n")
+
+	if len(p.CapturesFrom) == 0 {
+		b.WriteString("None: the profile is checked against its own captures only.\n\n")
+	} else {
+		b.WriteString("Checked against these profiles' captures, version tokens rewritten (`capturesFrom`, decision 0035):\n\n")
+
+		for _, sc := range slices.Sorted(maps.Keys(p.CapturesFrom)) {
+			fmt.Fprintf(&b, "- %s: %s\n", sc, p.CapturesFrom[sc])
+		}
+
+		b.WriteString("\n")
+	}
+
+	fmt.Fprintf(&b, "## Changes from %s\n\n", p.Previous)
+
+	if err := rep.writeDiff(&b); err != nil {
+		return "", err
+	}
+
+	b.WriteString("## Verification\n\n")
+
+	for _, s := range []struct {
+		title string
+		res   *result
+	}{
+		{"Tests", rep.tests},
+		{"realcheck", rep.realcheck},
+	} {
+		if s.res == nil {
+			fmt.Fprintf(&b, "%s: not run.\n\n", s.title)
+
+			continue
+		}
+
+		fmt.Fprintf(&b, "%s: %s.\n\n", s.title, describeResult(strings.ToLower(s.title), s.res))
+	}
+
+	b.WriteString("## To do by hand\n\n")
+	b.WriteString("- Review the changes above; a hand-written section copied from the previous profile is unverified until the e2e tests pass against its inherited or new captures.\n")
+	b.WriteString("- `profiles/evidence/`: add the profile's notes to `profiles.md` (its column, or whose column to read, with inherited rows marked as decision 0035 says), and an entry in `gaps.md` for any new gap pinned.\n")
+
+	if !p.InPlace {
+		b.WriteString("- Gap tables keyed by profile name (generators' `sampleGaps`, the e2e tests' gap maps) apply to inherited scenarios through `capturesFrom`; a scenario recaptured for this version needs its own entry if the oddity recurs.\n")
+	}
+
+	path := filepath.Join("reports", "refresh-"+p.Name+"-"+date+".md")
+	if !rep.installed {
+		path = filepath.Join(rep.run.Dir, p.Target, "report.md")
+	}
+
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		return "", err
+	}
+
+	detail := filepath.Join(rep.run.Dir, "report-local.md")
+
+	if err := rep.writeLocalDetail(detail); err != nil {
+		return "", err
+	}
+
+	return path, nil
+}
+
+// writeLocalDetail appends the full raw report detail to path in staging:
+// commands, output paths, excerpts, driver columns and raw verification.
+func (rep *report) writeLocalDetail(path string) error {
+	p := rep.plan
+
+	var b strings.Builder
+
+	date := time.Now().Format("2006-01-02")
+	fmt.Fprintf(&b, "# Refresh of %s, %s (local detail)\n\n", p.Name, date)
+	fmt.Fprintf(&b, "Staging: `%s`; mode: %s; machine: %s.\n\n", rep.run.Dir, rep.run.Mode, rep.run.machine(p).role())
 
 	b.WriteString("## Captures\n\n")
 	fmt.Fprintf(&b, "Every capture names %s with one user agent, and the browser's version was %s before and after the run.\n\n", p.Name, p.Installed)
@@ -69,7 +189,6 @@ func (rep *report) write() (string, error) {
 		fmt.Fprintf(&b, "User agent: `%s`\n\n", p.Measured[0].UserAgent)
 	}
 
-	// The iPhone's captures say how the phone was sent to each page.
 	drivers := slices.ContainsFunc(p.Measured, func(l summaryLine) bool {
 		return l.Driver != ""
 	})
@@ -118,7 +237,7 @@ func (rep *report) write() (string, error) {
 	}
 
 	if !p.Started.IsZero() && !p.Finished.IsZero() {
-		fmt.Fprintf(&b, "Wall time of the capture run (launches, copies and checks included): %s.\n\n", p.Finished.Sub(p.Started).Round(time.Second))
+		fmt.Fprintf(&b, "Wall time of the capture run: %s.\n\n", p.Finished.Sub(p.Started).Round(time.Second))
 	}
 
 	b.WriteString("## Inherited scenarios\n\n")
@@ -126,8 +245,6 @@ func (rep *report) write() (string, error) {
 	if len(p.CapturesFrom) == 0 {
 		b.WriteString("None: the profile is checked against its own captures only.\n\n")
 	} else {
-		b.WriteString("Checked against these profiles' captures, version tokens rewritten (`capturesFrom`, decision 0035):\n\n")
-
 		for _, sc := range slices.Sorted(maps.Keys(p.CapturesFrom)) {
 			fmt.Fprintf(&b, "- %s: %s\n", sc, p.CapturesFrom[sc])
 		}
@@ -137,8 +254,12 @@ func (rep *report) write() (string, error) {
 
 	fmt.Fprintf(&b, "## Changes from %s\n\n", p.Previous)
 
-	if err := rep.writeDiff(&b); err != nil {
-		return "", err
+	if rep.derived != "" {
+		if err := rep.writeDiff(&b); err != nil {
+			// The error names local paths, and this report is committed.
+			log.Printf("%s: no profile diff: %v", p.Name, err)
+			b.WriteString("Diff not obtained.\n\n")
+		}
 	}
 
 	b.WriteString("## Verification\n\n")
@@ -165,7 +286,7 @@ func (rep *report) write() (string, error) {
 			status = "ran"
 		}
 
-		fmt.Fprintf(&b, "%s (`%s`, %s): %s. Output: `%s`.\n\n", s.title, s.res.command, s.res.duration.Round(time.Second), status, harnessPath(s.res.output))
+		fmt.Fprintf(&b, "%s (`%s`, %s): %s. Output: `%s`.\n\n", s.title, s.res.command, s.res.duration.Round(time.Second), status, s.res.output)
 
 		if strings.TrimSpace(s.res.summary) != "" {
 			fmt.Fprintf(&b, "```\n%s\n```\n\n", strings.TrimSpace(s.res.summary))
@@ -174,35 +295,26 @@ func (rep *report) write() (string, error) {
 
 	b.WriteString("## To do by hand\n\n")
 	b.WriteString("- Review the changes above; a hand-written section copied from the previous profile is unverified until the e2e tests pass against its inherited or new captures.\n")
-	b.WriteString("- `profiles/evidence/`: add the profile's notes to `profiles.md` (its column, or whose column to read, with inherited rows marked as decision 0035 says), and an entry in `gaps.md` for any new gap pinned.\n")
+	b.WriteString("- `profiles/evidence/`: add the profile's notes to `profiles.md`, and an entry in `gaps.md` for any new gap pinned.\n")
 
-	if !p.InPlace {
-		b.WriteString("- Gap tables keyed by profile name (generators' `sampleGaps`, the e2e tests' gap maps) apply to inherited scenarios through `capturesFrom`; a scenario recaptured for this version needs its own entry if the oddity recurs.\n")
-	}
-
-	path := filepath.Join("reports", "refresh-"+p.Name+"-"+date+".md")
-	if !rep.installed {
-		path = filepath.Join(rep.run.Dir, p.Target, "report.md")
-	}
-
-	return path, os.WriteFile(path, []byte(b.String()), 0o600)
-}
-
-// harnessPath is p relative to internal/harness (refresh's working
-// directory), so a report names no path outside the repository; p itself
-// when it lies outside.
-func harnessPath(p string) string {
-	wd, err := os.Getwd()
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
-		return p
+		return err
 	}
 
-	rel, err := filepath.Rel(wd, p)
-	if err != nil || !filepath.IsAbs(p) || strings.HasPrefix(rel, "..") {
-		return p
+	defer func() {
+		_ = f.Close()
+	}()
+
+	if info, err := f.Stat(); err == nil && info.Size() > 0 {
+		if _, err := f.WriteString("\n\n---\n\n"); err != nil {
+			return err
+		}
 	}
 
-	return rel
+	_, err = f.WriteString(b.String())
+
+	return err
 }
 
 // writeDiff lists every value of the new profile that differs from the
@@ -219,7 +331,14 @@ func (rep *report) writeDiff(b *strings.Builder) error {
 		return err
 	}
 
-	prevData, err := profile.Encode(rep.previous)
+	return writeProfileDiff(b, rep.previous, cur, data)
+}
+
+// writeProfileDiff lists every value of cur, decoded from data, that
+// differs from previous with previous's version tokens rewritten to cur's
+// version, by where it comes from.
+func writeProfileDiff(b *strings.Builder, previous, cur *profile.Spec, data []byte) error {
+	prevData, err := profile.Encode(previous)
 	if err != nil {
 		return err
 	}
@@ -233,12 +352,12 @@ func (rep *report) writeDiff(b *strings.Builder) error {
 		return err
 	}
 
-	rw := capture.NewRewriter(rep.previous, cur)
+	rw := capture.NewRewriter(previous, cur)
 
 	b.WriteString("Version strings and the navigation's accept-encoding, rewritten in the previous profile before comparing (`capture.NewRewriter`):\n\n")
 
 	for _, name := range []string{"user-agent", "sec-ch-ua", "accept-encoding"} {
-		if old, now := navigationValue(rep.previous, name), navigationValue(cur, name); old != "" || now != "" {
+		if old, now := navigationValue(previous, name), navigationValue(cur, name); old != "" || now != "" {
 			fmt.Fprintf(b, "- %s: `%s` → `%s`\n", name, old, now)
 		}
 	}
