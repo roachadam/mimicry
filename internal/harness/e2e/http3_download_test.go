@@ -66,7 +66,7 @@ func TestHTTP3DownloadMatchesBrowser(t *testing.T) {
 
 			holdRace(p)
 
-			got := runH3Page(t, p, server.H3Download, want[0])
+			got := runDownload(t, p, want[0], nil)
 			c := downloadConn(t, got)
 			violations, summary := bulkRuleViolations(p.QUIC, c)
 
@@ -118,7 +118,7 @@ func TestHTTP3ACKEvery(t *testing.T) {
 
 			holdRace(p)
 
-			got := runH3PageWith(t, p, server.H3Download, want[0], func(cfg *mimicry.Config) {
+			got := runDownload(t, p, want[0], func(cfg *mimicry.Config) {
 				cfg.HTTP3ACKEvery = every
 			})
 
@@ -140,11 +140,25 @@ func TestHTTP3ACKEvery(t *testing.T) {
 	t.Skip("no profile in the run counts its ACKs more often than every 20")
 }
 
-// downloadConn is the page's QUIC connection that carried the download:
-// the one the server sent most to.
-func downloadConn(t *testing.T, page *capture.Page) *quictrace.Conn {
+// runDownload walks the h3-download page. On a machine so busy that QUIC is
+// not up when the page asks for the download, it goes over TCP, as the
+// browser's would: the page then runs again, up to edgeRuns times in all.
+func runDownload(t *testing.T, p *profile.Spec, want *capture.Page, config func(*mimicry.Config)) *capture.Page {
 	t.Helper()
 
+	for run := 1; ; run++ {
+		got := runH3PageWith(t, p, server.H3Download, want, config)
+		if bulkConn(got) != nil || run == edgeRuns {
+			return got
+		}
+
+		t.Logf("run %d: the download went over TCP; running the page again", run)
+	}
+}
+
+// bulkConn is the page's QUIC connection that carried the download, the one
+// the server sent most to; nil if none did.
+func bulkConn(page *capture.Page) *quictrace.Conn {
 	var best *quictrace.Conn
 	for _, c := range page.QUIC {
 		if best == nil || len(c.Server) > len(best.Server) {
@@ -153,10 +167,22 @@ func downloadConn(t *testing.T, page *capture.Page) *quictrace.Conn {
 	}
 
 	if best == nil || len(best.Server) < downloadPackets {
-		t.Fatal("no QUIC connection carried the download")
+		return nil
 	}
 
 	return best
+}
+
+// downloadConn is bulkConn; it fails the test if there is none.
+func downloadConn(t *testing.T, page *capture.Page) *quictrace.Conn {
+	t.Helper()
+
+	c := bulkConn(page)
+	if c == nil {
+		t.Fatal("no QUIC connection carried the download")
+	}
+
+	return c
 }
 
 // holdRace gives p a race delay no handshake on a loaded machine outlasts

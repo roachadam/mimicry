@@ -65,6 +65,7 @@ It then plans the commit's changed paths as a pull request's, and runs what a fu
 
 - **Anything else runs every job and tier:** a direct push, a merge that bypassed the ruleset, a pull request whose `ci-ok` never passed, an API error. The `changes` job's log says which.
 - **Each push has its own concurrency group**, so a push queued behind another is never cancelled and every merge gets its run.
+- **Edge's and Brave's HTTP/3 edge pages** run nightly, by hand and before a release (`MIMICRY_H3_REPEATS=1`), not on a push, for those whose `http3` and `quic` rules are Chrome's, measured times within a tenth (`internal/harness/e2e/h3twin_test.go`): the pages are mostly waits, and check the same code. One whose rules differ, as Brave's race delay on macOS, runs everywhere.
 - **What a push no longer repeats** still runs nightly, on every job and tier: a new vulnerability in the database, a flaky test, a runner change.
 - **Caches:** a job saves its caches when it runs on main. The jobs a push leaves out save theirs in the nightly run, so a pull request restores them from at most a day before.
 - The API reads need no token permission while the repository is public. If it goes private, they fail and every push gets a full run until `changes` gets `pull-requests: read` and `checks: read` (and `release.yml`'s `gate` too).

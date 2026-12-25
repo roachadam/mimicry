@@ -66,6 +66,8 @@
 160        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^firefox-.*-(macos|windows|ios) parallel=8
 100        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^firefox-.*-linux            parallel=8
 100        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^safari-                     parallel=8
+# With MIMICRY_H3_REPEATS=1 (nightly); a push leaves out those whose rules
+# are Chrome's (e2e/h3twin_test.go).
 140        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^edge-                       parallel=8
 185        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^brave-                      parallel=8
 80         main      ./e2e            TestHTTP3EdgeMatchesBrowser                              parallel=8

@@ -291,6 +291,16 @@ var interopCases = []interopCase{
 			e.newConnection()
 
 			info, _ := e.download(256*kib, 6)
+			// The loopback handshake can finish before a paused client's
+			// request goes out (missedEarly): a client that never sends
+			// it in 0-RTT fails every time.
+			for run := 1; run < edgeRuns && !info.Early; run++ {
+				e.t.Logf("run %d: the request came after the handshake; again on a new connection", run)
+				e.newConnection()
+
+				info, _ = e.download(256*kib, 6)
+			}
+
 			if !info.Used0RTT || !info.Early {
 				e.t.Errorf("the request on the resumed connection was not sent in 0-RTT (accepted %t, arrived in 0-RTT packets %t)", info.Used0RTT, info.Early)
 			}
@@ -411,14 +421,37 @@ var interopCases = []interopCase{
 			e.newConnection()
 
 			b := e.backends[0]
-			conns := b.conns.Load()
 
-			resp, _, err := e.do(http.MethodGet, "/too-early", nil)
-			if err != nil {
-				e.t.Fatalf("GET /too-early: %v", err)
+			var (
+				conns int64
+				resp  *http.Response
+				info  connInfo
+			)
+
+			// Again on a new connection when the request came after the
+			// handshake, as in 0rtt-accepted.
+			for run := 1; run <= edgeRuns; run++ {
+				if run > 1 {
+					e.t.Logf("run %d: the request came after the handshake; again on a new connection", run-1)
+					e.newConnection()
+				}
+
+				conns = b.conns.Load()
+
+				var err error
+
+				resp, _, err = e.do(http.MethodGet, "/too-early", nil)
+				if err != nil {
+					e.t.Fatalf("GET /too-early: %v", err)
+				}
+
+				info = e.h3(resp, "GET /too-early")
+
+				if b.tooEarly.Load() > 0 {
+					break
+				}
 			}
 
-			info := e.h3(resp, "GET /too-early")
 			if n := b.tooEarly.Load(); n != 1 {
 				e.t.Fatalf("the server answered %d requests 425, want the one in 0-RTT (%+v)", n, info)
 			}
@@ -1306,7 +1339,10 @@ type interopEnv struct {
 	backends []*backend
 	// cfg is the client's Config; tcpConns counts the TCP server's
 	// connections, tcpBytes their bytes.
-	cfg      mimicry.Config
+	cfg     mimicry.Config
+	tickets *mimicry.TicketCache
+	// zeroRTT: the case resumes QUIC (interopCase.zeroRTT).
+	zeroRTT  bool
 	tcpConns *atomic.Int64
 	tcpBytes *wireBytes
 }
@@ -1336,6 +1372,7 @@ func newInteropEnv(t *testing.T, p *profile.Spec, pki *interopPKI, c interopCase
 		seed:     h.Sum64(),
 		tcpConns: &atomic.Int64{},
 		tcpBytes: &wireBytes{},
+		zeroRTT:  c.zeroRTT,
 	}
 	opts := c.server
 
@@ -1397,6 +1434,13 @@ func newInteropEnv(t *testing.T, p *profile.Spec, pki *interopPKI, c interopCase
 
 // setTransport gives e a new Transport built from cfg.
 func (e *interopEnv) setTransport(cfg mimicry.Config) {
+	// The Transport's own, which newConnection can look into.
+	if cfg.Tickets == nil {
+		cfg.Tickets = mimicry.NewTicketCache()
+	}
+
+	e.tickets = cfg.Tickets
+
 	tr, err := mimicry.NewTransport(cfg)
 	if err != nil {
 		e.t.Fatal(err)
@@ -1699,10 +1743,48 @@ func (e *interopEnv) untilH3From(name string) {
 // newConnection closes the client's idle connections, so the next request
 // dials a new one (resumed where the profile resumes).
 func (e *interopEnv) newConnection() {
-	// A connection's first response may come before its session ticket
-	// is stored; one more request round trip makes sure.
+	// A connection's first response may come before its session ticket is
+	// stored: after one more request round trip, wait until it is, on a
+	// loaded machine too. A server that sends none leaves nothing to wait
+	// for; the next connection then resumes nothing.
 	e.get("/info")
+
+	if e.zeroRTT {
+		for end := time.Now().Add(ticketWait); !e.hasQUICTicket() && time.Now().Before(end); {
+			time.Sleep(time.Millisecond)
+		}
+	}
+
 	e.tr.CloseIdleConnections()
+}
+
+// ticketWait bounds newConnection's wait for a session ticket.
+const ticketWait = 2 * time.Second
+
+// hasQUICTicket reports whether the client holds an HTTP/3 session ticket.
+func (e *interopEnv) hasQUICTicket() bool {
+	e.t.Helper()
+
+	var saved bytes.Buffer
+	if err := e.tickets.WriteJSON(&saved); err != nil {
+		e.t.Fatal(err)
+	}
+
+	var tickets []struct {
+		QUIC bool `json:"quic"`
+	}
+
+	if err := json.Unmarshal(saved.Bytes(), &tickets); err != nil {
+		e.t.Fatal(err)
+	}
+
+	for _, t := range tickets {
+		if t.QUIC {
+			return true
+		}
+	}
+
+	return false
 }
 
 // download fetches n bytes of seed's stream over HTTP/3 and checks them.

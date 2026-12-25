@@ -29,6 +29,7 @@ moon run :test-full         # every supported profile, not only each browser's n
   - unset: each browser's newest on each platform (`chrome-156-windows` beside `chrome-156-macos`);
   - `all` (what `:test-full` sets): every supported one;
   - a comma-separated list of built-in names and profile file paths (`MIMICRY_PROFILES=safari-26-macos`, `MIMICRY_PROFILES=/abs/path/chrome-157-macos.json`).
+- **`MIMICRY_H3_REPEATS=1`** also runs the HTTP/3 edge pages of Edge and Brave where their rules repeat Chrome's (left out otherwise; a profile `MIMICRY_PROFILES` names always runs).
 - **Bench:** `moon run bench:micro` (layers 1-2) and `bench:run` need Docker and are never part of `:test`. `:vet` and `:lint` cover the bench module.
   - `bench:run` is the default run: layers 1-4 and 6, trimmed to many clients with small requests.
   - `BENCH_FULL=1` runs every layer and the full matrix.
