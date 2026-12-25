@@ -176,12 +176,14 @@ func (c *Conn) sizeSendBuffer() {
 
 // sendBufferSize is how much s buffers for sending. It may be less than s
 // holds already, after a loss or with more bulk streams: Write then waits.
+// Stream.outbuf, cut to the limit when it was taken, may go over a lower one by
+// what was left of a pipe buffer.
 func (s *Stream) sendBufferSize() int64 {
 	return max(s.outmaxbuf, s.conn.sendBuffer.Load()/max(s.conn.bulkStreams.Load(), 1))
 }
 
 // setBulk counts s among the connection's bulk streams, from when a Write
-// first fills its buffer until all it sent is acknowledged or it is reset.
+// first fills its buffer until nothing it wrote is left there or it is reset.
 // The caller holds s.outgate.
 func (s *Stream) setBulk(bulk bool) {
 	if s.bulk == bulk {

@@ -48,7 +48,7 @@ In `internal/quic`, for client connections only (`UPSTREAM.md`, change 30):
 - **The pacer** is credited on every pass of the loop, and a sender it held back sends
   what it could have since, as Chromium's `PacingSender` does.
 - **Bulk streams buffer** twice the window between them: those whose Write has filled its
-  buffer, until what they sent is acknowledged. Each keeps at least the 1 MB it had, and a
+  buffer, until nothing is left in it. Each keeps at least the 1 MB it had, and a
   `MaxStreamWriteBufferSize` set in the package's `Config` stays the limit.
 
 ## Evidence

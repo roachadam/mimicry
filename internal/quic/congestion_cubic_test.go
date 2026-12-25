@@ -341,3 +341,75 @@ func TestSendBufferShared(t *testing.T) {
 		t.Errorf("with a 64 KB limit in Config, a stream buffers %d", got)
 	}
 }
+
+// A stream stops counting as bulk once what it wrote is acknowledged, though
+// it stays open: a count left behind would cut every later upload's share.
+func TestBulkStreamCount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tc := newProfileTestConn(t, profiles.ChromeMacOS().Name(), func(p *transportParameters) {
+			p.initialMaxData = 1 << 30
+			p.initialMaxStreamDataBidiRemote = 1 << 30
+			p.initialMaxStreamsBidi = 10
+		})
+		tc.readFlight()
+		tc.serverFlight()
+		tc.readFlight()
+		tc.serverOneRTT(debugFrameHandshakeDone{})
+
+		s, err := tc.conn.NewStream(canceledContext())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		wrote := make(chan error, 1)
+
+		go func() {
+			_, err := s.Write(make([]byte, 3<<20))
+			if err == nil {
+				err = s.Flush()
+			}
+
+			wrote <- err
+		}()
+
+		synctest.Wait()
+
+		if n := tc.conn.bulkStreams.Load(); n != 1 {
+			t.Fatalf("%d bulk streams with a buffer full, want 1", n)
+		}
+
+		var first, last packetNumber = -1, -1
+
+		for idle := 0; idle < 100; idle++ {
+			for d := tc.readDatagram(); d != nil; d = tc.readDatagram() {
+				for _, p := range d.packets {
+					if p.ptype != packetType1RTT {
+						continue
+					}
+
+					if first < 0 {
+						first = p.num
+					}
+
+					last, idle = p.num, 0
+				}
+			}
+
+			if last >= 0 {
+				tc.serverOneRTT(debugFrameAck{
+					ranges: []i64range[packetNumber]{{first, last + 1}},
+				})
+			}
+
+			time.Sleep(time.Millisecond)
+		}
+
+		if err := <-wrote; err != nil {
+			t.Fatal(err)
+		}
+
+		if n := tc.conn.bulkStreams.Load(); n != 0 {
+			t.Errorf("%d bulk streams with everything acknowledged and the stream open, want 0", n)
+		}
+	})
+}

@@ -874,8 +874,11 @@ func (s *Stream) outUnlockNoQueue() streamState {
 
 	isDone := s.outclosed.isReceived() && s.outacked.isrange(0, s.out.end) || // all data acked
 		s.outreset.isSet() // reset locally
+	if s.outreset.isSet() || s.out.start == s.out.end { // mimicry
+		s.setBulk(false)
+	}
+
 	if isDone {
-		s.setBulk(false) // mimicry
 		select {
 		case <-s.outdone:
 		default:
