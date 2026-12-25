@@ -163,13 +163,13 @@ Notes:
 
 #### `quic.tokens`, `zeroRtt`, `closeReply`
 
-- **`tokensResumed`, every profile but WebKit's:** W (2026-12-24). Connections to a host visited before, on every HTTP/3 page of every profile, QUIC v1:
+- **`tokensResumed`, every profile but WebKit's:** W (2026-12-24). Connections to a host with an earlier completed one in the sample, on the `h3-*` pages of every profile, QUIC v1:
 
   | | Resumes nothing | Resumes a session |
   | --- | --- | --- |
   | Chrome, Edge, Brave | 0 of 27 carry a token | 549 of 974 |
-  | Firefox | 0 of 1,099 | 648 of 648 |
-  | WebKit | all that had received one | 162 of 162 |
+  | Firefox | 0 of 986, 872 of them side connections (decision 0072) | 648 of 648 |
+  | WebKit | 18 of 18 | 162 of 162 |
 
   So Chrome and Firefox keep the token with the session, and send it only on a connection that resumes one. mimicry sent it on every connection until then. Those of Chrome that resume without it are a gap ([gaps.md](gaps.md)).
 - **Chrome 155:** W.

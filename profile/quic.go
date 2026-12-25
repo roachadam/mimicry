@@ -74,8 +74,9 @@ type QUIC struct {
 	// Tokens sends the server's last NEW_TOKEN token on a new connection.
 	Tokens bool `json:"tokens,omitempty"`
 	// TokensResumed sends it only on a connection that resumes a session,
-	// as Chrome and Firefox, which keep it with the session, do; without it
-	// a new connection that resumes nothing sends it too (Safari).
+	// as Chromium's browsers and desktop Firefox do; without it a new
+	// connection that resumes nothing sends it too, as WebKit's does
+	// (Safari, and every browser on iOS).
 	TokensResumed bool `json:"tokensResumed,omitempty"`
 	// ZeroRTT resumes QUIC connections with a ticket an earlier QUIC
 	// connection to the origin received, and sends a resumed connection's

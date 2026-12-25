@@ -588,10 +588,10 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     in 0-RTT; `http3.earlyData` holds methods only, so mimicry sends the navigation in 0-RTT.
   - **Detection**: Low.
   - **To close**: A navigation rule in `http3.earlyData` (`h3EdgeGaps`).
-- **Chrome's NEW_TOKEN cache**
+- **Chromium's NEW_TOKEN cache**
   - **Browsers**: Chrome, Edge and Brave.
   - **What differs**: They omit the token from some connections that resume a session: 549 of 974 carry it
-    (QUIC v1, every HTTP/3 page of every profile, 2026-12-24). mimicry always presents it there. What decides
+    (QUIC v1, the `h3-*` pages of every profile, 2026-12-24). mimicry always presents it there. What decides
     is not measured: the same connection of the same page differs between samples.
   - **Detection**: Low. One connection looks like Chrome's either way; only many show the share.
   - **To close**: Captures that vary when the token arrives against the session tickets (`sampleGaps`).

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -222,7 +223,8 @@ func (s *edgeSet) tokens(measured bool, e *collector) bool {
 // tokensResumed reports whether the browser keeps a token with the session
 // it resumes: none of the connections that resume nothing, to a host visited
 // before, carries one, on the edge pages as on h3-discovery and h3-page.
-// They must agree, and there must be some.
+// They must agree, and there must be some. Firefox's side connections
+// (capture.SideConnection) do not count.
 func (s *edgeSet) tokensResumed(e *collector) bool {
 	with, without := "", ""
 	add := func(at string, c *quictrace.Conn) {
@@ -243,7 +245,7 @@ func (s *edgeSet) tokensResumed(e *collector) bool {
 		done := map[string]bool{}
 
 		for _, a := range p.attempts {
-			if !a.resumed && done[a.c.Host] {
+			if !a.resumed && done[a.c.Host] && !capture.SideConnection(s.set.p, p.page, a.c) {
 				add(fmt.Sprintf("%s, QUIC connection %d", p.at, a.index+1), a.c)
 			}
 
