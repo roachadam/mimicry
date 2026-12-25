@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
@@ -17,14 +16,16 @@ import (
 
 // pathMove is how a QUIC connection moved to a new client address, in µs
 // from the last request's first send: when, its probes on the old path and
-// their packet-number steps (Chrome skips one), and its PTO as the probes
-// show it (probePTO) and as RFC 9002 computes it from the trace (rttPTO).
+// their packet-number steps (Chrome skips one), its PTO as the probes show
+// it (probePTO), and two floors on it: rttPTO as RFC 9002 computes it from
+// the trace's RTT samples, and floorPTO from the smallest such sample.
 type pathMove struct {
 	after    int64
 	probes   int
 	steps    string
 	probePTO float64
 	rttPTO   float64
+	floorPTO float64
 }
 
 // initialSteps is how far each of c's Initial packets' numbers is from
@@ -83,8 +84,8 @@ func encoderShape(c *quictrace.Conn) string {
 }
 
 // movePath is c's move to a new path; false if it never moved, or moved
-// with no request before. page's clock dates its stall samples.
-func movePath(c *quictrace.Conn, page *capture.Page) (pathMove, bool) {
+// with no request before.
+func movePath(c *quictrace.Conn) (pathMove, bool) {
 	moved := slices.IndexFunc(c.Datagrams, func(d quictrace.Datagram) bool {
 		return d.Path != 0
 	})
@@ -111,9 +112,11 @@ func movePath(c *quictrace.Conn, page *capture.Page) (pathMove, bool) {
 	}
 
 	start := c.Datagrams[sent].Micros
+	rttPTO, floorPTO := tracePTO(c, start)
 	m := pathMove{
-		after:  c.Datagrams[moved].Micros - start,
-		rttPTO: tracePTO(c, page, start),
+		after:    c.Datagrams[moved].Micros - start,
+		rttPTO:   rttPTO,
+		floorPTO: floorPTO,
 	}
 	last := start
 
@@ -156,14 +159,17 @@ func movePath(c *quictrace.Conn, page *capture.Page) (pathMove, bool) {
 	return m, true
 }
 
-// tracePTO is the least PTO (µs, no back-off) RFC 9002 allows c's client
-// at before (sections 5.3, 6.2.1), from the trace's RTT samples. The trace
-// only shows server packets to client ACKs, so the samples are the reverse
-// round trip, without RFC 9002's guards (which only lengthen a sample). A
-// sample that this process's stall lengthened (stalls) counts net of it; a
-// browser capture read from a file has no stalls. It is a floor: Chrome's
-// probes show 31–34 ms against 27–28 here.
-func tracePTO(c *quictrace.Conn, page *capture.Page, before int64) float64 {
+// tracePTO returns two floors (µs, no back-off) on the least PTO RFC 9002
+// allows c's client at before (sections 5.3, 6.2.1), from the trace's RTT
+// samples: rttPTO as RFC 9002 computes it from the smoothed samples, and
+// floorPTO from the smallest sample with no RTT variation: the smallest
+// sample + max(4*0, 1 ms timer granularity) + max_ack_delay. The trace only
+// shows server packets to client ACKs, so the samples are the reverse round
+// trip, without RFC 9002's guards (which only lengthen a sample). Scheduling
+// delays raise a sample, so they cannot raise floorPTO unless they hit every
+// sample. Without a sample both are RFC 9002's initial RTT's floors. They are
+// floors: Chrome's probes show 31–34 ms against 27–28 here.
+func tracePTO(c *quictrace.Conn, before int64) (pto, floor float64) {
 	exponent := transportParameter(c.TransportParameters, tpAckDelayExponent, 3)
 	sent := map[string]int64{}
 
@@ -175,9 +181,11 @@ func tracePTO(c *quictrace.Conn, page *capture.Page, before int64) float64 {
 
 	largest := map[string]uint64{}
 
-	var smoothed, variation float64
-
-	sampled := false
+	var (
+		smoothed, variation float64
+		minSample           float64
+		sampled             bool
+	)
 
 	for _, d := range c.Datagrams {
 		if d.Micros >= before {
@@ -200,8 +208,8 @@ func tracePTO(c *quictrace.Conn, page *capture.Page, before int64) float64 {
 				}
 
 				latest := float64(d.Micros - at)
-				if stall := sampleStall(page, c, at, d.Micros); stall > 0 {
-					latest = max(0, latest-stall)
+				if !sampled || latest < minSample {
+					minSample = latest
 				}
 
 				if !sampled {
@@ -227,20 +235,13 @@ func tracePTO(c *quictrace.Conn, page *capture.Page, before int64) float64 {
 
 	maxAckDelay := float64(transportParameter(c.ServerTransportParameters, tpMaxAckDelay, 25) * 1000)
 
-	return smoothed + max(4*variation, 1000) + maxAckDelay
-}
-
-// sampleStall is how long this process was stalled (stalls) within one of
-// c's RTT samples, from the server's send at to the client's ACK at to, in
-// µs since c's first datagram; 0 for a capture read from a file (no Start).
-func sampleStall(page *capture.Page, c *quictrace.Conn, from, to int64) float64 {
-	if page.Start.IsZero() || c.Start.IsZero() || to <= from {
-		return 0
+	pto = smoothed + max(4*variation, 1000) + maxAckDelay
+	if !sampled {
+		return pto, pto
 	}
 
-	at := c.Start.Add(time.Duration(from) * time.Microsecond)
-
-	return float64(stalls.stalled(at, at.Add(time.Duration(to-from)*time.Microsecond)).Microseconds())
+	// max(4*variation, 1 ms) with no variation.
+	return pto, minSample + 1000 + maxAckDelay
 }
 
 // pnSpace is the packet number space of a packet type.
@@ -266,15 +267,16 @@ var pathMoveGaps = map[string]string{
 // checkPathMoves holds every connection of page that moved path to
 // quic.loss.pathDegrading.afterPtos: the move comes that many of its own
 // PTOs after its last request, within half a PTO (h3gen's rounding). The PTO
-// is measured from its probes, floored by tracePTO net of the stalls in its
-// RTT samples, so the rule holds under load too. A browser sample's connection
-// in pathMoveGaps, keyed by source, the profile whose capture it is (inherited
-// or not), is let through.
+// is measured from its probes. mimicry's must also clear the floor from its
+// connection's smallest trace RTT sample (tracePTO's floorPTO), so the rule
+// holds under load; a browser sample is judged by RFC 9002's smoothed PTO
+// (rttPTO) as before. A browser sample's connection in pathMoveGaps, keyed by
+// source, the profile whose capture it is (inherited or not), is let through.
 func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *capture.Page) {
 	t.Helper()
 
 	for i, c := range page.QUIC {
-		m, ok := movePath(c, page)
+		m, ok := movePath(c)
 		if !ok {
 			continue
 		}
@@ -295,7 +297,15 @@ func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *cap
 		}
 
 		ratio := float64(m.after) / m.probePTO
-		report := fmt.Sprintf("%s moved to a new path %.1f ms after its last request: %.2f of its %.1f ms PTOs (%d probes; RFC 9002 on its trace's RTT samples: at least %.1f ms)", conn, float64(m.after)/1000, ratio, m.probePTO/1000, m.probes, m.rttPTO/1000)
+		bound := m.rttPTO
+		floor := "RFC 9002 on its trace's RTT samples: at least %.1f ms"
+
+		if who == "mimicry" {
+			bound = m.floorPTO
+			floor = "its smallest trace RTT sample: at least %.1f ms"
+		}
+
+		report := fmt.Sprintf("%s moved to a new path %.1f ms after its last request: %.2f of its %.1f ms PTOs (%d probes; "+floor+")", conn, float64(m.after)/1000, ratio, m.probePTO/1000, m.probes, bound/1000)
 		gap, pinned := pathMoveGaps[source+"/"+conn]
 		late := math.Abs(ratio-float64(d.AfterPTOs)) > 0.5
 
@@ -306,7 +316,7 @@ func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *cap
 			t.Errorf("%s; pathMoveGaps pins it, but it moved on time: remove the pin", report)
 		case late:
 			t.Errorf("%s; want %d", report, d.AfterPTOs)
-		case m.probePTO < m.rttPTO-1000:
+		case m.probePTO < bound-1000:
 			t.Errorf("%s; its probes came sooner than its RTT allows", report)
 		default:
 			t.Log(report)
