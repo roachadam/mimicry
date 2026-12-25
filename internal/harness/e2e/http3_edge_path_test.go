@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
@@ -82,8 +83,8 @@ func encoderShape(c *quictrace.Conn) string {
 }
 
 // movePath is c's move to a new path; false if it never moved, or moved
-// with no request before.
-func movePath(c *quictrace.Conn) (pathMove, bool) {
+// with no request before. page's clock dates its stall samples.
+func movePath(c *quictrace.Conn, page *capture.Page) (pathMove, bool) {
 	moved := slices.IndexFunc(c.Datagrams, func(d quictrace.Datagram) bool {
 		return d.Path != 0
 	})
@@ -112,7 +113,7 @@ func movePath(c *quictrace.Conn) (pathMove, bool) {
 	start := c.Datagrams[sent].Micros
 	m := pathMove{
 		after:  c.Datagrams[moved].Micros - start,
-		rttPTO: tracePTO(c, start),
+		rttPTO: tracePTO(c, page, start),
 	}
 	last := start
 
@@ -158,9 +159,11 @@ func movePath(c *quictrace.Conn) (pathMove, bool) {
 // tracePTO is the least PTO (µs, no back-off) RFC 9002 allows c's client
 // at before (sections 5.3, 6.2.1), from the trace's RTT samples. The trace
 // only shows server packets to client ACKs, so the samples are the reverse
-// round trip, without RFC 9002's guards (which only lengthen a sample). It is
-// a floor: Chrome's probes show 31–34 ms against 27–28 here.
-func tracePTO(c *quictrace.Conn, before int64) float64 {
+// round trip, without RFC 9002's guards (which only lengthen a sample). A
+// sample that this process's stall lengthened (stalls) counts net of it; a
+// browser capture read from a file has no stalls. It is a floor: Chrome's
+// probes show 31–34 ms against 27–28 here.
+func tracePTO(c *quictrace.Conn, page *capture.Page, before int64) float64 {
 	exponent := transportParameter(c.TransportParameters, tpAckDelayExponent, 3)
 	sent := map[string]int64{}
 
@@ -197,6 +200,10 @@ func tracePTO(c *quictrace.Conn, before int64) float64 {
 				}
 
 				latest := float64(d.Micros - at)
+				if stall := sampleStall(page, c, at, d.Micros); stall > 0 {
+					latest = max(0, latest-stall)
+				}
+
 				if !sampled {
 					smoothed, variation, sampled = latest, latest/2, true
 					continue
@@ -223,6 +230,19 @@ func tracePTO(c *quictrace.Conn, before int64) float64 {
 	return smoothed + max(4*variation, 1000) + maxAckDelay
 }
 
+// sampleStall is how long this process was stalled (stalls) within one of
+// c's RTT samples, from the server's send at to the client's ACK at to, in
+// µs since c's first datagram; 0 for a capture read from a file (no Start).
+func sampleStall(page *capture.Page, c *quictrace.Conn, from, to int64) float64 {
+	if page.Start.IsZero() || c.Start.IsZero() || to <= from {
+		return 0
+	}
+
+	at := c.Start.Add(time.Duration(from) * time.Microsecond)
+
+	return float64(stalls.stalled(at, at.Add(time.Duration(to-from)*time.Microsecond)).Microseconds())
+}
+
 // pnSpace is the packet number space of a packet type.
 func pnSpace(typ string) string {
 	if typ == quictrace.PacketInitial || typ == quictrace.PacketHandshake {
@@ -246,14 +266,15 @@ var pathMoveGaps = map[string]string{
 // checkPathMoves holds every connection of page that moved path to
 // quic.loss.pathDegrading.afterPtos: the move comes that many of its own
 // PTOs after its last request, within half a PTO (h3gen's rounding). The PTO
-// is measured from its probes, floored by tracePTO, so the rule holds under
-// load too. A browser sample's connection in pathMoveGaps, keyed by source,
-// the profile whose capture it is (inherited or not), is let through.
+// is measured from its probes, floored by tracePTO net of the stalls in its
+// RTT samples, so the rule holds under load too. A browser sample's connection
+// in pathMoveGaps, keyed by source, the profile whose capture it is (inherited
+// or not), is let through.
 func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *capture.Page) {
 	t.Helper()
 
 	for i, c := range page.QUIC {
-		m, ok := movePath(c)
+		m, ok := movePath(c, page)
 		if !ok {
 			continue
 		}

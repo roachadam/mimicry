@@ -616,7 +616,7 @@ func (e *interopEnv) childBackend(opts backendOpts) *backend {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() {
+	e.onClose(func() {
 		_ = stdin.Close()
 		_ = cmd.Wait()
 	})

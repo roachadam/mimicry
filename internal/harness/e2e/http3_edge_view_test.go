@@ -388,7 +388,7 @@ func edgeFeatures(page *capture.Page, omitsTokens bool) (f features, ms, stalled
 				ms[k+" last datagram"] = int(c.Datagrams[len(c.Datagrams)-1].Micros / 1000)
 			}
 
-			if m, ok := movePath(c); ok {
+			if m, ok := movePath(c, page); ok {
 				f.cat[k+" new path"] = "yes"
 				f.num[k+" probes before new path"] = m.probes
 				f.cat[k+" probe packet number steps"] = m.steps
