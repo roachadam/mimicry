@@ -2,6 +2,9 @@ package e2e
 
 import (
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -130,4 +133,31 @@ func raceDelay(p *profile.Spec) (lo, hi int64) {
 	ms := int64(p.QUIC.Loss.InitialPTOMillis)
 
 	return ms, ms
+}
+
+// missedEarly reports the first request on page that waited for a resumed
+// connection's handshake where every browser sample sent it in 0-RTT. Over
+// loopback the server answers in well under a millisecond, so a pause between
+// the ClientHello and the request that made it lets the handshake finish
+// first; over a network a round trip leaves room. The stall watcher sees such
+// a pause only in part, so none is asked for: a client that never sends the
+// request in 0-RTT misses it on every run.
+func missedEarly(page *capture.Page, want []*capture.Page) (string, bool) {
+	const early = "0-RTT: 0-RTT"
+
+	got, _, _ := edgeFeatures(page, false)
+	for _, k := range slices.Sorted(maps.Keys(got.cat)) {
+		if !strings.HasSuffix(k, " streams") || !strings.Contains(got.cat[k], "0-RTT: held") {
+			continue
+		}
+
+		if !slices.ContainsFunc(want, func(w *capture.Page) bool {
+			f, _, _ := edgeFeatures(w, false)
+			return !strings.HasSuffix(f.cat[k], early)
+		}) {
+			return fmt.Sprintf("%s: %s, where the browser's went in 0-RTT", k, got.cat[k]), true
+		}
+	}
+
+	return "", false
 }

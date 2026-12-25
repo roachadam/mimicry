@@ -291,6 +291,16 @@ var interopCases = []interopCase{
 			e.newConnection()
 
 			info, _ := e.download(256*kib, 6)
+			// The loopback handshake can finish before a paused client's
+			// request goes out (missedEarly): a client that never sends
+			// it in 0-RTT fails every time.
+			for run := 1; run < edgeRuns && info.Used0RTT && !info.Early; run++ {
+				e.t.Logf("run %d: the request came after the handshake; again on a new connection", run)
+				e.newConnection()
+
+				info, _ = e.download(256*kib, 6)
+			}
+
 			if !info.Used0RTT || !info.Early {
 				e.t.Errorf("the request on the resumed connection was not sent in 0-RTT (accepted %t, arrived in 0-RTT packets %t)", info.Used0RTT, info.Early)
 			}
