@@ -45,7 +45,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0019](decisions/0019-transport-is-one-browsing-entity.md) | A Transport is one browsing entity | Amended by 0040, 0044 |
 | [0020](decisions/0020-connection-pool-package.md) | The connection pool is its own package | Amended by 0040 |
 | [0029](decisions/0029-scope-what-gets-modelled.md) | Model what anti-bot systems check or users notice | Amended by 0036, 0037 |
-| [0034](decisions/0034-request-plans.md) | Request plans: RoundTrip's path, without sending | Accepted |
+| [0034](decisions/0034-request-plans.md) | Request plans: RoundTrip's path, without sending | Amended |
 | [0041](decisions/0041-default-request-timeout.md) | `NewClient` times requests out after 30 s | Accepted |
 | [0046](decisions/0046-response-decompression.md) | Responses are decoded whoever set `Accept-Encoding` | Accepted |
 | [0069](decisions/0069-language-bindings.md) | Python and Node bindings through a per-process `mimicry-core` child: framed, multiplexed protocol with protobuf messages over a socketpair (anonymous pipes on Windows); Go's names in each SDK; callbacks as data plus `VerifyConnection`; no in-process cgo, daemon or local proxy | Accepted; amended (the wire protocol's details; the schema, the core and WebSocket framing; the Node SDK; the Python SDK; the release pipeline and the name `mimicry-http`) |
@@ -114,6 +114,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0062](decisions/0062-saved-tls-tickets.md) | Session tickets shared and saved on request (`Config.Tickets`), one browser per cache; proxies named by a hash, swept proxies' tickets dropped | Accepted |
 | [0064](decisions/0064-client-certificates.md) | Client certificates as each browser sends them: `tls.clientAuth` (schemes, resumption, Chrome's dropped first connection), unmeasured is `ErrNotMeasured` | Accepted |
 | [0068](decisions/0068-real-ech.md) | Real ECH from DNS HTTPS records, as each browser sends it (`tls.realEch`, hellogen from the `ech` capture): the browser's config, suite, inner hello and reconnection; GREASE over QUIC, through proxies and where not measured | Accepted |
+| [0074](decisions/0074-bounded-per-origin-state.md) | Per-origin state of a long-lived Transport is bounded (4,096 origins, least recently used out; in-use entries kept; Brave q hashed, not stored) | Accepted |
 
 ### Proxies and WebSockets
 

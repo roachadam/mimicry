@@ -377,8 +377,9 @@ func newEngine(cfg Config, clock clockwork.Clock, onWait func(string)) (*Engine,
 		}
 
 		e.quic = &quicState{
-			origins: map[string]*origin{},
-			alts:    alts,
+			origins:       map[string]*origin{},
+			originSweepAt: maxOrigins,
+			alts:          alts,
 			pool: pool.New[*quicConn, noExclusive](pool.Config{
 				Clock:       clock,
 				IdleTimeout: idle,

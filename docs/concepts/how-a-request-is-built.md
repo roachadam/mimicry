@@ -258,12 +258,18 @@ A `Plan` holds:
   value or the jar's cookies. `Dropped`: profile headers your
   `HeaderOrderKey` leaves out.
 
-Plan changes nothing. It dials nothing, looks nothing up, and leaves the
-cookie jar, last navigation, preflight cache and connections as they
-were. It returns the error `RoundTrip` would return before sending, but
-never a `*CORSError`, since that is the server's answer. A plan is a
-snapshot: a response that sets cookies, or a navigation in between,
-changes what goes out. See `ExampleTransport_Plan` for a full example.
+Plan dials nothing, looks nothing up, and leaves the cookie jar, last
+navigation, preflight cache, pools, tickets and HTTP/3 state as they were.
+It returns the error `RoundTrip` would return before sending, but never a
+`*CORSError`, since that is the server's answer. A plan is a snapshot: a
+response that sets cookies, or a navigation in between, changes what goes
+out.
+
+A first plan settles a host's network client hints, so the plan shows the
+value the next request sends; Brave's Accept-Language q comes from the
+Transport's maphash seed and page origin, so a plan changes nothing for it.
+Reading the default client hint store for a plan does not change its
+eviction order. See `ExampleTransport_Plan` for a full example.
 
 ## 6. Seeing what was sent
 

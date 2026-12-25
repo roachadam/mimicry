@@ -110,11 +110,19 @@ type planner interface {
 }
 
 // Plan returns what RoundTrip would send for req now, without sending
-// anything, opening connections, resolving names, or changing any
-// Transport state. It takes RoundTrip's own path, so the lines match
-// what RoundTrip writes as long as nothing changes in between. Pass req
-// as RoundTrip gets it (As, With or Exact; a redirect hop with its
-// Response); its body is never read.
+// anything, opening connections, resolving names, or changing the cookie
+// jar, last navigation, preflight cache, pools, tickets or HTTP/3 state.
+// It takes RoundTrip's own path, so the lines match what RoundTrip writes
+// as long as nothing changes in between. Pass req as RoundTrip gets it
+// (As, With or Exact; a redirect hop with its Response); its body is never
+// read.
+//
+// A first plan settles a host's network client hints (rtt and downlink)
+// the same way the request RoundTrip sends would, so the plan shows the
+// value the next request sends. Brave's Accept-Language q is maphash of the
+// page origin under the Transport's seed, constant without stored state.
+// Reading the default client hint store for a plan does not change its
+// eviction order.
 //
 // Plan returns the errors RoundTrip would return before sending
 // (ErrNotMeasured, ErrPlacement, ...); per-protocol errors go in Lines.

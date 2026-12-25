@@ -157,7 +157,7 @@ func (e *Engine) h3Now(r route) (quic, decided bool) {
 	defer q.mu.Unlock()
 
 	o := q.origins[r.key]
-	if _, ok := e.alternative(o, r); !ok {
+	if _, ok := e.alternativePeek(o, r); !ok {
 		return false, true
 	}
 
@@ -194,7 +194,7 @@ func (e *Engine) h3Now(r route) (quic, decided bool) {
 // the origin's Alt-Svc, or before one is known its own port (h3=":port"
 // on the same port, as servers usually advertise it).
 func (e *Engine) altPort(r route) string {
-	if port, ok := e.quic.alts.Get(r.alt); ok {
+	if port, ok := e.quic.alts.Peek(r.alt); ok {
 		return strconv.Itoa(int(port))
 	}
 

@@ -280,8 +280,15 @@ type setRequest struct {
 }
 
 func (j *Jar) set(r setRequest, line string) Event {
+	var eventURL *url.URL
+	if r.URL != nil {
+		u := *r.URL
+
+		eventURL = &u
+	}
+
 	e := Event{
-		URL:  r.URL,
+		URL:  eventURL,
 		Line: line,
 	}
 	reject := func(why string) Event {
