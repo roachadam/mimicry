@@ -86,6 +86,9 @@ type config struct {
 	verify      bool
 	realcheck   bool
 	retries     int
+	pr          bool
+	// prClient is the git and gh interface (-pr); tests replace it.
+	prClient prClient
 }
 
 func run() (retErr error) {
@@ -137,6 +140,7 @@ func run() (retErr error) {
 	flag.BoolVar(&cfg.verify, "verify", true, "run the profile's e2e tests after installing it")
 	flag.BoolVar(&cfg.realcheck, "realcheck", true, "run cmd/realcheck for the browser after installing the profile")
 	flag.IntVar(&cfg.retries, "retries", 1, "automatic retries for a target whose capture fails within the run")
+	flag.BoolVar(&cfg.pr, "pr", false, "after installing and verifying, commit the files the run wrote, push a branch and open a draft pull request (requires a clean worktree based on current origin/main and gh auth)")
 	flag.Parse()
 
 	if *browsers == "" && cfg.resume == "" {
@@ -225,6 +229,21 @@ func execute(ctx context.Context, cancel context.CancelFunc, cfg config, browser
 
 	if _, err := os.Stat("testdata/captures"); err != nil {
 		return errors.New("run refresh in internal/harness/")
+	}
+
+	if cfg.pr {
+		if cfg.prClient == nil {
+			client, err := newGitHubPRClient(ctx)
+			if err != nil {
+				return fmt.Errorf("-pr: %w", err)
+			}
+
+			cfg.prClient = client
+		}
+
+		if err := cfg.prClient.Preflight(ctx); err != nil {
+			return fmt.Errorf("-pr refused: %w", err)
+		}
 	}
 
 	if cfg.resume != "" {
@@ -684,10 +703,16 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 			continue
 		}
 
+		o.report = path
 		log.Printf("%s: report in %s", o.p.Target, path)
 	}
 
-	return r.summary(outcomes)
+	var prErr error
+	if !cfg.deriveOnly && !cfg.captureOnly {
+		prErr = r.openPR(ctx, cfg, outcomes)
+	}
+
+	return errors.Join(prErr, r.summary(outcomes))
 }
 
 // outcome is one target's progress through finish.
@@ -695,6 +720,8 @@ type outcome struct {
 	p       *plan
 	rep     *report
 	derived string
+	// report is the written report's path, when one was written.
+	report string
 	// capture marks a target whose capture failed: it has no complete
 	// capture set and is not derived, installed or tested.
 	capture bool

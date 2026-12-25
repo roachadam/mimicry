@@ -27,6 +27,7 @@ go run ./cmd/refresh -browser chrome-ios -listen <mac-ip>   # Chrome on an iPhon
 go run ./cmd/refresh -browser firefox-ios -listen <mac-ip>  # Firefox on an iPhone, served from this Mac
 go run ./cmd/refresh -browser chrome -mini <alias> -resume <staging>  # recapture only incomplete targets, then derive/install/verify
 go run ./cmd/refresh -browser chrome -mini <alias> -retries 2   # retry a failed capture up to twice
+go run ./cmd/refresh -browser chrome -mini <alias> -pr   # open a draft PR with the run's files and report
 ```
 
 The setup assumes two Macs: the one you work on, which only runs the tool
@@ -535,6 +536,21 @@ instead of fetching one (Chrome for Testing; [capturing](capturing.md)),
 and the preflight reads that build's version, so the plan picks its
 profile.
 
+`-pr` is off by default. At the start, before any capture, it refuses
+unless the worktree is clean, based on current `origin/main`, and
+`gh auth status` works. After install and verification it creates a
+branch, commits only the files the run wrote, pushes, and opens a DRAFT
+pull request; it never merges it or marks it ready. The PR body comes from
+the run's own data: browser versions and where each build came from,
+captured and inherited scenarios, the profile fields that changed from the
+previous version, e2e and realcheck results, failed targets, and when a
+result was not obtained. If a generator refuses or tests fail, it still
+opens the draft with a title prefixed `needs a look:` and the exact error
+or difference; a profile the generators refused is never committed, and
+the body says what is missing. It also drafts the `profiles/evidence/profiles.md`
+notes from facts in the run (with anything needing judgement marked in the
+PR body).
+
 ## What stays manual
 
 - Reviewing the report and any generator refusal; new gap entries.
@@ -554,7 +570,10 @@ profile.
 - New Safari versions come only with macOS updates: update the second
   Mac's macOS to capture one. It moved to macOS 27 in December 2026, which
   ended Safari 26's captures; the `safari-26-*` profiles keep theirs.
-- Committing: the tool never touches git.
+- Committing and merging: without `-pr` the tool never touches git. With
+  `-pr` it commits only the files the run wrote and opens a draft PR for
+  review; reviewing its evidence notes and differences, merging, and any
+  gap entries remain manual.
 
 What the tool runs underneath, and how to capture by hand:
 [Capturing browsers](capturing.md).

@@ -219,7 +219,14 @@ func (rep *report) writeDiff(b *strings.Builder) error {
 		return err
 	}
 
-	prevData, err := profile.Encode(rep.previous)
+	return writeProfileDiff(b, rep.previous, cur, data)
+}
+
+// writeProfileDiff lists every value of cur, decoded from data, that
+// differs from previous with previous's version tokens rewritten to cur's
+// version, by where it comes from.
+func writeProfileDiff(b *strings.Builder, previous, cur *profile.Spec, data []byte) error {
+	prevData, err := profile.Encode(previous)
 	if err != nil {
 		return err
 	}
@@ -233,12 +240,12 @@ func (rep *report) writeDiff(b *strings.Builder) error {
 		return err
 	}
 
-	rw := capture.NewRewriter(rep.previous, cur)
+	rw := capture.NewRewriter(previous, cur)
 
 	b.WriteString("Version strings and the navigation's accept-encoding, rewritten in the previous profile before comparing (`capture.NewRewriter`):\n\n")
 
 	for _, name := range []string{"user-agent", "sec-ch-ua", "accept-encoding"} {
-		if old, now := navigationValue(rep.previous, name), navigationValue(cur, name); old != "" || now != "" {
+		if old, now := navigationValue(previous, name), navigationValue(cur, name); old != "" || now != "" {
 			fmt.Fprintf(b, "- %s: `%s` → `%s`\n", name, old, now)
 		}
 	}
