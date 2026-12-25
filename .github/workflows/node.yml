@@ -11,8 +11,8 @@
 # are the Go client's on the wire (TestNodeMatchesGo*). pack builds
 # every npm package (not published) and installs the host's from the
 # tarballs with npm, as users do. A pull request that changes only the
-# harness runs harness alone (scope: harness); a push to main whose pull
-# request ran the rest, the macOS test job alone (scope: macos).
+# harness runs harness alone (scope: harness); macos.yml runs the macOS
+# test job alone (scope: macos).
 name: Node SDK
 
 on:
@@ -22,6 +22,10 @@ on:
         description: 'all: every job; harness: TestNodeMatchesGo* only; macos: the macOS test job only.'
         type: string
         default: all
+      macos:
+        description: 'With scope all, the macOS test job too.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,11 +42,11 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # macOS only off pull requests (main, nightly, release): GitHub's
-      # macOS arm64 runners often never pick a job up, and the SDK's macOS
-      # path is the POSIX one Linux tests.
+      # macOS only nightly (macos.yml) and before a release: GitHub's macOS
+      # arm64 runners often never pick a job up, and the SDK's macOS path is
+      # the POSIX one Linux tests.
       matrix:
-        os: ${{ fromJSON(inputs.scope == 'macos' && '["macos-latest"]' || github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+        os: ${{ fromJSON(inputs.scope == 'macos' && '["macos-latest"]' || inputs.macos && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
         node: ['26']
         # Every Node 26 leg saves its OS's caches; the Linux one also checks
         # (tsc, eslint, generated code); Linux adds the oldest line, 22.

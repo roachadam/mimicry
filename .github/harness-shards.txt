@@ -44,11 +44,17 @@
 # The generators run on one goroutine (no go statements or parallel
 # subtests in them or the capture decoders), so without -race. Times from
 # a run by hand on 2026-11-08 (every main tier test, 8 shards), as below.
-25         gen       ./cmd/hellogen   TestRegenerateReproducesProfiles     norace
+67         gen       ./cmd/hellogen   TestRegenerateReproducesProfiles     norace
+# These two took 316 s and 204 s with -race (runner, 2026-12-25); weights
+# estimated from 5 s and 2.5 s locally without it.
+12         gen       ./cmd/hellogen   TestRealECHGapReportsPin             norace
+6          gen       ./cmd/hellogen   TestRegenerateReportsAllRefusals     norace
 3          gen       ./cmd/hellogen   TestRegenerateReadsInheritedCaptures norace
 14         gen       ./cmd/h3gen      TestRegenerateReproducesProfiles     norace
+2          gen       ./cmd/h3gen      TestRegenerateReportsAllRefusals     norace
 1          gen       ./cmd/h3gen      TestRegenerateReadsInheritedCaptures norace
 4          gen       ./cmd/kindsgen   TestRegenerateReproducesProfiles     norace
+2          gen       ./cmd/kindsgen   TestRegenerateReportsAllRefusals     norace
 1          gen       ./cmd/kindsgen   TestRegenerateReadsInheritedCaptures norace
 # Its subtests wait out each page's schedule (the longest, h3-broken, about
 # 72 s), but they compare timings: at -parallel 16 the runner's 4 CPUs
