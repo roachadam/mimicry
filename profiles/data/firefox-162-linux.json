@@ -9842,6 +9842,7 @@
     "ackDelay": "actual",
     "spinBit": "random",
     "tokens": true,
+    "tokensResumed": true,
     "zeroRtt": true,
     "closeReply": true,
     "loss": {

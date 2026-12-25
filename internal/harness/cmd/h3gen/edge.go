@@ -470,6 +470,7 @@ func deriveEdge(s *edgeSet, q *profile.QUIC, h *profile.HTTP3, prev profile.QUIC
 
 	q.ZeroRTT = s.zeroRTT(q, e)
 	q.Tokens = s.tokens(q.Tokens, e)
+	q.TokensResumed = q.Tokens && s.tokensResumed(e)
 
 	q.Loss = s.loss(q, e)
 	q.KeepAlive = s.keepAlive(prev.KeepAlive.From, e)

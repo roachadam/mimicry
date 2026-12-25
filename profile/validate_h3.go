@@ -139,6 +139,10 @@ func (c *checker) checkQUIC(q *QUIC) {
 		c.add(path+".credit", "needs streamDivisor >= 1, and either connectionDivisor >= 1 or connectionStreamWindow")
 	}
 
+	if q.TokensResumed && !q.Tokens {
+		c.add(path+".tokensResumed", "applies only with tokens")
+	}
+
 	vn := q.VersionNegotiation
 	if vn.DowngradeError != 0 && !vn.Retry {
 		c.add(path+".versionNegotiation.downgradeError", "applies only with retry")

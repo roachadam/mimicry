@@ -10321,6 +10321,7 @@
     "ackOnlyFrame": "MAX_DATA",
     "spinBit": "zero",
     "tokens": true,
+    "tokensResumed": true,
     "zeroRtt": true,
     "loss": {
       "initialPtoMs": 300,

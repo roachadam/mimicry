@@ -21,6 +21,7 @@ func (s *edgeSet) deriveFailurePair(q *profile.QUIC, h *profile.HTTP3) error {
 	s.silenced = s.silencedConns(e)
 	q.KeepAlive = s.keepAlive(q.KeepAlive.From, e)
 	q.Tokens = s.tokens(q.Tokens, e)
+	q.TokensResumed = q.Tokens && s.tokensResumed(e)
 	q.Loss = profile.QUICLoss{
 		PathDegrading: s.pathDegrading(q, e),
 	}
