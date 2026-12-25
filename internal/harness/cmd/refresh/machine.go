@@ -1451,15 +1451,6 @@ if (-not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath
 	return m.streamCmd(ctx, m.host+" cleanup", logFile, "cleanup", powershell(ctx, m.host, script))
 }
 
-// path is the file name in m's working directory as m sees it.
-func (m *machine) path(name string) string {
-	if m.host == "" {
-		return filepath.Join(m.dir, name)
-	}
-
-	return name
-}
-
 // shellQuote quotes s for a POSIX shell.
 func shellQuote(s string) string {
 	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:=,@+") == "" {

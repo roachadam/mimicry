@@ -205,37 +205,316 @@ func TestRunStampUniquePerProcess(t *testing.T) {
 	}
 }
 
-// -resume must refuse a run whose capture did not complete for every
-// target, rather than derive a profile from an incomplete capture set.
-func TestResumeRefusesIncompleteCapture(t *testing.T) {
-	complete := &plan{Target: "chrome", Finished: time.Now()}
-	failed := &plan{Target: "firefox", Finished: time.Now(), CaptureErr: "exit status 1"}
-	uncaptured := &plan{Target: "edge"}
+// -resume recaptures only the incomplete targets: one with CaptureErr set
+// or Finished zero, leaving complete targets untouched.
+func TestResumeCapturesOnlyIncompleteTarget(t *testing.T) {
+	origPreflight, origBuild, origCapture := preflightFunc, buildFunc, capturePlanFn
+	t.Cleanup(func() {
+		preflightFunc, buildFunc, capturePlanFn = origPreflight, origBuild, origCapture
+	})
 
-	for _, tc := range []struct {
-		name  string
-		plans []*plan
-		want  string
-	}{
-		{name: "complete", plans: []*plan{complete}},
-		{name: "failed capture", plans: []*plan{complete, failed}, want: "firefox"},
-		{name: "never captured", plans: []*plan{complete, uncaptured}, want: "edge"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := &refreshRun{Dir: t.TempDir(), Plans: tc.plans}
-			err := r.checkCaptured()
+	now := time.Now()
+	complete := &plan{Target: "chrome", Browser: "chrome", Platform: platformMacOS, Installed: "159.0.1.1", Finished: now, Started: now}
+	failed := &plan{Target: "firefox", Browser: "firefox", Platform: platformMacOS, Installed: "159.0.1.1", Finished: now, Started: now, CaptureErr: "exit status 1", Captures: []planned{{Scenario: "page", Samples: 1}}}
+	other := &plan{Target: "edge", Browser: "edge", Platform: platformMacOS, Installed: "159.0.1.1", Finished: now, Started: now}
 
-			if tc.want == "" {
-				if err != nil {
-					t.Fatalf("checkCaptured returned %v", err)
-				}
+	buildFunc = func(_ context.Context, _ string, _ string, _ string) (string, error) {
+		return filepath.Join(t.TempDir(), "capture"), nil
+	}
 
-				return
-			}
+	preflightFunc = func(_ context.Context, _ *machine) (*preflightReport, error) {
+		rep := &preflightReport{}
 
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("checkCaptured returned %v; want one naming %s", err, tc.want)
-			}
-		})
+		for _, b := range []struct{ name, version string }{{"chrome", "159.0.1.1"}, {"firefox", "159.0.1.1"}, {"edge", "159.0.1.1"}} {
+			rep.Browsers = append(rep.Browsers, struct {
+				Name       string `json:"name"`
+				App        string `json:"app"`
+				Version    string `json:"version"`
+				Unapproved bool   `json:"unapproved"`
+			}{Name: b.name, Version: b.version})
+		}
+
+		return rep, nil
+	}
+
+	var captured []string
+
+	capturePlanFn = func(_ *refreshRun, _ context.Context, p *plan) error {
+		captured = append(captured, p.Target)
+		p.Finished = time.Now()
+		p.Measured = []summaryLine{{Scenario: "page"}}
+		p.Completed = []string{"page"}
+
+		return nil
+	}
+
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Plans: []*plan{complete, failed, other}}
+
+	if err := r.resumeCapture(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(captured) != 1 || captured[0] != "firefox" {
+		t.Fatalf("captured %v; want only the failed firefox target", captured)
+	}
+
+	if complete.Finished != now || other.Finished != now || complete.CaptureAttempt != 0 || other.CaptureAttempt != 0 {
+		t.Error("resume changed a complete target")
+	}
+
+	if failed.CaptureErr != "" || failed.Finished.IsZero() {
+		t.Errorf("failed target after resume: CaptureErr %q, Finished %v", failed.CaptureErr, failed.Finished)
+	}
+}
+
+// -resume refuses to recapture when the browser version on the machine no
+// longer matches the plan, so a profile never mixes builds.
+func TestResumeRefusesVersionDrift(t *testing.T) {
+	origPreflight, origBuild, origCapture := preflightFunc, buildFunc, capturePlanFn
+	t.Cleanup(func() {
+		preflightFunc, buildFunc, capturePlanFn = origPreflight, origBuild, origCapture
+	})
+
+	failed := &plan{Target: "firefox", Browser: "firefox", Platform: platformMacOS, Installed: "159.0.1.1", Finished: time.Now(), CaptureErr: "exit status 1"}
+
+	buildFunc = func(_ context.Context, _ string, _ string, _ string) (string, error) {
+		return filepath.Join(t.TempDir(), "capture"), nil
+	}
+
+	preflightFunc = func(_ context.Context, _ *machine) (*preflightReport, error) {
+		rep := &preflightReport{}
+
+		rep.Browsers = append(rep.Browsers, struct {
+			Name       string `json:"name"`
+			App        string `json:"app"`
+			Version    string `json:"version"`
+			Unapproved bool   `json:"unapproved"`
+		}{Name: "firefox", Version: "160.0.1.1"})
+
+		return rep, nil
+	}
+
+	called := false
+
+	capturePlanFn = func(_ *refreshRun, _ context.Context, _ *plan) error {
+		called = true
+		return nil
+	}
+
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Plans: []*plan{failed}}
+
+	err := r.resumeCapture(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "refusing to mix browser builds") {
+		t.Fatalf("resumeCapture returned %v; want a version-drift refusal", err)
+	}
+
+	if called {
+		t.Error("resume captured despite version drift")
+	}
+}
+
+// -retries bounds automatic retries: a target that keeps failing is tried
+// once plus the configured retries and then reported.
+func TestRetriesBounded(t *testing.T) {
+	orig := capturePlanFn
+	t.Cleanup(func() { capturePlanFn = orig })
+
+	calls := 0
+
+	capturePlanFn = func(_ *refreshRun, _ context.Context, _ *plan) error {
+		calls++
+		return errors.New("no request within 1m5s")
+	}
+
+	r := &refreshRun{
+		Dir:     t.TempDir(),
+		Mode:    modeQuick,
+		Retries: 2,
+		Plans:   []*plan{{Target: "chrome", Browser: "chrome", Platform: platformMacOS}},
+	}
+
+	if err := r.capture(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls != 3 {
+		t.Errorf("capture attempted %d times; want 1 + 2 retries", calls)
+	}
+
+	if r.Plans[0].CaptureErr == "" {
+		t.Error("final capture failure was not recorded")
+	}
+
+	saved, err := loadRun(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if saved.Plans[0].CaptureErr == "" || saved.Plans[0].CaptureAttempt != 3 {
+		t.Errorf("saved plan: CaptureErr %q, attempts %d; want the failure and 3 attempts persisted", saved.Plans[0].CaptureErr, saved.Plans[0].CaptureAttempt)
+	}
+}
+
+// Retrying a failed target leaves a target that succeeded alone, and the
+// other target's completed capture still lets the run continue.
+func TestRetryOnlyFailedTarget(t *testing.T) {
+	orig := capturePlanFn
+	t.Cleanup(func() { capturePlanFn = orig })
+
+	var (
+		mu    sync.Mutex
+		calls = map[string]int{}
+	)
+
+	capturePlanFn = func(_ *refreshRun, _ context.Context, p *plan) error {
+		mu.Lock()
+
+		calls[p.Target]++
+
+		mu.Unlock()
+
+		if p.Target == "chrome" {
+			return errors.New("no request within 1m5s")
+		}
+
+		p.Finished = time.Now()
+		p.Measured = []summaryLine{{Scenario: "page"}}
+
+		return nil
+	}
+
+	r := &refreshRun{
+		Dir:     t.TempDir(),
+		Mode:    modeQuick,
+		Retries: 1,
+		Plans: []*plan{
+			{Target: "chrome", Browser: "chrome", Platform: platformMacOS},
+			{Target: "firefox", Browser: "firefox", Platform: platformMacOS},
+		},
+	}
+
+	if err := r.capture(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	if calls["chrome"] != 2 || calls["firefox"] != 1 {
+		t.Errorf("calls %v; want chrome retried once and firefox captured once", calls)
+	}
+
+	if r.Plans[0].CaptureErr == "" {
+		t.Error("chrome's final failure was not recorded")
+	}
+
+	if r.Plans[1].CaptureErr != "" || r.Plans[1].Finished.IsZero() {
+		t.Errorf("firefox after retry round: CaptureErr %q, Finished %v; want complete", r.Plans[1].CaptureErr, r.Plans[1].Finished)
+	}
+}
+
+// A cancelled context stops capture at once and is not retried.
+func TestCancelledCaptureNotRetried(t *testing.T) {
+	orig := capturePlanFn
+	t.Cleanup(func() { capturePlanFn = orig })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	calls := 0
+
+	capturePlanFn = func(_ *refreshRun, ctx context.Context, _ *plan) error {
+		calls++
+
+		cancel()
+		<-ctx.Done()
+
+		return ctx.Err()
+	}
+
+	r := &refreshRun{
+		Dir:     t.TempDir(),
+		Mode:    modeQuick,
+		Retries: 3,
+		Plans:   []*plan{{Target: "chrome", Browser: "chrome", Platform: platformMacOS}},
+	}
+
+	if err := r.capture(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("capture returned %v; want context.Canceled", err)
+	}
+
+	if calls != 1 {
+		t.Errorf("capture attempted %d times after cancellation; want 1", calls)
+	}
+}
+
+// A lost lock cancels the run and is not retried.
+func TestLostLockNotRetried(t *testing.T) {
+	orig := capturePlanFn
+	t.Cleanup(func() { capturePlanFn = orig })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	calls := 0
+
+	r := &refreshRun{
+		Dir:     t.TempDir(),
+		Mode:    modeQuick,
+		Retries: 3,
+		cancel:  cancel,
+		Plans:   []*plan{{Target: "chrome", Browser: "chrome", Platform: platformMacOS}},
+	}
+
+	capturePlanFn = func(run *refreshRun, _ context.Context, _ *plan) error {
+		calls++
+
+		run.setLockError(errors.New("lost the refresh lock"))
+
+		return errors.New("capture failed")
+	}
+
+	if err := r.capture(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("capture returned %v; want context.Canceled", err)
+	}
+
+	if r.lockError() == nil {
+		t.Error("lost lock was not recorded")
+	}
+
+	if calls != 1 {
+		t.Errorf("capture attempted %d times after losing the lock; want 1", calls)
+	}
+}
+
+// A preflight problem is not retried.
+func TestPreflightProblemNotRetried(t *testing.T) {
+	orig := capturePlanFn
+	t.Cleanup(func() { capturePlanFn = orig })
+
+	calls := 0
+
+	capturePlanFn = func(_ *refreshRun, _ context.Context, _ *plan) error {
+		calls++
+		return &noRetryError{err: errors.New("preflight failed")}
+	}
+
+	r := &refreshRun{
+		Dir:     t.TempDir(),
+		Mode:    modeQuick,
+		Retries: 3,
+		Plans:   []*plan{{Target: "chrome", Browser: "chrome", Platform: platformMacOS}},
+	}
+
+	if err := r.capture(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls != 1 {
+		t.Errorf("capture attempted %d times for a preflight problem; want 1", calls)
+	}
+
+	if !r.Plans[0].CaptureNoRetry {
+		t.Error("preflight problem was not marked no-retry")
 	}
 }

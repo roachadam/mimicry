@@ -25,6 +25,8 @@ go run ./cmd/refresh -browser brave-linux -linux <alias> -wsl Ubuntu-24.04 -wsl-
 go run ./cmd/refresh -browser safari-ios -listen <mac-ip>   # Safari on an iPhone, served from this Mac
 go run ./cmd/refresh -browser chrome-ios -listen <mac-ip>   # Chrome on an iPhone, served from this Mac
 go run ./cmd/refresh -browser firefox-ios -listen <mac-ip>  # Firefox on an iPhone, served from this Mac
+go run ./cmd/refresh -browser chrome -mini <alias> -resume <staging>  # recapture only incomplete targets, then derive/install/verify
+go run ./cmd/refresh -browser chrome -mini <alias> -retries 2   # retry a failed capture up to twice
 ```
 
 The setup assumes two Macs: the one you work on, which only runs the tool
@@ -488,11 +490,21 @@ redirects", even restarted): take them again as single-sample runs and join the 
    themselves, and an update between two launches would split the run. A
    sample whose page moved to another connection before finishing, or whose
    browser exited before reaching the page, is taken again, up to twice.
-   A target whose capture fails is listed as `FAIL (capture)` in the
-   summary and does not stop the other targets from going on to derive,
-   install and verify; the run still exits non-zero, and `-resume` refuses
-   a run whose capture is incomplete for any target (a hard-killed run's
-   active marker and policy backup are still recovered as usual).
+   A target whose capture fails is retried automatically up to `-retries`
+   times (default 1); a preflight problem, a cancelled context and a lost
+   lock are not retried. State is saved after each attempt, so a killed
+   retry can be resumed again. A target that still fails is listed as
+   `FAIL (capture)` in the summary and does not stop the other targets
+   from going on to derive, install and verify; the run still exits
+   non-zero. `-resume <staging>` recaptures only the targets whose capture
+   is incomplete (`CaptureErr` set or `Finished` zero), leaving complete
+   targets untouched. It reuses a target's finished scenarios only when
+   their summary lines and staged files prove them complete; otherwise it
+   recaptures that target whole. It takes the same locks, cleanup and
+   preflight as a new run for the machines involved, and refuses to
+   recapture when the browser version there no longer matches the plan, so
+   a profile never mixes builds. A hard-killed run's active marker and
+   policy backup are still recovered as usual.
 3. **Derive.** The previous profile is copied and renamed. From the new
    captures it takes the ClientHello, the HTTP/2 preface, and the
    navigation's headers over HTTP/2 and HTTP/1.1. Headers the request fills

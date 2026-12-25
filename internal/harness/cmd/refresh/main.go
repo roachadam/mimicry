@@ -85,6 +85,7 @@ type config struct {
 	serial      bool
 	verify      bool
 	realcheck   bool
+	retries     int
 }
 
 func run() (retErr error) {
@@ -135,6 +136,7 @@ func run() (retErr error) {
 	flag.BoolVar(&cfg.serial, "serial", false, "capture the mini's browsers one after the other in quick mode too")
 	flag.BoolVar(&cfg.verify, "verify", true, "run the profile's e2e tests after installing it")
 	flag.BoolVar(&cfg.realcheck, "realcheck", true, "run cmd/realcheck for the browser after installing the profile")
+	flag.IntVar(&cfg.retries, "retries", 1, "automatic retries for a target whose capture fails within the run")
 	flag.Parse()
 
 	if *browsers == "" && cfg.resume == "" {
@@ -142,12 +144,26 @@ func run() (retErr error) {
 		os.Exit(2)
 	}
 
+	if cfg.retries < 0 {
+		return fmt.Errorf("-retries %d: must be zero or more", cfg.retries)
+	}
+
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+
+	ctx, cancel := context.WithCancel(signalCtx)
+	defer cancel()
+
+	return execute(ctx, cancel, cfg, *browsers)
+}
+
+func execute(ctx context.Context, cancel context.CancelFunc, cfg config, browsers string) (retErr error) {
 	if cfg.mode != modeQuick && cfg.mode != modeFull {
 		return fmt.Errorf("-mode %q: quick or full", cfg.mode)
 	}
 
-	if *browsers != "" {
-		cfg.targets = expandBrowsers(*browsers)
+	if browsers != "" {
+		cfg.targets = expandBrowsers(browsers)
 
 		var mini, windows, linux, iphone bool
 
@@ -211,12 +227,6 @@ func run() (retErr error) {
 		return errors.New("run refresh in internal/harness/")
 	}
 
-	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer stop()
-
-	ctx, cancel := context.WithCancel(signalCtx)
-	defer cancel()
-
 	if cfg.resume != "" {
 		r, err := loadRun(cfg.resume)
 		if err != nil {
@@ -225,22 +235,19 @@ func run() (retErr error) {
 
 		r.Keep = cfg.keep
 		r.cancel = cancel
+		r.Retries = cfg.retries
 
 		defer func() { retErr = joinLockError(r, retErr) }()
 
-		if cfg.realcheck && !cfg.deriveOnly {
-			if err := r.lockWindows(ctx); err != nil {
-				return err
-			}
-
-			defer func() { _ = r.unlockWindows(ctx) }()
-			defer r.cleanWindows(ctx)
-			defer r.cleanMacs(ctx)
-		} else {
-			r.cleanLeftovers(ctx)
+		if err := r.lockWindows(ctx); err != nil {
+			return err
 		}
 
-		if err := r.checkCaptured(); err != nil {
+		defer func() { _ = r.unlockWindows(ctx) }()
+		defer r.cleanWindows(ctx)
+		defer r.cleanMacs(ctx)
+
+		if err := r.resumeCapture(ctx); err != nil {
 			return err
 		}
 
@@ -265,6 +272,7 @@ func run() (retErr error) {
 		WSL:          cfg.wsl,
 		WSLUser:      cfg.wslUser,
 		UseInstalled: cfg.installed,
+		Retries:      cfg.retries,
 	}
 
 	if len(cfg.apps) > 0 {
@@ -350,36 +358,97 @@ func (r *refreshRun) captureFailures() []string {
 	return out
 }
 
-// cleanLeftovers removes what a killed capture left on the run's machines,
-// for a resumed run that uses none of them (only realcheck does): it holds
-// the refresh locks just for that, and leaves a machine another refresh is
-// using to that one, so the run derives and tests beside it.
-func (r *refreshRun) cleanLeftovers(ctx context.Context) {
-	if err := r.lockWindows(ctx); err != nil {
-		log.Printf("not cleaning up what the capture may have left: %v", err)
-
-		return
-	}
-
-	r.cleanMacs(ctx)
-	r.cleanWindows(ctx)
-
-	_ = r.unlockWindows(ctx)
-}
-
-// checkCaptured refuses -resume when any target's capture is incomplete:
-// deriving a profile from a partial or failed capture set would be wrong.
-func (r *refreshRun) checkCaptured() error {
-	var incomplete []string
+// incompletePlans lists the targets whose capture is incomplete: their
+// CaptureErr is set or they never finished capturing.
+func (r *refreshRun) incompletePlans() []*plan {
+	var out []*plan
 
 	for _, p := range r.Plans {
 		if p.CaptureErr != "" || p.Finished.IsZero() {
-			incomplete = append(incomplete, p.Target)
+			out = append(out, p)
 		}
 	}
 
-	if len(incomplete) > 0 {
-		return fmt.Errorf("cannot resume %s: capture is incomplete for %s; capture them again with a new run (not -resume)", r.Dir, strings.Join(incomplete, ", "))
+	return out
+}
+
+// resumeCapture recaptures only the incomplete targets of a resumed run,
+// leaving complete targets untouched. It takes the same preflight as a new
+// run for the machines involved and refuses a browser whose version there
+// no longer matches the run's plan, so a profile never mixes builds.
+func (r *refreshRun) resumeCapture(ctx context.Context) error {
+	plans := r.incompletePlans()
+	if len(plans) == 0 {
+		return nil
+	}
+
+	if err := r.resumePreflight(ctx, plans); err != nil {
+		return err
+	}
+
+	return r.captureTargets(ctx, plans)
+}
+
+// resumePreflight builds and runs the capture tool's preflight on each
+// machine involved in the incomplete targets' recapture, without fetching
+// a new build.
+func (r *refreshRun) resumePreflight(ctx context.Context, plans []*plan) error {
+	bins := map[string]string{}
+	reports := map[string]*preflightReport{}
+
+	for _, p := range plans {
+		if len(p.Problems) > 0 {
+			return fmt.Errorf("cannot resume %s: preflight found problems for %s: %s", r.Dir, p.Target, strings.Join(p.Problems, "; "))
+		}
+
+		m := r.machine(p)
+		if _, ok := reports[m.String()]; ok {
+			continue
+		}
+
+		bin, built := bins[m.goos()]
+		if !built {
+			var err error
+			if bin, err = buildFunc(ctx, r.Dir, "capture", m.goos()); err != nil {
+				return err
+			}
+
+			bins[m.goos()] = bin
+		}
+
+		if err := m.put(ctx, bin); err != nil {
+			return err
+		}
+
+		if m.windows {
+			if err := m.recoverPolicies(ctx); err != nil {
+				return err
+			}
+		}
+
+		rep, err := preflightFunc(ctx, m)
+		if err != nil {
+			return err
+		}
+
+		reports[m.String()] = rep
+	}
+
+	return r.checkResumeVersions(plans, reports)
+}
+
+// checkResumeVersions refuses a resumed capture when a browser on its
+// machine is no longer the version the plan captured or planned.
+func (r *refreshRun) checkResumeVersions(plans []*plan, reports map[string]*preflightReport) error {
+	for _, p := range plans {
+		rep := reports[r.machine(p).String()]
+		if rep == nil {
+			return fmt.Errorf("cannot resume %s: no preflight on %s", p.Target, r.machine(p))
+		}
+
+		if v := rep.installedVersion(p.tool()); v != p.Installed {
+			return fmt.Errorf("cannot resume %s: %s on %s is %s now, %s when the run started; refusing to mix browser builds (start a new run instead)", p.Target, p.Browser, r.machine(p), v, p.Installed)
+		}
 	}
 
 	return nil
