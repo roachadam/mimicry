@@ -986,7 +986,10 @@ func (t *Transport) hopPreflight(req *http.Request, could bool) (bool, error) {
 // decodes the body, as RoundTrip describes.
 func (t *Transport) finish(req *http.Request, r Request, exact bool, resp *http.Response, err error) (*http.Response, error) {
 	if err == nil && r.Kind == Navigate && !exact {
-		t.lastNav.Store(req.URL)
+		// A copy: the caller may reuse or change its request once
+		// RoundTrip returns.
+		u := *req.URL
+		t.lastNav.Store(&u)
 
 		if t.hintStore != nil {
 			t.lastPage.Store(&pageHints{

@@ -135,6 +135,20 @@ connections' own. A plan is a snapshot: cookies a response sets, a
 connection opened or closed, a navigation, or a preflight answer cached
 between `Plan` and `RoundTrip` change what goes out.
 
+## Amendment 2026-12-25: farbled values settled by a plan
+
+Issues #206 and #207. `Plan` promised no Transport state change, but
+`languageQ` and `networkHint` already fixed a Brave origin's Accept-Language
+q and a host's network hint values on first use, and `Plan` takes the same
+path as `RoundTrip`. Drawing without keeping the value would make the plan
+show a q or hint value that the request then sends differently, breaking
+decision 0034's property that the plan matches the wire; the farbling test
+(`checkPlannedQ`) and the page plans rely on the preview showing what goes
+out. So the decision stands that a first plan settles those values, and
+`Transport.Plan` now says so: it changes none of the jar, last navigation,
+preflight cache, pools, tickets or HTTP/3 state, but it fixes an origin's
+q and a host's network hints as the request would.
+
 ## Revisit when
 
 - Callers want the plan of every request as it is sent (a
