@@ -105,16 +105,16 @@ var localSampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, 
 	// Chrome 158 on macOS (2026-12-22, 158.0.8127.108, fetched from Google).
 	// Edge 158 on macOS (2026-12-22, 158.0.4370.61, Microsoft's signed dmg, as Homebrew's cask names it).
 	// Brave 158 on macOS (2026-12-22, Brave 1.100.62, Chromium 158.0.8127.108, fetched from GitHub).
-	// Chrome 158 on Windows (2026-12-22, 158.0.8127.108, gpudesktop).
-	// Edge 158 on Windows (2026-12-22, 158.0.4370.61, gpudesktop).
-	// Brave 158 on Windows (2026-12-22, Brave 1.100.62, gpudesktop).
+	// Chrome 158 on Windows (2026-12-22, 158.0.8127.108, the Windows PC).
+	// Edge 158 on Windows (2026-12-22, 158.0.4370.61, the Windows PC).
+	// Brave 158 on Windows (2026-12-22, Brave 1.100.62, the Windows PC).
 	// Chrome 159 on macOS (2026-12-12, 159.0.8154.59, fetched from Google).
 	// Edge 159 on macOS (2026-12-12, 159.0.4402.55, fetched from Microsoft).
 	// Brave 159 on macOS (2026-12-12, Brave 1.101.63, fetched from GitHub).
-	// Chrome 159 on Linux (2026-12-22, 159.0.8154.112, Ubuntu 24.04 container on the agents box).
-	// Edge 159 on Windows (2026-12-22, 159.0.4402.78, gpudesktop).
-	// Brave 159 on Windows (2026-12-22, Brave 1.101.68, gpudesktop).
-	// Chrome 159 on Windows (2026-12-22, 159.0.8154.113, gpudesktop).
+	// Chrome 159 on Linux (2026-12-22, 159.0.8154.112, Ubuntu 24.04 container on a Linux machine).
+	// Edge 159 on Windows (2026-12-22, 159.0.4402.78, the Windows PC).
+	// Brave 159 on Windows (2026-12-22, Brave 1.101.68, the Windows PC).
+	// Chrome 159 on Windows (2026-12-22, 159.0.8154.113, the Windows PC).
 }
 
 // sampleGaps are localSampleGaps plus the exact pins shared with the e2e

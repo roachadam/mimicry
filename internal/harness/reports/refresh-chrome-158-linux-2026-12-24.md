@@ -1,6 +1,6 @@
 # Refresh of chrome-158-linux, 2026-12-24
 
-chrome 158.0.8127.107 on the Linux machine (WSL2 on the Windows PC), quick mode: new profile, copied from chrome-157-linux. Made by `go run ./cmd/refresh` (staging `/Users/adamroach/checkouts/parity-b/internal/harness/.refresh/20261224-003749-6074`).
+chrome 158.0.8127.107 on the Linux machine (WSL2 on the Windows PC), quick mode: new profile, copied from chrome-157-linux. Made by `go run ./cmd/refresh` (staging `.refresh/20261224-003749-6074`).
 
 ## Captures
 
@@ -140,9 +140,9 @@ No chrome profile beyond the newest 5 supported ones; none deprecated.
 
 ## Verification
 
-Tests (`MIMICRY_PROFILES=chrome-158-linux go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)`, 4m14s): passed. Output: `/Users/adamroach/checkouts/parity-b/internal/harness/.refresh/20261224-003749-6074/chrome-linux/tests.log`.
+Tests (`MIMICRY_PROFILES=chrome-158-linux go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)`, 4m14s): passed. Output: `.refresh/20261224-003749-6074/chrome-linux/tests.log`.
 
-realcheck (`realcheck -browsers chrome -profiles chrome-158-linux (on the Linux machine (WSL2 on the Windows PC))`, 1m24s): ran. Output: `/Users/adamroach/checkouts/parity-b/internal/harness/.refresh/20261224-003749-6074/chrome-linux/realcheck/compare.md`.
+realcheck (`realcheck -browsers chrome -profiles chrome-158-linux (on the Linux machine (WSL2 on the Windows PC))`, 1m24s): ran. Output: `.refresh/20261224-003749-6074/chrome-linux/realcheck/compare.md`.
 
 ```
 # Echo endpoints: browser vs mimicry

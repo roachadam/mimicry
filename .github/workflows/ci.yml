@@ -80,6 +80,9 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      # Every run, whatever its paths: a leak can be in any file.
+      - name: no private details
+        run: python3 .github/scripts/private-check.py
       - id: plan
         env:
           CI_SELECTION: ${{ vars.CI_SELECTION }}
