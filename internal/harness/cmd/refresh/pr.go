@@ -16,6 +16,8 @@ import (
 type allowedFiles struct {
 	exact    map[string]bool
 	prefixes []string
+	repoRoot string
+	staging  string
 }
 
 func (a allowedFiles) allow(path string) bool {
