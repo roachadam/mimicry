@@ -205,6 +205,7 @@ Docs are read by people scanning for one fact. Write for that.
   - Review its report, update the evidence ledger (`profiles/evidence/`: the profile's notes, and new gaps in `gaps.md`), then commit.
   - See [Refreshing profiles](docs/refreshing-profiles.md).
 - **What to refresh:** the weekly `.github/workflows/release-watch.yml` (`cmd/releasewatch`) keeps one issue open while a stable release or Chrome's root store trust anchors are ahead of the newest profiles ([Knowing when to refresh](docs/refreshing-profiles.md#knowing-when-to-refresh)).
-- **Captures:** everything about them (the capture tool, scenarios, per-browser setup, the generators, `tracestat`, `diff`, `clientcapture`, `interop`, `realcheck`) is in [docs/capturing.md](docs/capturing.md). Two rules matter here:
+- **Captures:** everything about them (the capture tool, scenarios, per-browser setup, the generators, `tracestat`, `diff`, `clientcapture`, `interop`, `realcheck`) is in [docs/capturing.md](docs/capturing.md). Three rules matter here:
   - Commit only captures from visible windows (headless Chrome says `HeadlessChrome`).
+  - The repository is public. Code, tests, docs, reports, commit messages, branch names, pull requests and issues never hold a machine name or ssh alias, user name, home path, private address, device ID or token. Write "the second Mac", "the Windows PC"; tests use `C:\Users\example`, `mac.example`, `192.0.2.1`. `.github/scripts/private-check.py` finds paths, addresses and Windows host names in tracked files; names are for review.
   - Never commit `realcheck` output (it holds the public IP), or a Chrome net log recorded for `pageshape` (it holds real cookies; delete it).

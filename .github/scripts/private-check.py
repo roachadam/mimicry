@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Fails if a tracked file, decompressed if it is gzip, names a home directory,
+a private or carrier-grade NAT IPv4 address, or a default Windows host name:
+the repository is public (AGENTS.md).
+
+Examples use "example" as the user and RFC 5737 addresses. Go tests and the
+bench's Docker networks may use any private address. Machine nicknames have no
+pattern, and listing them here would publish them: review catches those.
+"""
+
+import gzip
+import multiprocessing
+import re
+import subprocess
+import sys
+
+PATTERNS = {
+    "home directory": re.compile(rb"(?:/Users/|/home/|[Cc]:\\+Users\\+)(?!(?:example|runner|capture)\b)[A-Za-z0-9_-]+"),
+    "private address": re.compile(
+        rb"(?<![0-9.])(?:192\.168|10\.[0-9]{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])"
+        rb"|100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]{1,3}\.[0-9]{1,3}(?![0-9.])"
+    ),
+    "Windows host name": re.compile(rb"DESKTOP-[A-Z0-9]{7}(?![A-Z0-9])"),
+}
+
+
+def check(path):
+    try:
+        with (gzip.open if path.endswith(".gz") else open)(path, "rb") as f:
+            data = f.read()
+    except (FileNotFoundError, IsADirectoryError):
+        return []
+    # The line and kind only: printing the match would publish it in the log.
+    return [
+        f"::error file={path},line={data.count(b'\n', 0, m.start()) + 1}::holds a {kind}"
+        for kind, pattern in PATTERNS.items()
+        if kind != "private address" or not path.endswith("_test.go") and not path.startswith("internal/bench/")
+        for m in pattern.finditer(data)
+    ]
+
+
+def main():
+    files = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True, text=True).stdout.split("\0")
+    with multiprocessing.Pool() as pool:
+        errors = [e for found in pool.imap_unordered(check, filter(None, files), 16) for e in found]
+    print("\n".join(sorted(errors)[:50]))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

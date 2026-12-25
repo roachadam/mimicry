@@ -29,11 +29,11 @@ func TestParseLockOwnerResult(t *testing.T) {
 		t.Errorf("FREE: %q, %v, %v", owner, held, err)
 	}
 
-	if owner, held, err := parseLockOwnerResult(`HELD:C:\Users\Adam\mimicry-capture\refresh-a` + "\n"); owner != `C:\Users\Adam\mimicry-capture\refresh-a` || !held || err != nil {
+	if owner, held, err := parseLockOwnerResult(`HELD:C:\Users\example\mimicry-capture\refresh-a` + "\n"); owner != `C:\Users\example\mimicry-capture\refresh-a` || !held || err != nil {
 		t.Errorf("HELD: %q, %v, %v", owner, held, err)
 	}
 
-	owner, held, err := parseLockOwnerResult(`UNREADABLE:C:\Users\Adam\mimicry-capture\.refresh.lock`)
+	owner, held, err := parseLockOwnerResult(`UNREADABLE:C:\Users\example\mimicry-capture\.refresh.lock`)
 	if !held || err == nil || !strings.Contains(err.Error(), "UNREADABLE") {
 		t.Errorf("UNREADABLE: %q, %v, %v; want held and an error", owner, held, err)
 	}
