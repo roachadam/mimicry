@@ -105,7 +105,7 @@ func (e *interopEnv) backend(opts backendOpts) *backend {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(stop)
+	e.onClose(stop)
 
 	e.backends = append(e.backends, b)
 

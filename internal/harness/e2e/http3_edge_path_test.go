@@ -199,9 +199,9 @@ func tracePTO(c *quictrace.Conn, page *capture.Page, before int64) float64 {
 					continue
 				}
 
-				latest := float64(d.Micros-at) - sampleStall(page, c, at, d.Micros)
-				if latest < 0 {
-					latest = 0
+				latest := float64(d.Micros - at)
+				if stall := sampleStall(page, c, at, d.Micros); stall > 0 {
+					latest = max(0, latest-stall)
 				}
 
 				if !sampled {

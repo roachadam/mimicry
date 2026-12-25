@@ -46,7 +46,7 @@ var interopFailureCases = []interopCase{
 					e.t.Fatalf("warming up failed with an idle timeout on all %d attempts: %v", attempt, err)
 				}
 
-				e.t.Logf("attempt %d: %v; again on a new environment", attempt, err)
+				e.t.Logf("attempt %d (seed %d): %v; again on a new environment", attempt, e.seed, err)
 
 				e = e.again(attempt + 1)
 				e.relay.SetBoth(loss)
