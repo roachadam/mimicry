@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -9,7 +10,12 @@ import (
 	"time"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/udprelay"
+	"github.com/roachadam/mimicry/internal/quic"
 )
+
+// handshakeLossAttempts bounds how often handshake-loss retries a warm-up
+// that an idle timeout ended on a new environment.
+const handshakeLossAttempts = 3
 
 var interopFailureCases = []interopCase{
 	{
@@ -17,11 +23,36 @@ var interopFailureCases = []interopCase{
 		limit: 40 * time.Second,
 		race:  true,
 		run: func(e *interopEnv) {
-			e.relay.SetBoth(udprelay.Impairment{
+			loss := udprelay.Impairment{
 				Drop: 0.3,
-			})
+			}
+			e.relay.SetBoth(loss)
 
-			if !e.warmImpaired() {
+			var ok bool
+
+			for attempt := 1; attempt <= handshakeLossAttempts; attempt++ {
+				var err error
+
+				ok, err = e.warmImpairedErr()
+				if err == nil {
+					break
+				}
+
+				if !errors.Is(err, quic.ErrIdleTimeout) {
+					e.t.Fatal(err)
+				}
+
+				if attempt == handshakeLossAttempts {
+					e.t.Fatalf("warming up failed with an idle timeout on all %d attempts: %v", attempt, err)
+				}
+
+				e.t.Logf("attempt %d: %v; again on a new environment", attempt, err)
+
+				e = e.again(attempt + 1)
+				e.relay.SetBoth(loss)
+			}
+
+			if !ok {
 				return
 			}
 

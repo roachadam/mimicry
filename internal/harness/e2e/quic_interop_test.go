@@ -143,6 +143,8 @@ type interopEnv struct {
 	zeroRTT  bool
 	tcpConns *atomic.Int64
 	tcpBytes *wireBytes
+	// c is the case this environment runs, for again.
+	c interopCase
 }
 
 func newInteropEnv(t *testing.T, p *profile.Spec, pki *interopPKI, c interopCase) *interopEnv {
@@ -171,6 +173,7 @@ func newInteropEnv(t *testing.T, p *profile.Spec, pki *interopPKI, c interopCase
 		tcpConns: &atomic.Int64{},
 		tcpBytes: &wireBytes{},
 		zeroRTT:  c.zeroRTT,
+		c:        c,
 	}
 	opts := c.server
 
@@ -228,6 +231,18 @@ func newInteropEnv(t *testing.T, p *profile.Spec, pki *interopPKI, c interopCase
 	}
 
 	return e
+}
+
+// again returns a new environment of e's case, with its own relay, server
+// and client; attempt numbers above 1 seed the relay differently, so a retry
+// does not meet the same losses.
+func (e *interopEnv) again(attempt int) *interopEnv {
+	c := e.c
+	if attempt > 1 {
+		c.name = fmt.Sprintf("%s/attempt%d", c.name, attempt)
+	}
+
+	return newInteropEnv(e.t, e.p, e.pki, c)
 }
 
 // setTransport gives e a new Transport built from cfg.
@@ -419,19 +434,31 @@ func (e *interopEnv) get(path string) connInfo {
 func (e *interopEnv) warm() connInfo {
 	e.t.Helper()
 
+	info, err := e.warmErr()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+
+	return info
+}
+
+// warmErr is warm returning its failure.
+func (e *interopEnv) warmErr() (connInfo, error) {
+	e.t.Helper()
+
 	for {
 		resp, _, err := e.do(http.MethodGet, "/info", nil)
 		if err != nil {
-			e.t.Fatalf("warming up: %v", err)
+			return connInfo{}, fmt.Errorf("warming up: %w", err)
 		}
 
 		if resp.ProtoMajor == 3 {
-			return e.h3(resp, "GET /info")
+			return e.h3(resp, "GET /info"), nil
 		}
 
 		select {
 		case <-e.ctx.Done():
-			e.t.Fatal("the origin never moved to HTTP/3")
+			return connInfo{}, errors.New("the origin never moved to HTTP/3")
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
@@ -445,11 +472,23 @@ func (e *interopEnv) warm() connInfo {
 func (e *interopEnv) warmImpaired() bool {
 	e.t.Helper()
 
+	ok, err := e.warmImpairedErr()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+
+	return ok
+}
+
+// warmImpairedErr is warmImpaired returning its warm-up failure.
+func (e *interopEnv) warmImpairedErr() (bool, error) {
+	e.t.Helper()
+
 	fb := e.p.HTTP3.Discovery.Fallback
 	if !fb.AbandonOnTCP {
-		e.warm()
+		_, err := e.warmErr()
 
-		return true
+		return err == nil, err
 	}
 
 	// The race, and the TCP handshake after it, net of this process's
@@ -463,13 +502,13 @@ func (e *interopEnv) warmImpaired() bool {
 
 		resp, _, err := e.do(http.MethodGet, "/info", nil)
 		if err != nil {
-			e.t.Fatalf("warming up: %v", err)
+			return false, fmt.Errorf("warming up: %w", err)
 		}
 
 		if resp.ProtoMajor == 3 {
 			e.h3(resp, "GET /info")
 
-			return true
+			return true, nil
 		}
 
 		end := time.Now()
@@ -481,7 +520,7 @@ func (e *interopEnv) warmImpaired() bool {
 
 		select {
 		case <-e.ctx.Done():
-			e.t.Fatal("no QUIC attempt")
+			return false, errors.New("no QUIC attempt")
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
@@ -489,14 +528,14 @@ func (e *interopEnv) warmImpaired() bool {
 	for i := range 5 {
 		resp, _, err := e.do(http.MethodGet, "/info", nil)
 		if err != nil {
-			e.t.Fatalf("request %d after the attempts: %v", i, err)
+			return false, fmt.Errorf("request %d after the attempts: %w", i, err)
 		}
 
 		if resp.ProtoMajor == 3 {
 			// The last attempt won its race after all.
 			e.h3(resp, "GET /info")
 
-			return true
+			return true, nil
 		}
 	}
 
@@ -506,7 +545,7 @@ func (e *interopEnv) warmImpaired() bool {
 		e.t.Errorf("%d QUIC attempts; the origin is broken after %d", st.Sessions, fb.BrokenAfter)
 	}
 
-	return false
+	return false, nil
 }
 
 // untilH3From asks until a response comes over HTTP/3 from backend name;
