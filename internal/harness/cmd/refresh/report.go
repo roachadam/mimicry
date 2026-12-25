@@ -59,26 +59,18 @@ func (rep *report) write() (string, error) {
 		}
 	}
 
-	fmt.Fprintf(&b, "%s %s on %s, %s: %s. Made by `go run ./cmd/refresh` (staging `%s`).\n\n",
-		p.Browser, p.Installed, rep.run.machine(p).role(), mode, how, harnessPath(rep.run.Dir))
+	runName := rep.run.Stamp
+	if runName == "" {
+		runName = "run"
+	}
+
+	fmt.Fprintf(&b, "%s %s on %s, %s: %s. Made by `go run ./cmd/refresh` (run `%s`).\n\n",
+		p.Browser, p.Installed, rep.run.machine(p).role(), mode, how, runName)
 
 	b.WriteString("## Captures\n\n")
-	fmt.Fprintf(&b, "Every capture names %s with one user agent, and the browser's version was %s before and after the run.\n\n", p.Name, p.Installed)
+	fmt.Fprintf(&b, "Every capture names %s, and the browser's version was %s before and after the run.\n\n", p.Name, p.Installed)
 
-	if len(p.Measured) > 0 {
-		fmt.Fprintf(&b, "User agent: `%s`\n\n", p.Measured[0].UserAgent)
-	}
-
-	// The iPhone's captures say how the phone was sent to each page.
-	drivers := slices.ContainsFunc(p.Measured, func(l summaryLine) bool {
-		return l.Driver != ""
-	})
-
-	if drivers {
-		b.WriteString("| Scenario | Samples | Driver | Measured | Estimated |\n|---|---|---|---|---|\n")
-	} else {
-		b.WriteString("| Scenario | Samples | Measured | Estimated |\n|---|---|---|---|\n")
-	}
+	b.WriteString("| Scenario | Samples | Measured | Estimated |\n|---|---|---|---|\n")
 
 	measured := map[string]summaryLine{}
 
@@ -97,25 +89,17 @@ func (rep *report) write() (string, error) {
 
 	var estimated time.Duration
 	for _, c := range p.Captures {
-		m, driver := "not captured", ""
+		m := "not captured"
 		if l, ok := measured[c.label()]; ok {
-			m, driver = (time.Duration(l.Seconds) * time.Second).String(), l.Driver
+			m = (time.Duration(l.Seconds) * time.Second).String()
 		}
 
 		estimated += c.Estimate
 
-		if drivers {
-			fmt.Fprintf(&b, "| %s | %d | %s | %s | %s |\n", c.label(), c.Samples, driver, m, c.Estimate.Round(time.Second))
-		} else {
-			fmt.Fprintf(&b, "| %s | %d | %s | %s |\n", c.label(), c.Samples, m, c.Estimate.Round(time.Second))
-		}
+		fmt.Fprintf(&b, "| %s | %d | %s | %s |\n", c.label(), c.Samples, m, c.Estimate.Round(time.Second))
 	}
 
-	if drivers {
-		fmt.Fprintf(&b, "| total | | | %s | %s |\n\n", (time.Duration(total) * time.Second).String(), estimated.Round(time.Second))
-	} else {
-		fmt.Fprintf(&b, "| total | | %s | %s |\n\n", (time.Duration(total) * time.Second).String(), estimated.Round(time.Second))
-	}
+	fmt.Fprintf(&b, "| total | | %s | %s |\n\n", (time.Duration(total) * time.Second).String(), estimated.Round(time.Second))
 
 	if !p.Started.IsZero() && !p.Finished.IsZero() {
 		fmt.Fprintf(&b, "Wall time of the capture run (launches, copies and checks included): %s.\n\n", p.Finished.Sub(p.Started).Round(time.Second))
@@ -156,20 +140,7 @@ func (rep *report) write() (string, error) {
 			continue
 		}
 
-		status := "passed"
-		if s.res.err != nil {
-			status = "failed: " + s.res.err.Error()
-		}
-
-		if s.title == "realcheck" && s.res.err == nil {
-			status = "ran"
-		}
-
-		fmt.Fprintf(&b, "%s (`%s`, %s): %s. Output: `%s`.\n\n", s.title, s.res.command, s.res.duration.Round(time.Second), status, harnessPath(s.res.output))
-
-		if strings.TrimSpace(s.res.summary) != "" {
-			fmt.Fprintf(&b, "```\n%s\n```\n\n", strings.TrimSpace(s.res.summary))
-		}
+		fmt.Fprintf(&b, "%s: %s.\n\n", s.title, describeResult(strings.ToLower(s.title), s.res))
 	}
 
 	b.WriteString("## To do by hand\n\n")
@@ -185,24 +156,7 @@ func (rep *report) write() (string, error) {
 		path = filepath.Join(rep.run.Dir, p.Target, "report.md")
 	}
 
-	return path, os.WriteFile(path, []byte(rep.run.redact(b.String())), 0o600)
-}
-
-// harnessPath is p relative to internal/harness (refresh's working
-// directory), so a report names no path outside the repository; p itself
-// when it lies outside.
-func harnessPath(p string) string {
-	wd, err := os.Getwd()
-	if err != nil {
-		return p
-	}
-
-	rel, err := filepath.Rel(wd, p)
-	if err != nil || !filepath.IsAbs(p) || strings.HasPrefix(rel, "..") {
-		return p
-	}
-
-	return rel
+	return path, os.WriteFile(path, []byte(b.String()), 0o600)
 }
 
 // writeDiff lists every value of the new profile that differs from the

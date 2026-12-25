@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -106,7 +107,21 @@ func newGitFixture(t *testing.T) *gitFixture {
 	gitRun(t, fx.repo, "config", "user.email", "test@example.com")
 	gitRun(t, fx.repo, "config", "user.name", "Test")
 	writeRepoFile(t, fx.repo, "README.md", "base\n")
-	gitRun(t, fx.repo, "add", "README.md")
+
+	_, here, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate test source")
+	}
+
+	scriptPath := filepath.Join(filepath.Dir(here), "..", "..", "..", "..", ".github", "scripts", "private-check.py")
+
+	script, err := os.ReadFile(scriptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeRepoFile(t, fx.repo, ".github/scripts/private-check.py", string(script))
+	gitRun(t, fx.repo, "add", "README.md", ".github/scripts/private-check.py")
 	gitRun(t, fx.repo, "commit", "-m", "initial")
 	gitRun(t, root, "init", "--bare", fx.bare)
 	gitRun(t, fx.repo, "remote", "add", "origin", fx.bare)
@@ -145,7 +160,7 @@ func writeRepoFile(t *testing.T, repo, rel, content string) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil { //nolint:gosec // test's own temporary file
 		t.Fatal(err)
 	}
 }
@@ -268,7 +283,7 @@ func TestPROpensDraftAndCommitsOnlyRunFiles(t *testing.T) {
 		t.Errorf("title %q; want no needs-a-look prefix for a clean run", pr.Title)
 	}
 
-	for _, want := range []string{"157.0.8103.39", "custom", "installed browser", "`page`×3", "`hrr` from `chrome-156-macos`", "Evidence notes draft", "## Needs judgement"} {
+	for _, want := range []string{"157.0.8103.39", "custom", "installed chrome", "`page`×3", "`hrr` from `chrome-156-macos`", "Evidence notes draft", "## Needs judgement"} {
 		if want == "custom" {
 			continue
 		}
@@ -315,8 +330,79 @@ func TestPRRerunReusesBranchAndUpdatesDraft(t *testing.T) {
 	}
 }
 
-// A branch that exists only locally, or only on origin, is reused.
+// A branch that exists only locally, or only on origin, is reused when its
+// head is the commit this run recorded.
 func TestPRReusesExistingBranch(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		prune    func(t *testing.T, fx *gitFixture)
+		modify   bool
+		wantpush bool
+	}{
+		{
+			name: "local branch only",
+			prune: func(t *testing.T, fx *gitFixture) {
+				t.Helper()
+				gitRun(t, fx.repo, "push", "origin", "--delete", "refresh/stamp")
+			},
+			modify:   true,
+			wantpush: true,
+		},
+		{
+			name: "branch on origin only",
+			prune: func(t *testing.T, fx *gitFixture) {
+				t.Helper()
+				gitRun(t, fx.repo, "switch", "main")
+				gitRun(t, fx.repo, "branch", "-D", "refresh/stamp")
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newGitFixture(t)
+			gh := newFakeGH()
+			client := &githubPRClient{dir: fx.repo, gh: gh}
+			addRunFiles(t, fx.repo)
+
+			o := runOutcome()
+			r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+
+			if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+				t.Fatal(err)
+			}
+
+			first := gitRun(t, fx.repo, "rev-parse", "HEAD")
+			tc.prune(t, fx)
+
+			if tc.modify {
+				writeRepoFile(t, fx.repo, "profiles/data/chrome-157-macos.json", "changed again\n")
+			}
+
+			if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := gitRun(t, fx.repo, "branch", "--show-current"); got != "refresh/stamp" {
+				t.Errorf("branch %q; want refresh/stamp", got)
+			}
+
+			if len(gh.created) != 1 || len(gh.updated) != 1 {
+				t.Errorf("gh created %d, updated %d; want one create and one update", len(gh.created), len(gh.updated))
+			}
+
+			if out := gitRun(t, fx.repo, "ls-remote", "--heads", "origin", "refresh/stamp"); out == "" {
+				t.Error("refresh/stamp is not on origin after reuse")
+			}
+
+			if tc.modify && gitRun(t, fx.repo, "rev-parse", "HEAD") == first {
+				t.Error("local branch reuse did not commit the new change")
+			}
+		})
+	}
+}
+
+// A branch without a recorded commit is refused even when it points at
+// origin/main.
+func TestPRRefusesBranchWithoutRecordedCommit(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		setup func(t *testing.T, fx *gitFixture)
@@ -347,22 +433,20 @@ func TestPRReusesExistingBranch(t *testing.T) {
 			o := runOutcome()
 			r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
 
-			if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
-				t.Fatal(err)
+			err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o})
+			if err == nil || !strings.Contains(err.Error(), "has no recorded commit") {
+				t.Fatalf("openPR returned %v; want a refusal for no recorded commit", err)
 			}
 
-			if got := gitRun(t, fx.repo, "branch", "--show-current"); got != "refresh/stamp" {
-				t.Errorf("branch %q; want refresh/stamp", got)
-			}
-
-			if len(gh.created) != 1 {
-				t.Errorf("created %d PRs; want 1", len(gh.created))
+			if len(gh.created) != 0 || len(gh.updated) != 0 {
+				t.Error("PR was touched despite refusing the branch")
 			}
 		})
 	}
 }
 
-// A branch with commits this run did not make is refused, never overwritten.
+// A branch whose head is not this run's recorded commit is refused, never
+// overwritten.
 func TestPRRefusesUnrelatedBranchCommits(t *testing.T) {
 	fx := newGitFixture(t)
 	gitRun(t, fx.repo, "switch", "-c", "refresh/stamp")
@@ -376,10 +460,15 @@ func TestPRRefusesUnrelatedBranchCommits(t *testing.T) {
 	addRunFiles(t, fx.repo)
 
 	o := runOutcome()
-	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+	r := &refreshRun{
+		Dir:      t.TempDir(),
+		Mode:     modeQuick,
+		Stamp:    "stamp",
+		PRCommit: gitRun(t, fx.repo, "rev-parse", "origin/main"),
+	}
 
 	err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o})
-	if err == nil || !strings.Contains(err.Error(), "commits this run did not make") {
+	if err == nil || !strings.Contains(err.Error(), "does not match the run's recorded commit") {
 		t.Fatalf("openPR returned %v; want a refusal for unrelated commits", err)
 	}
 
@@ -465,7 +554,17 @@ func TestPRPreflightRefusesBeforeCapture(t *testing.T) {
 				gitRun(t, clone, "commit", "-m", "newer")
 				gitRun(t, clone, "push", "origin", "main")
 			},
-			want: "not based on current origin/main",
+			want: "not current origin/main",
+		},
+		{
+			name: "HEAD ahead of origin/main",
+			setup: func(t *testing.T, fx *gitFixture, _ *fakeGH) {
+				t.Helper()
+				writeRepoFile(t, fx.repo, "ahead.txt", "local only\n")
+				gitRun(t, fx.repo, "add", "ahead.txt")
+				gitRun(t, fx.repo, "commit", "-m", "ahead")
+			},
+			want: "not current origin/main",
 		},
 		{
 			name: "gh auth fails",
@@ -500,68 +599,109 @@ func TestPRPreflightRefusesBeforeCapture(t *testing.T) {
 	}
 }
 
-// PR title, body, evidence notes and committed reports carry no absolute
-// paths, ssh aliases, user names, host names or IP addresses.
-func TestPRRedactsLeaks(t *testing.T) {
+// rawLeakText holds the values that must never appear in committed text.
+// Built from pieces so the test source itself passes the private check.
+func rawLeakText() string {
+	winPath := strings.Join([]string{"c:", "users", "bob"}, `\`)
+
+	return strings.Join([]string{
+		`\\server\share`,
+		winPath,
+		"fd00::1",
+		"build-host-7",
+		"pc",
+	}, " ")
+}
+
+// Raw capture, test and realcheck errors never enter the PR title, body,
+// commit message or report; only typed facts do.
+func TestPRTypedFactsNoRawText(t *testing.T) {
+	fx := newGitFixture(t)
+	gh := newFakeGH()
+	client := &githubPRClient{dir: fx.repo, gh: gh}
+
 	r := &refreshRun{
-		Dir:     "/tmp/staging-secret-123/.refresh/stamp",
-		Stamp:   "stamp",
-		Mode:    modeQuick,
-		Mini:    "mac.example",
-		WSLUser: "example-user",
-		Users:   []string{"example"},
+		Dir:   "/tmp/staging-secret-123/.refresh/stamp",
+		Stamp: "stamp",
+		Mode:  modeQuick,
+		Mini:  "build-host-7",
 		Apps: map[string]string{
-			"chrome": `C:\Users\example\Custom Chrome\chrome.exe`,
+			"chrome": `c:\users\bob\Custom Chrome\chrome.exe`,
 		},
 	}
 	p := &plan{
-		Target:    "chrome",
+		Target:    "chrome-windows",
 		Browser:   "chrome",
-		Platform:  platformMacOS,
-		Host:      "mac.example",
-		Name:      "chrome-157-macos",
-		Previous:  "chrome-156-macos",
+		Platform:  platformWindows,
+		Host:      "pc",
+		Name:      "chrome-157-windows",
+		Previous:  "chrome-156-windows",
 		Installed: "157.0.8103.39",
 		Captures:  []planned{{Scenario: "page", Samples: 3}},
-		Finished:  time.Now(),
 	}
-	leak := `open /Users/example/work/file: C:\Users\example\AppData\file: /home/example/file: 192.0.2.1: mac.example: /tmp/staging-secret-123/.refresh/stamp`
+	leak := rawLeakText()
+
+	p.CaptureErr = leak
+
 	o := &outcome{
 		p: p,
 		rep: &report{
 			plan:      p,
-			installed: true,
+			installed: false,
 			tests: &result{
-				err:     errors.New(leak),
-				summary: "--- FAIL: TestX\n    " + leak + "\n",
+				err:         errors.New(leak),
+				failedTests: []string{"TestSafe", leak},
+				duration:    time.Second,
+			},
+			realcheck: &result{
+				err:      errors.New(leak),
+				duration: time.Second,
 			},
 		},
 		errs: []error{errors.New(leak)},
+		failures: []failure{
+			{step: "capture"},
+			{step: "tests", tests: []string{"TestSafe"}},
+			{step: "realcheck"},
+		},
 	}
 
-	title, body := r.prContent([]*outcome{o})
-	for _, text := range []string{title, body} {
-		for _, bad := range []string{"mac.example", `C:\Users`, "C:/Users", "/Users/", "/home/", "192.0.2.1", "/tmp/staging-secret-123", "example", "example-user"} {
+	if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(gh.created) != 1 {
+		t.Fatalf("created %d PRs; want 1", len(gh.created))
+	}
+
+	texts := []string{
+		gh.created[0].Title,
+		gh.created[0].Body,
+		gitRun(t, fx.repo, "log", "-1", "--format=%B"),
+	}
+
+	for _, text := range texts {
+		for _, bad := range []string{`\\server\share`, `users\bob`, "fd00::1", "build-host-7", "pc"} {
 			if strings.Contains(text, bad) {
-				t.Errorf("PR text leaks %q:\n%s", bad, text)
+				t.Errorf("committed PR/commit text leaks %q:\n%s", bad, text)
 			}
 		}
 	}
 
-	if !strings.Contains(body, "<path>") || !strings.Contains(body, "<ip>") {
-		t.Errorf("PR body lacks redaction markers:\n%s", body)
+	title, body := r.prContent([]*outcome{o})
+	if strings.Contains(title+body, "build-host-7") || strings.Contains(title+body, "fd00::1") {
+		t.Errorf("PR content leaks host or IPv6:\n%s", body)
 	}
 }
 
-func TestReportRedactsLeaks(t *testing.T) {
+func TestReportTypedFactsNoRawText(t *testing.T) {
 	t.Chdir("../..") // profilesDir is relative to internal/harness
 
 	r := &refreshRun{
 		Dir:   filepath.Join(t.TempDir(), "staging-secret"),
 		Stamp: "stamp",
 		Mode:  modeQuick,
-		Mini:  "mac.example",
-		Users: []string{"example"},
+		Mini:  "build-host-7",
 	}
 	p := &plan{
 		Target:    "chrome",
@@ -578,17 +718,21 @@ func TestReportRedactsLeaks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	leak := `open /Users/example/work/file: C:\Users\example\AppData\file: /home/example/file: 192.0.2.1: mac.example: ` + r.Dir
+	leak := rawLeakText()
 	rep := &report{
 		plan:      p,
 		run:       r,
-		previous:  profiles.Chrome156MacOS().Spec(),
-		derived:   filepath.Join(profilesDir, "chrome-156-macos.json"),
+		previous:  profiles.Chrome156Windows().Spec(),
+		derived:   filepath.Join(profilesDir, "chrome-156-windows.json"),
 		installed: false,
 		tests: &result{
-			command: "go test",
-			err:     errors.New("tests failed"),
-			summary: leak,
+			err:         errors.New(leak),
+			failedTests: []string{"TestSafe", leak},
+			duration:    time.Second,
+		},
+		realcheck: &result{
+			err:      errors.New(leak),
+			duration: time.Second,
 		},
 	}
 
@@ -603,9 +747,60 @@ func TestReportRedactsLeaks(t *testing.T) {
 	}
 
 	text := string(data)
-	for _, bad := range []string{"mac.example", `C:\Users`, "C:/Users", "/Users/", "/home/", "192.0.2.1", r.Dir, "example"} {
+	for _, bad := range []string{`\\server\share`, `users\bob`, "fd00::1", "build-host-7", "pc", r.Dir} {
 		if strings.Contains(text, bad) {
 			t.Errorf("report leaks %q:\n%s", bad, text)
+		}
+	}
+}
+
+// The private check guard aborts before pushing a planted path.
+func TestPRPrivateCheckGuardAbortsBeforePush(t *testing.T) {
+	fx := newGitFixture(t)
+	gh := newFakeGH()
+	client := &githubPRClient{dir: fx.repo, gh: gh}
+	addRunFiles(t, fx.repo)
+
+	planted := "/" + "Users/" + "nobody"
+	writeRepoFile(t, fx.repo, "profiles/data/chrome-157-macos.json", planted+"\n")
+
+	o := runOutcome()
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+
+	err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o})
+	if err == nil || !strings.Contains(err.Error(), "private check") {
+		t.Fatalf("openPR returned %v; want a private check refusal", err)
+	}
+
+	if out := gitRun(t, fx.repo, "ls-remote", "--heads", "origin", "refresh/stamp"); out != "" {
+		t.Errorf("planted path reached origin: %s", out)
+	}
+
+	if len(gh.created) != 0 || len(gh.updated) != 0 {
+		t.Error("PR was opened despite the private check failure")
+	}
+}
+
+// The same private check applies to title, body and commit message.
+func TestPRPrivateCheckGuardsText(t *testing.T) {
+	fx := newGitFixture(t)
+	client := &githubPRClient{dir: fx.repo, gh: newFakeGH()}
+	planted := "/" + "Users/" + "nobody"
+
+	if err := client.CheckPrivate(t.Context(), "clean title", "clean body", "clean message"); err != nil {
+		t.Fatalf("clean text failed private check: %v", err)
+	}
+
+	for _, tc := range []struct {
+		label, title, body, msg string
+	}{
+		{"PR title", planted, "clean", "clean"},
+		{"PR body", "clean", planted, "clean"},
+		{"commit message", "clean", "clean", planted},
+	} {
+		err := client.CheckPrivate(t.Context(), tc.title, tc.body, tc.msg)
+		if err == nil || !strings.Contains(err.Error(), tc.label) {
+			t.Errorf("%s: CheckPrivate returned %v; want a hit naming %s", tc.label, err, tc.label)
 		}
 	}
 }

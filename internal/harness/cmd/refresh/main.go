@@ -451,7 +451,6 @@ func (r *refreshRun) resumePreflight(ctx context.Context, plans []*plan) error {
 		}
 
 		reports[m.String()] = rep
-		r.recordPreflightUsers(rep)
 	}
 
 	return r.checkResumeVersions(plans, reports)
@@ -605,7 +604,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		}
 		if p.CaptureErr != "" {
 			o.capture = true
-			o.fail(errors.New(p.CaptureErr))
+			o.fail("capture", errors.New(p.CaptureErr))
 		}
 
 		outcomes[i] = o
@@ -623,7 +622,13 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		wg.Go(func() {
 			d, err := r.derive(ctx, o.p, o.rep)
 			if err != nil {
-				o.fail(err)
+				step := "derive"
+
+				if refusal, ok := errors.AsType[*generatorRefusalError](err); ok {
+					step = "generator " + refusal.generator
+				}
+
+				o.fail(step, err)
 				log.Printf("%s: %v", o.p.Target, err)
 
 				return
@@ -659,7 +664,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
 				}
 
-				o.fail(err)
+				o.fail("install", err)
 				log.Printf("%s: %v", o.p.Target, err)
 
 				continue
@@ -675,7 +680,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 				}
 
 				for _, o := range installed {
-					o.fail(err)
+					o.fail("generate profiles", err)
 					log.Printf("%s: %v", o.p.Target, err)
 				}
 
@@ -706,7 +711,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 
 		path, err := o.rep.write()
 		if err != nil {
-			o.fail(err)
+			o.fail("report", err)
 			log.Printf("%s: %v", o.p.Target, err)
 
 			continue
@@ -735,10 +740,26 @@ type outcome struct {
 	// capture set and is not derived, installed or tested.
 	capture bool
 	errs    []error
+	// failures are the typed step failures safe for committed text.
+	failures []failure
 }
 
-func (o *outcome) fail(err error) {
+// failure is one step's failure: the step and any safe test names.
+type failure struct {
+	step  string
+	tests []string
+}
+
+func (o *outcome) fail(step string, err error) {
+	o.failWith(step, nil, err)
+}
+
+func (o *outcome) failWith(step string, tests []string, err error) {
 	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{
+		step:  step,
+		tests: safeNames(tests),
+	})
 }
 
 // verify runs tests for every installed target at once and realcheck on
@@ -817,7 +838,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 
 				if err := realcheckBin(m); err != nil {
 					o.rep.realcheck = &result{err: err}
-					o.fail(fmt.Errorf("realcheck: %w", err))
+					o.fail("realcheck", fmt.Errorf("realcheck: %w", err))
 					log.Printf("%s: realcheck: %v", o.p.Target, err)
 
 					return
@@ -830,7 +851,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 				l.Unlock()
 
 				if o.rep.realcheck.err != nil {
-					o.fail(fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
+					o.fail("realcheck", fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
 					log.Printf("%s: realcheck failed: %v", o.p.Target, o.rep.realcheck.err)
 				}
 			}
@@ -850,7 +871,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 		}
 
 		if t.err != nil {
-			o.fail(fmt.Errorf("tests failed: %w", t.err))
+			o.failWith("tests", t.failedTests, fmt.Errorf("tests failed: %w", t.err))
 			log.Printf("%s: tests failed: %v", o.p.Target, t.err)
 		}
 	}

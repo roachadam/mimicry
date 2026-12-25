@@ -10,25 +10,56 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// result is how a verification step went.
+// realcheckCounts are the compare.md counts safe to put in commits.
+type realcheckCounts struct {
+	ComparedEndpoints int
+	Fields            int
+	Same              int
+	Random            int
+	Differ            int
+	OneSideOnly       int
+	ProtectedSites    int
+}
+
+// result is how a verification step went. Only typed facts (duration,
+// failing test names matching safeIdentifier and realcheck counts) enter
+// reports and PR text; raw errors and output stay in local logs.
 type result struct {
-	command  string
-	duration time.Duration
-	err      error
-	// summary is what the report shows: the failures' tail, or
-	// realcheck's comparison.
-	summary string
-	// output is where its whole output is.
-	output string
+	duration    time.Duration
+	err         error
+	failedTests []string
 	// rerun are the e2e tests that failed, when nothing else did: verify
 	// runs them again alone (rerunAlone).
 	rerun []string
 	// passedAlone are the tests of rerun once they passed.
 	passedAlone []string
+	// logFile is the staging log beside the target, never printed in commits.
+	logFile   string
+	realcheck realcheckCounts
+}
+
+// safeIdentifier matches the only test and rule names allowed in committed
+// text.
+var safeIdentifier = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
+
+func safeNames(names []string) []string {
+	out := make([]string, 0, len(names))
+
+	for _, n := range names {
+		if safeIdentifier.MatchString(n) && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+
+	sort.Strings(out)
+
+	return out
 }
 
 // runTests runs the tests that check p's profile against its captures
@@ -38,8 +69,7 @@ type result struct {
 func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 	logFile := filepath.Join(r.Dir, p.Target, "tests.log")
 	res := &result{
-		command: "MIMICRY_PROFILES=" + p.Name + " go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)",
-		output:  logFile,
+		logFile: logFile,
 	}
 	start := time.Now()
 
@@ -65,13 +95,17 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 
 			errs = append(errs, fmt.Sprintf("%s: %v", strings.Join(pkgs, " "), err))
 
-			res.summary += failures(string(out))
+			res.failedTests = safeNames(append(res.failedTests, failedTestNames(string(out))...))
+
+			// Raw output stays on the local terminal and in the staging log.
+			log.Printf("%s: raw test output:\n%s", p.Target, out)
 
 			outs.Write(out)
 		}
 	}
 
-	res.rerun = failedE2E(outs.String())
+	res.failedTests = safeNames(res.failedTests)
+	res.rerun = safeNames(failedE2E(outs.String()))
 	res.duration = time.Since(start)
 
 	if len(errs) > 0 {
@@ -83,6 +117,18 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 	}
 
 	return res
+}
+
+// failedTestNames returns every failed test name printed by go test.
+func failedTestNames(out string) []string {
+	matches := failedTest.FindAllStringSubmatch(out, -1)
+	outNames := make([]string, 0, len(matches))
+
+	for _, m := range matches {
+		outNames = append(outNames, m[1])
+	}
+
+	return outNames
 }
 
 // goTest runs go with args in dir for p's profile, under caffeinate where
@@ -148,41 +194,23 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 
 	start := time.Now()
 
-	out, err := goTest(ctx, p, ".", res.output, args)
+	out, err := goTest(ctx, p, ".", res.logFile, args)
 
 	res.duration += time.Since(start)
 
 	if err != nil {
-		res.summary += "again, alone:\n" + failures(string(out))
-
+		res.failedTests = safeNames(append(res.failedTests, failedTestNames(string(out))...))
 		res.err = fmt.Errorf("%w; again alone: %w", res.err, err)
+
+		log.Printf("%s: raw test output (again alone):\n%s", p.Target, out)
 
 		return
 	}
 
 	res.err = nil
-	res.passedAlone = res.rerun
+	res.passedAlone = safeNames(res.rerun)
 
-	res.summary += "passed when run again alone: " + strings.Join(res.rerun, ", ") + "\n"
-}
-
-// failures keeps a go test output's FAIL lines and the lines before each.
-func failures(out string) string {
-	lines := strings.Split(out, "\n")
-
-	var keep []string
-
-	for i, l := range lines {
-		if strings.Contains(l, "--- FAIL") || strings.HasPrefix(l, "FAIL") {
-			keep = append(keep, lines[max(0, i-6):i+1]...)
-		}
-	}
-
-	if len(keep) > 200 {
-		keep = keep[:200]
-	}
-
-	return strings.Join(keep, "\n") + "\n"
+	log.Printf("%s: passed when run again alone: %s", p.Target, strings.Join(res.passedAlone, ", "))
 }
 
 func appendFile(path, s string) {
@@ -194,10 +222,6 @@ func appendFile(path, s string) {
 	_, _ = f.WriteString(s)
 	_ = f.Close()
 }
-
-// ipv4 matches what looks like an IPv4 address, kept out of the report:
-// the echo services see the machine's public address.
-var ipv4 = regexp.MustCompile(`\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b`)
 
 // runRealcheck runs cmd/realcheck where p's browser runs: the browser and
 // the new profile against the echo endpoints and the protected sites. It
@@ -213,8 +237,7 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 	}
 
 	res := &result{
-		command: fmt.Sprintf("realcheck -browsers %s -profiles %s (on %s)", p.Browser, p.Name, m.role()),
-		output:  filepath.Join(local, "compare.md"),
+		logFile: filepath.Join(r.Dir, p.Target, "realcheck.log"),
 	}
 	start := time.Now()
 
@@ -224,7 +247,7 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 
 	log.Printf("%s: realcheck on %s (takes over its screen for a few minutes)", p.Target, m)
 
-	runErr := m.stream(ctx, p.Target+" realcheck", filepath.Join(r.Dir, p.Target, "realcheck.log"), m.bin("realcheck"),
+	runErr := m.stream(ctx, p.Target+" realcheck", res.logFile, m.bin("realcheck"),
 		append([]string{"-browsers", p.Browser, "-profiles", p.Name, "-out", out}, m.appArgs()...)...)
 	if err := m.fetch(context.WithoutCancel(ctx), out, local); err != nil {
 		runErr = errors.Join(runErr, err)
@@ -238,10 +261,112 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 		return res
 	}
 
-	// The echo comparison only: the sites' table is in compare.md.
+	res.realcheck = parseRealcheckCounts(string(data))
+
 	summary, _, _ := strings.Cut(string(data), "# Protected sites")
 
-	res.summary = ipv4.ReplaceAllString(summary, "<ip>")
+	// Raw realcheck compare stays on the local terminal and in staging logs.
+	log.Printf("%s: raw realcheck compare:\n%s", p.Target, summary)
+	appendFile(res.logFile, summary)
 
 	return res
+}
+
+// parseRealcheckCounts reads the counts from compare.md's echo and
+// protected-site tables.
+func parseRealcheckCounts(data string) realcheckCounts {
+	var c realcheckCounts
+
+	inSites := false
+
+	for line := range strings.SplitSeq(data, "\n") {
+		line = strings.TrimSpace(line)
+
+		if strings.HasPrefix(line, "# Protected sites") {
+			inSites = true
+			continue
+		}
+
+		if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "|---") {
+			continue
+		}
+
+		cells := strings.Split(strings.Trim(line, "|"), "|")
+
+		if inSites {
+			if len(cells) >= 2 && !strings.Contains(cells[0], "Site (vendor)") {
+				c.ProtectedSites++
+			}
+
+			continue
+		}
+
+		if len(cells) != 8 || strings.Contains(cells[0], "Endpoint") {
+			continue
+		}
+
+		var nums [5]int
+
+		ok := true
+
+		for i := range nums {
+			v, err := strconv.Atoi(strings.TrimSpace(cells[3+i]))
+			if err != nil {
+				ok = false
+				break
+			}
+
+			nums[i] = v
+		}
+
+		if !ok {
+			continue
+		}
+
+		c.ComparedEndpoints++
+
+		c.Fields += nums[0]
+		c.Same += nums[1]
+		c.Random += nums[2]
+		c.Differ += nums[3]
+		c.OneSideOnly += nums[4]
+	}
+
+	return c
+}
+
+// describeResult is a verification result built from typed facts only:
+// duration, safe failing test names and realcheck counts. Raw errors and
+// output are in the run's local logs.
+func describeResult(title string, res *result) string {
+	if res == nil {
+		return title + " not run"
+	}
+
+	if title == "realcheck" {
+		if res.err != nil {
+			return fmt.Sprintf("realcheck failed (%s); output is in the run's local log", res.duration.Round(time.Second))
+		}
+
+		c := res.realcheck
+
+		return fmt.Sprintf("realcheck ran (%s): %d endpoints compared, %d fields (%d same, %d random, %d differ, %d one side only), %d protected sites",
+			res.duration.Round(time.Second), c.ComparedEndpoints, c.Fields, c.Same, c.Random, c.Differ, c.OneSideOnly, c.ProtectedSites)
+	}
+
+	if res.err != nil {
+		text := fmt.Sprintf("%s failed (%s)", title, res.duration.Round(time.Second))
+		if tests := safeNames(res.failedTests); len(tests) > 0 {
+			text += "; failing tests: " + strings.Join(tests, ", ")
+		}
+
+		return text + "; output is in the run's local log"
+	}
+
+	text := fmt.Sprintf("%s passed (%s)", title, res.duration.Round(time.Second))
+	if len(res.passedAlone) > 0 {
+		text += "; passed when run alone: " + strings.Join(res.passedAlone, ", ")
+	}
+
+	return text
 }

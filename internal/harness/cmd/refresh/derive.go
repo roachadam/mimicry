@@ -17,6 +17,21 @@ import (
 	"github.com/roachadam/mimicry/profile"
 )
 
+// generatorRefusalError is a generator refusing a sample; its name is fixed and
+// safe to put in committed text.
+type generatorRefusalError struct {
+	generator string
+	err       error
+}
+
+func (e *generatorRefusalError) Error() string {
+	return e.err.Error()
+}
+
+func (e *generatorRefusalError) Unwrap() error {
+	return e.err
+}
+
 // fromCapture copies prev into a profile named name at version, taking from
 // the captures the default scenario's ClientHello, HTTP/2 preface and
 // navigation headers, and the http1 navigation (h1; nil keeps prev's lines
@@ -306,7 +321,10 @@ func (r *refreshRun) derive(ctx context.Context, p *plan, rep *report) (string, 
 		log.Printf("%s: %s", p.Target, gen)
 
 		if err := runLogged(ctx, logFile, ".", "go", "run", "./cmd/"+gen, "-captures", overlay, "-profile", path); err != nil {
-			return "", fmt.Errorf("%s refused (the sample it names is in %s; pin a gap or fix the rule, then -resume %s): %w", gen, overlay, r.Dir, err)
+			return "", &generatorRefusalError{
+				generator: gen,
+				err:       fmt.Errorf("%s refused (the sample it names is in %s; pin a gap or fix the rule, then -resume %s): %w", gen, overlay, r.Dir, err),
+			}
 		}
 	}
 

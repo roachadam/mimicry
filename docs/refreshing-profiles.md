@@ -541,24 +541,27 @@ and the preflight reads that build's version, so the plan picks its
 profile.
 
 `-pr` is off by default. At the start, before any capture, it refuses
-unless the worktree is clean, based on current `origin/main`, and
-`gh auth status` works. After install and verification it reuses its own
-`refresh/<stamp>` branch (local or on origin), commits only the files the
-run wrote, pushes without force, and opens a DRAFT pull request or updates
-the run's existing draft; it never merges it or marks it ready. A branch
-containing commits the run did not make, or a PR that is no longer a
-draft, merged or closed, is refused. The PR body comes from structured run
-data: browser versions and where each build came from, captured and
-inherited scenarios, the profile fields that changed from the previous
-version, e2e and realcheck results, failed targets, and when a result was
-not obtained. If a generator refuses or tests fail, it still opens the
-draft with a title prefixed `needs a look:` and the exact error or
-difference; a profile the generators refused is never committed, and the
-body says what is missing. It also drafts the `profiles/evidence/profiles.md`
-notes from facts in the run, claiming captures and field changes only when
-they were produced (with anything needing judgement marked in the PR
-body). Title, body, evidence notes and committed reports are redacted:
-no absolute path, ssh alias, user name, host name or IP address appears.
+unless the worktree is clean, `HEAD` equals current `origin/main`, and
+`gh auth status` works. After install and verification it creates, or
+reuses when its head is the commit this run recorded, its own
+`refresh/<stamp>` branch, commits only the files the run wrote, pushes
+without force, and opens a DRAFT pull request or updates the run's
+existing draft; it never merges it or marks it ready. A branch without a
+recorded commit or with another head, and a PR that is no longer a draft,
+merged or closed, is refused. Before pushing, `.github/scripts/private-check.py`
+checks the tree, title, body and commit message; a hit aborts before any
+push. Committed text is built only from typed facts: browser, version,
+target, step, scenario names and sample counts, durations, strict test
+names, profile field paths with old and new values, and realcheck counts.
+Raw errors, command and test or realcheck output stay on the local
+terminal and in staging logs; committed text names only the failed step
+and target and says the output is in the run's local log. If a generator
+refuses or tests fail, it still opens the draft with a title prefixed
+`needs a look:`; a profile the generators refused is never committed, and
+the body says what is missing. It also drafts the
+`profiles/evidence/profiles.md` notes from facts in the run, claiming
+captures and field changes only when they were produced (with anything
+needing judgement marked in the PR body).
 
 ## What stays manual
 

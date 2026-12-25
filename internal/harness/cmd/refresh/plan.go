@@ -72,9 +72,6 @@ type refreshRun struct {
 	// Retries is the number of automatic retries for a target whose capture
 	// fails within the run (-retries, default 1).
 	Retries int `json:"retries,omitempty"`
-	// Users are user names the run's machines reported; redact removes them
-	// from committed text.
-	Users []string `json:"users,omitempty"`
 	// PR* is the state of the run's draft PR branch, so a re-run reuses the
 	// run's own branch and commits.
 	PRBranch string `json:"prBranch,omitempty"`
@@ -614,7 +611,6 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		}
 
 		reports[m.String()] = rep
-		r.recordPreflightUsers(rep)
 	}
 
 	for _, p := range r.Plans {
