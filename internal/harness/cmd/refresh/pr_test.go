@@ -315,9 +315,30 @@ func TestPRRerunReusesBranchAndUpdatesDraft(t *testing.T) {
 	}
 }
 
-// The gh command always opens a draft and never merges or marks ready.
-func TestGHPROpensDraftOnly(t *testing.T) {
-	args := ghPRArgs("title", "body.md", "main", "branch")
+// A branch that exists only locally, or only on origin, is reused.
+func TestPRReusesExistingBranch(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, fx *gitFixture)
+	}{
+		{
+			name: "local branch",
+			setup: func(t *testing.T, fx *gitFixture) {
+				t.Helper()
+				gitRun(t, fx.repo, "branch", "refresh/stamp")
+			},
+		},
+		{
+			name: "branch on origin only",
+			setup: func(t *testing.T, fx *gitFixture) {
+				t.Helper()
+				gitRun(t, fx.repo, "push", "origin", "HEAD:refs/heads/refresh/stamp")
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newGitFixture(t)
+			tc.setup(t, fx)
 
 			gh := newFakeGH()
 			client := &githubPRClient{dir: fx.repo, gh: gh}
