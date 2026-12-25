@@ -110,11 +110,6 @@ func generate(dir string) ([]byte, error) {
 	for _, p := range profiles {
 		fmt.Fprintf(&b, "// %s returns the %s profile (%s %s on %s).\n",
 			funcName(p.Name), p.Name, p.Browser, p.Version, p.Platform)
-
-		if p.Deprecated {
-			fmt.Fprintf(&b, "//\n// Deprecated: use %s.\n", familyOf(p).accessor())
-		}
-
 		fmt.Fprintf(&b, "func %s() profile.Profile {\n\treturn load(%q)\n}\n\n", funcName(p.Name), p.Name)
 	}
 
@@ -128,9 +123,7 @@ func generate(dir string) ([]byte, error) {
 	b.WriteString("var supported = []string{\n")
 
 	for _, p := range profiles {
-		if !p.Deprecated {
-			fmt.Fprintf(&b, "\t%q,\n", p.Name)
-		}
+		fmt.Fprintf(&b, "\t%q,\n", p.Name)
 	}
 
 	b.WriteString("}\n")
@@ -138,16 +131,21 @@ func generate(dir string) ([]byte, error) {
 	return format.Source(b.Bytes())
 }
 
-// checkPolicy refuses profiles that break decision 0035: per browser and
-// platform, each version has one profile; each inherited scenario names an older built-in
-// profile that holds its own captures of it: the same browser's, or for a
-// browser on another's engine (Chrome and Firefox on iOS) the engine's of
-// the same WebKit generation (decision 0053).
+// checkPolicy refuses profiles that break decision 0035: no built-in profile
+// is deprecated; per browser and platform, each version has one profile;
+// each inherited scenario names an older built-in profile that holds its own
+// captures of it: the same browser's, or for a browser on another's engine
+// (Chrome and Firefox on iOS) the engine's of the same WebKit generation
+// (decision 0053).
 func checkPolicy(profiles []*profile.Spec) error {
 	byName := make(map[string]*profile.Spec, len(profiles))
 	families := make(map[string][]*profile.Spec)
 
 	for _, p := range profiles {
+		if p.Deprecated {
+			return fmt.Errorf("%s: deprecated: true; no version is retired (decision 0035)", p.Name)
+		}
+
 		byName[p.Name] = p
 
 		key := p.Browser + " on " + p.Platform

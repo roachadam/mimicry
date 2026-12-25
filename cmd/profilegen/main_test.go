@@ -62,6 +62,17 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		want     string
 	}{
 		{
+			name: "a deprecated profile",
+			profiles: func() []*profile.Spec {
+				ps := versions(1)
+
+				ps[0].Deprecated = true
+
+				return ps
+			},
+			want: "chrome-150-macos: deprecated: true; no version is retired (decision 0035)",
+		},
+		{
 			name: "inherited from a profile that is not built in",
 			profiles: func() []*profile.Spec {
 				ps := versions(2)
