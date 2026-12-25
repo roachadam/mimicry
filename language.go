@@ -36,14 +36,12 @@ func (t *Transport) languageQ(top *url.URL) string {
 
 	key := origin(top)
 
-	v, ok := t.languageQs.Load(key)
-	if !ok {
-		qs := ctx.AcceptLanguageQ
-
-		v, _ = t.languageQs.LoadOrStore(key, qs[rand.IntN(len(qs))]) //nolint:gosec // farbling needs no secrecy
+	if q, ok := t.languageQs.load(key); ok {
+		return q
 	}
 
-	q, _ := v.(string)
+	qs := ctx.AcceptLanguageQ
+	q, _ := t.languageQs.loadOrStore(key, qs[rand.IntN(len(qs))]) //nolint:gosec // farbling needs no secrecy
 
 	return q
 }

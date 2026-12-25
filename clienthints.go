@@ -1,6 +1,7 @@
 package mimicry
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"math"
@@ -59,8 +60,19 @@ type ClientHintStore interface {
 // in memory, safe for concurrent use, saved and loaded as JSON with
 // WriteJSON and ReadJSON. Its zero value is an empty store.
 type MemoryClientHintStore struct {
-	mu      sync.Mutex
-	origins map[string][]string
+	mu sync.Mutex
+	// origins maps each origin to its hints and the sequence number of its
+	// last use; bounded to maxBoundedOrigins entries, least recently used
+	// out once past the cap.
+	origins map[string]hintEntry
+	seq     uint64
+	sweepAt int
+}
+
+// hintEntry is one origin's opted-in hints and when it was last read or set.
+type hintEntry struct {
+	hints []string
+	last  uint64
 }
 
 // NewClientHintStore returns an empty MemoryClientHintStore.
@@ -73,7 +85,18 @@ func (s *MemoryClientHintStore) ClientHints(origin string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return slices.Clone(s.origins[origin])
+	e, ok := s.origins[origin]
+	if !ok {
+		return nil
+	}
+
+	s.seq++
+
+	e.last = s.seq
+
+	s.origins[origin] = e
+
+	return slices.Clone(e.hints)
 }
 
 // SetClientHints implements ClientHintStore.
@@ -93,10 +116,50 @@ func (s *MemoryClientHintStore) set(origin string, hints []string) {
 	}
 
 	if s.origins == nil {
-		s.origins = map[string][]string{}
+		s.origins = map[string]hintEntry{}
 	}
 
-	s.origins[origin] = slices.Clone(hints)
+	s.seq++
+
+	s.origins[origin] = hintEntry{
+		hints: slices.Clone(hints),
+		last:  s.seq,
+	}
+
+	if s.sweepAt == 0 {
+		s.sweepAt = maxBoundedOrigins
+	}
+
+	if len(s.origins) >= s.sweepAt {
+		s.sweep()
+	}
+}
+
+// sweep drops the least recently used origins down to boundedLowWater.
+// s.mu must be held.
+func (s *MemoryClientHintStore) sweep() {
+	type item struct {
+		origin string
+		last   uint64
+	}
+
+	items := make([]item, 0, len(s.origins))
+	for origin, e := range s.origins {
+		items = append(items, item{
+			origin: origin,
+			last:   e.last,
+		})
+	}
+
+	slices.SortFunc(items, func(a, b item) int {
+		return cmp.Compare(a.last, b.last)
+	})
+
+	for _, it := range items[:max(0, len(items)-boundedLowWater)] {
+		delete(s.origins, it.origin)
+	}
+
+	s.sweepAt = maxBoundedOrigins
 }
 
 // WriteJSON writes every origin's hints as a JSON object, origins as keys:
@@ -105,9 +168,9 @@ func (s *MemoryClientHintStore) WriteJSON(w io.Writer) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	origins := s.origins
-	if origins == nil {
-		origins = map[string][]string{}
+	origins := make(map[string][]string, len(s.origins))
+	for origin, e := range s.origins {
+		origins[origin] = e.hints
 	}
 
 	return json.NewEncoder(w).Encode(origins)
@@ -265,19 +328,18 @@ func (t *Transport) networkHint(name, host string, nav bool) string {
 		nav:  nav,
 	}
 
-	v, ok := t.netHints.Load(key)
+	h, ok := t.netHints.load(key)
 	if !ok {
 		noise := 0.9 + float64(rand.IntN(21))/100 //nolint:gosec // noise needs no secrecy
 		ms := min(float64(t.connectRTT.Load())/1e6*noise, 3000)
 		mbps := min(t.machine.Downlink*noise, 10)
 
-		v, _ = t.netHints.LoadOrStore(key, netHints{
+		h, _ = t.netHints.loadOrStore(key, netHints{
 			rtt:      strconv.Itoa(int(math.Round(ms/50) * 50)),
 			downlink: strconv.FormatFloat(math.Round(mbps*20)/20, 'f', -1, 64),
 		})
 	}
 
-	h, _ := v.(netHints)
 	if name == profile.HintRTT {
 		return h.rtt
 	}

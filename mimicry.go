@@ -393,11 +393,12 @@ type Transport struct {
 	// the rtt client hint's estimate. Its own allocation: the engine
 	// writes it without referring to t.
 	connectRTT *atomic.Int64
-	// netHints holds each noiseKey's network hint values (netHints).
-	netHints sync.Map
+	// netHints holds each noiseKey's network hint values (netHints), bounded
+	// to maxBoundedOrigins entries.
+	netHints boundedMap[noiseKey, netHints]
 	// languageQs holds the q value each top-level page origin's farbled
-	// Accept-Language took (languageQ).
-	languageQs sync.Map
+	// Accept-Language took (languageQ), bounded to maxBoundedOrigins entries.
+	languageQs boundedMap[string, string]
 }
 
 // specOf returns the checked, read-only Spec a profile.Profile holds, or

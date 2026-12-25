@@ -28,6 +28,15 @@ import (
 // defaultMaxAge is an entry's lifetime without ma (RFC 7838, section 3.1).
 const defaultMaxAge = 24 * time.Hour
 
+// maxEntries bounds how many alternatives a cache keeps: a browser session
+// remembers the ones it learnt, so the cap is generous (~4096 origins, about
+// 430 KB at the measured 105 B each) and the soonest-expiring, expired ones
+// first, go after it (decisions 0040 and 0074).
+const (
+	maxEntries = 4096
+	lowWater   = maxEntries * 3 / 4
+)
+
 // alt is an origin's HTTP/3 alternative: the same host, at port.
 type alt struct {
 	port    uint16
@@ -38,8 +47,9 @@ type alt struct {
 type Cache struct {
 	clock clockwork.Clock
 
-	mu   sync.Mutex
-	alts map[string]alt
+	mu      sync.Mutex
+	alts    map[string]alt
+	sweepAt int
 }
 
 // New returns an empty cache timed by clock (nil: the real clock).
@@ -49,8 +59,9 @@ func New(clock clockwork.Clock) *Cache {
 	}
 
 	return &Cache{
-		clock: clock,
-		alts:  map[string]alt{},
+		clock:   clock,
+		alts:    map[string]alt{},
+		sweepAt: maxEntries,
 	}
 }
 
@@ -67,8 +78,6 @@ func (c *Cache) Get(key string) (port uint16, ok bool) {
 	}
 
 	if now.After(a.expires) {
-		delete(c.alts, key)
-
 		return 0, false
 	}
 
@@ -90,9 +99,50 @@ func (c *Cache) Learn(key, host string, values []string) bool {
 		delete(c.alts, key)
 	case found:
 		c.alts[key] = a
+
+		if c.sweepAt == 0 {
+			c.sweepAt = maxEntries
+		}
+
+		if len(c.alts) >= c.sweepAt {
+			c.sweep(now)
+		}
 	}
 
 	return found
+}
+
+// sweep drops expired entries and, if the cache is still over lowWater, the
+// soonest-expiring ones down to lowWater. c.mu must be held.
+func (c *Cache) sweep(now time.Time) {
+	type item struct {
+		key     string
+		expires time.Time
+	}
+
+	items := make([]item, 0, len(c.alts))
+	for key, a := range c.alts {
+		items = append(items, item{
+			key:     key,
+			expires: a.expires,
+		})
+	}
+
+	slices.SortFunc(items, func(a, b item) int {
+		return a.expires.Compare(b.expires)
+	})
+
+	for _, it := range items {
+		if now.After(it.expires) || len(c.alts) > lowWater {
+			delete(c.alts, it.key)
+
+			continue
+		}
+
+		break
+	}
+
+	c.sweepAt = maxEntries
 }
 
 // Clear forgets every alternative.
@@ -101,6 +151,8 @@ func (c *Cache) Clear() {
 	defer c.mu.Unlock()
 
 	clear(c.alts)
+
+	c.sweepAt = maxEntries
 }
 
 // entry is an alternative as WriteJSON writes it.
@@ -182,6 +234,14 @@ func (c *Cache) ReadJSON(r io.Reader) error {
 			port:    e.Port,
 			expires: e.Expires,
 		}
+	}
+
+	if c.sweepAt == 0 {
+		c.sweepAt = maxEntries
+	}
+
+	if len(c.alts) >= c.sweepAt {
+		c.sweep(now)
 	}
 
 	return nil

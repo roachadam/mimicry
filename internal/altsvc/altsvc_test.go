@@ -2,6 +2,7 @@ package altsvc
 
 import (
 	"bytes"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -126,5 +127,76 @@ func TestCacheRoundTrip(t *testing.T) {
 		if _, ok := fresh.Get("https://ok.test:443"); ok {
 			t.Errorf("a failed load of %s added an entry", bad)
 		}
+	}
+}
+
+// The cache keeps a bounded number of alternatives: an entry that is still
+// in use (not expiring soonest) survives, and expired entries are dropped on
+// a sweep (issue #207).
+func TestCacheIsBounded(t *testing.T) {
+	clock := clockwork.NewFakeClockAt(time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC))
+	c := New(clock)
+
+	const keep = "https://www.keep.test:443"
+	c.Learn(keep, "www.keep.test", []string{`h3=":443"; ma=86400`})
+
+	for i := range maxEntries * 2 {
+		key := "https://www.site" + strconv.Itoa(i) + ".test:443"
+		c.Learn(key, "www.site"+strconv.Itoa(i)+".test", []string{`h3=":443"; ma=3600`})
+	}
+
+	c.mu.Lock()
+
+	n := len(c.alts)
+
+	c.mu.Unlock()
+
+	if n > maxEntries {
+		t.Errorf("cache holds %d entries, want at most %d", n, maxEntries)
+	}
+
+	if port, ok := c.Get(keep); !ok || port != 443 {
+		t.Errorf("in-use alternative = %d, %v; want it kept", port, ok)
+	}
+}
+
+// Expired entries go first on a sweep.
+func TestCacheSweepDropsExpired(t *testing.T) {
+	clock := clockwork.NewFakeClockAt(time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC))
+	c := New(clock)
+
+	for i := range maxEntries {
+		key := "https://www.site" + strconv.Itoa(i) + ".test:443"
+		c.Learn(key, "www.site"+strconv.Itoa(i)+".test", []string{`h3=":443"; ma=1`})
+	}
+
+	clock.Advance(2 * time.Second)
+
+	const fresh = "https://www.fresh.test:443"
+	c.Learn(fresh, "www.fresh.test", []string{`h3=":443"; ma=86400`})
+
+	// Fill to the cap again so a sweep runs: the expired entries go first.
+	for i := range maxEntries {
+		key := "https://www.new" + strconv.Itoa(i) + ".test:443"
+		c.Learn(key, "www.new"+strconv.Itoa(i)+".test", []string{`h3=":443"; ma=3600`})
+	}
+
+	c.mu.Lock()
+
+	n := len(c.alts)
+	_, oldKept := c.alts["https://www.site0.test:443"]
+
+	c.mu.Unlock()
+
+	if oldKept {
+		t.Error("an expired alternative survived the sweep")
+	}
+
+	if n > maxEntries {
+		t.Errorf("cache holds %d entries after sweeping expired ones, want at most %d", n, maxEntries)
+	}
+
+	if port, ok := c.Get(fresh); !ok || port != 443 {
+		t.Errorf("fresh alternative = %d, %v; want it kept", port, ok)
 	}
 }

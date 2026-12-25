@@ -1,6 +1,7 @@
 package native
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -216,6 +218,9 @@ type origin struct {
 	// smoothed RTT.
 	token []byte
 	rtt   time.Duration
+	// lastUse is the sequence number of the request that last reached the
+	// origin, ordering the bounded map's eviction (sweepOriginsLocked).
+	lastUse uint64
 }
 
 // quicState is the engine's HTTP/3 state: per-origin history, their
@@ -223,12 +228,23 @@ type origin struct {
 // QUIC pool (route key plus " h3") and session tickets. Safe for
 // concurrent use.
 type quicState struct {
-	mu      sync.Mutex
-	origins map[string]*origin
-	alts    *altsvc.Cache
-	pool    *pool.Pool[*quicConn, noExclusive]
-	tickets *handshake.Tickets
+	mu            sync.Mutex
+	origins       map[string]*origin
+	originSeq     uint64
+	originSweepAt int
+	alts          *altsvc.Cache
+	pool          *pool.Pool[*quicConn, noExclusive]
+	tickets       *handshake.Tickets
 }
+
+// maxOrigins bounds the origin states an engine keeps: a browser session
+// remembers them, so the cap is generous (~4096 origins, about 865 KB at the
+// measured 211 B each) and the oldest go once past it, stateless entries and
+// then broken marks last (decisions 0040 and 0074).
+const (
+	maxOrigins     = 4096
+	originLowWater = maxOrigins * 3 / 4
+)
 
 // h3Key is r's HTTP/3 pool key.
 func h3Key(r route) string {
@@ -281,13 +297,86 @@ func (e *Engine) h3Refusal(req *http.Request, r route) error {
 
 // originState returns r's origin state; e.quic.mu must be held.
 func (e *Engine) originState(r route) *origin {
-	o := e.quic.origins[r.key]
+	q := e.quic
+
+	o := q.origins[r.key]
 	if o == nil {
 		o = &origin{}
-		e.quic.origins[r.key] = o
+		q.origins[r.key] = o
+	}
+
+	q.originSeq++
+
+	o.lastUse = q.originSeq
+
+	if q.originSweepAt == 0 {
+		q.originSweepAt = maxOrigins
+	}
+
+	if len(q.origins) >= q.originSweepAt {
+		e.sweepOriginsLocked()
 	}
 
 	return o
+}
+
+// sweepOriginsLocked drops stateless origins first and then the least
+// recently used ones down to originLowWater, keeping origins with an open
+// connection or running attempt, and broken or client-certificate marks
+// until nothing else is left to drop. e.quic.mu must be held.
+func (e *Engine) sweepOriginsLocked() {
+	q := e.quic
+	now := e.clock.Now()
+
+	type item struct {
+		key  string
+		o    *origin
+		rank int
+	}
+
+	items := make([]item, 0, len(q.origins))
+	for key, o := range q.origins {
+		if o.last != nil || o.attempt != nil || now.Before(o.reconnect) {
+			// In use: never dropped.
+			continue
+		}
+
+		rank := 1
+		switch {
+		case o.empty():
+			rank = 0
+		case o.broken || o.clientAuth:
+			rank = 2
+		}
+
+		items = append(items, item{
+			key:  key,
+			o:    o,
+			rank: rank,
+		})
+	}
+
+	slices.SortFunc(items, func(a, b item) int {
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.o.lastUse, b.o.lastUse))
+	})
+
+	for _, it := range items {
+		if len(q.origins) <= originLowWater && it.rank > 0 {
+			break
+		}
+
+		delete(q.origins, it.key)
+	}
+
+	q.originSweepAt = maxOrigins
+}
+
+// empty reports whether the origin holds no state beyond being known: such
+// an entry is the first evicted.
+func (o *origin) empty() bool {
+	return !o.known && !o.broken && !o.clientAuth && !o.used && o.failures == 0 &&
+		o.last == nil && o.attempt == nil && len(o.token) == 0 && o.rtt == 0 &&
+		o.revalidate.IsZero() && o.reconnect.IsZero() && !o.together && !o.wentAway
 }
 
 // h3Dialing reports whether the origin whose route key is key has a QUIC
