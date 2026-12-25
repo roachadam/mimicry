@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -255,7 +256,9 @@ func (rep *report) writeLocalDetail(path string) error {
 
 	if rep.derived != "" {
 		if err := rep.writeDiff(&b); err != nil {
-			b.WriteString("Diff not obtained: " + err.Error() + "\n\n")
+			// The error names local paths, and this report is committed.
+			log.Printf("%s: no profile diff: %v", p.Name, err)
+			b.WriteString("Diff not obtained.\n\n")
 		}
 	}
 
