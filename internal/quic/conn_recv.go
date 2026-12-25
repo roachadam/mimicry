@@ -484,6 +484,7 @@ func (c *Conn) handleAckFrame(now time.Time, space numberSpace, payload []byte) 
 		delay = ackDelay.Duration(uint8(c.peerAckDelayExponent))
 	}
 	c.loss.receiveAckEnd(now, c.log, space, delay, c.handleAckOrLoss)
+	c.growSendBuffer() // mimicry
 	if space == appDataSpace {
 		c.keysAppData.handleAckFor(largest)
 	}

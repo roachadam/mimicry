@@ -52,6 +52,9 @@ type ccReno struct {
 	// in the current batch.
 	ackLastLoss time.Time
 
+	// mimicry: CUBIC's state; nil runs NewReno (congestion_cubic.go).
+	cubic *cubicState
+
 	// Data tracking the duration of the most recently handled sequence of
 	// contiguous lost packets. If this exceeds the persistent congestion duration,
 	// persistent congestion is declared.
@@ -205,6 +208,10 @@ func (c *ccReno) packetBatchEnd(now time.Time, log *slog.Logger, space numberSpa
 		// https://www.rfc-editor.org/rfc/rfc9002.html#section-7.3.2
 		c.recoveryStartTime = now
 		c.slowStartThreshold = c.congestionWindow / 2
+		if c.cubic != nil { // mimicry
+			c.slowStartThreshold = c.cubic.reduce(c.congestionWindow)
+		}
+
 		c.congestionWindow = max(c.slowStartThreshold, c.minimumCongestionWindow())
 		c.sendOnePacketInRecovery = true
 		// Clear congestionPendingAcks to avoid increasing the congestion
@@ -214,7 +221,9 @@ func (c *ccReno) packetBatchEnd(now time.Time, log *slog.Logger, space numberSpa
 	} else if c.congestionPendingAcks > 0 {
 		// We are in slow start or congestion avoidance.
 		c.inRecovery = false
-		if c.congestionWindow < c.slowStartThreshold {
+		if c.cubic != nil { // mimicry
+			c.growCubic(now, rtt)
+		} else if c.congestionWindow < c.slowStartThreshold {
 			// When the congestion window is less than the slow start threshold,
 			// we are in slow start and increase the window by the number of
 			// bytes acknowledged.
@@ -251,6 +260,10 @@ func (c *ccReno) packetBatchEnd(now time.Time, log *slog.Logger, space numberSpa
 		if end.Sub(start) >= d {
 			c.congestionWindow = c.minimumCongestionWindow()
 			c.recoveryStartTime = time.Time{}
+			if c.cubic != nil { // mimicry
+				c.cubic.epoch = time.Time{}
+			}
+
 			rtt.establishPersistentCongestion()
 		}
 	}

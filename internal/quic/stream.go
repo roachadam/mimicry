@@ -447,7 +447,7 @@ func (s *Stream) Write(b []byte) (n int, err error) {
 		}
 		// Write limit is our send buffer limit.
 		// This is a stream offset.
-		lim := s.out.start + s.outmaxbuf
+		lim := s.out.start + s.sendBufferSize()
 		// Amount to write is min(the full buffer, data up to the write limit).
 		// This is a number of bytes.
 		nn := min(int64(len(b)), lim-s.out.end)
@@ -479,7 +479,7 @@ func (s *Stream) Write(b []byte) (n int, err error) {
 		// If we have bytes left to send, we're blocked.
 		canWrite = false
 	}
-	if lim := s.out.start + s.outmaxbuf - s.out.end - 1; lim > 0 {
+	if lim := s.out.start + s.sendBufferSize() - s.out.end - 1; lim > 0 {
 		// If s.out has space allocated and available to be written into,
 		// then reference it in s.outbuf for fast-path writes.
 		//
@@ -881,7 +881,7 @@ func (s *Stream) outUnlockNoQueue() streamState {
 			}
 		}
 	}
-	lim := s.out.start + s.outmaxbuf
+	lim := s.out.start + s.sendBufferSize()
 	canWrite := lim > s.out.end || // available send buffer
 		s.outclosed.isSet() || // closed locally
 		s.outreset.isSet() // reset locally

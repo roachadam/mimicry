@@ -107,7 +107,12 @@ func (c *lossState) init(side connSide, maxDatagramSize int, now time.Time) {
 // https://www.rfc-editor.org/rfc/rfc9000.html#section-9-2
 func (c *lossState) reset(now time.Time, maxDatagramSize int) {
 	// Reset congestion controller.
+	cubic := c.cc != nil && c.cc.cubic != nil // mimicry
 	c.cc = newReno(maxDatagramSize)
+	if cubic {
+		c.cc.cubic = &cubicState{}
+	}
+
 	// Reset RTT estimator.
 	c.rtt.init()
 	// Reset pacer.
@@ -185,6 +190,7 @@ func (c *lossState) sendLimit(now time.Time) (limit ccLimit, next time.Time) {
 	}
 	if !c.cc.canSend() {
 		// Congestion control blocks sending.
+		c.pacer.stopCatchUp() // mimicry
 		return ccLimited, time.Time{}
 	}
 	if c.cc.bytesInFlight == 0 {

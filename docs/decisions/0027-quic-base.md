@@ -1,6 +1,6 @@
 # 0027: QUIC from a copy of x/net/quic; HTTP/3 and QPACK written for mimicry
 
-- Status: Accepted; amended 2026-10-27 (fix the copy, don't wait for upstream)
+- Status: Accepted; amended 2026-10-27 (fix the copy, don't wait for upstream); amended by [0073](0073-cubic-and-send-pacing.md) (CUBIC)
 - Date: 2026-10-25
 - Commits: `f98f5e9` (adds `internal/quic`), `acfc4f6`
 
