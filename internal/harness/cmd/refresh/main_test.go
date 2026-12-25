@@ -243,7 +243,6 @@ func TestResumeCapturesOnlyIncompleteTarget(t *testing.T) {
 		captured = append(captured, p.Target)
 		p.Finished = time.Now()
 		p.Measured = []summaryLine{{Scenario: "page"}}
-		p.Completed = []string{"page"}
 
 		return nil
 	}

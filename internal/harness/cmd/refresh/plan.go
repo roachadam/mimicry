@@ -72,6 +72,16 @@ type refreshRun struct {
 	// Retries is the number of automatic retries for a target whose capture
 	// fails within the run (-retries, default 1).
 	Retries int `json:"retries,omitempty"`
+	// Users are user names the run's machines reported; redact removes them
+	// from committed text.
+	Users []string `json:"users,omitempty"`
+	// PR* is the state of the run's draft PR branch, so a re-run reuses the
+	// run's own branch and commits.
+	PRBranch string `json:"prBranch,omitempty"`
+	PRBase   string `json:"prBase,omitempty"`
+	PRCommit string `json:"prCommit,omitempty"`
+	PRURL    string `json:"prUrl,omitempty"`
+	PRNumber int    `json:"prNumber,omitempty"`
 
 	// port443 is, by host, the lock a capture step holds while its
 	// scenarios bind port 443 there (port443Lock): one step at a time
@@ -249,9 +259,10 @@ type plan struct {
 	// CaptureAttempt counts this target's capture attempts, so each attempt
 	// has its own output and summary paths.
 	CaptureAttempt int `json:"captureAttempt,omitempty"`
-	// Completed records the planned capture labels proven complete in the
-	// staged captures, so -resume or a retry can keep finished scenarios.
-	Completed []string `json:"completed,omitempty"`
+	// Completed records the scenarios proven complete in the staged captures
+	// (every file's SHA-256, sample count and browser version), so -resume
+	// or a retry can reuse them only when the staged set matches exactly.
+	Completed []scenarioProof `json:"completed,omitempty"`
 	// Name and Version (the major) are the profile's.
 	Name    string `json:"name"`
 	Version string `json:"version"`
@@ -296,6 +307,21 @@ func (c planned) label() string {
 	}
 
 	return c.Scenario
+}
+
+// scenarioProof proves a finished scenario's staged capture set: every file
+// it wrote with its SHA-256, the sample count and the browser version.
+type scenarioProof struct {
+	Label          string         `json:"label"`
+	Samples        int            `json:"samples"`
+	BrowserVersion string         `json:"browserVersion"`
+	Files          []capturedFile `json:"files"`
+}
+
+// capturedFile is one staged capture file and its SHA-256.
+type capturedFile struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
 }
 
 // summaryLine is a line of the capture tool's -summary file.
@@ -432,7 +458,42 @@ func (r *refreshRun) save() error {
 		return err
 	}
 
-	return os.WriteFile(filepath.Join(r.Dir, "plan.json"), append(data, '\n'), 0o600)
+	data = append(data, '\n')
+
+	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
+		return err
+	}
+
+	tmp, err := os.CreateTemp(r.Dir, "plan.json.tmp-*")
+	if err != nil {
+		return err
+	}
+
+	name := tmp.Name()
+
+	defer func() {
+		_ = os.Remove(name)
+	}()
+
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(name, 0o600); err != nil {
+		return err
+	}
+
+	return os.Rename(name, filepath.Join(r.Dir, "plan.json"))
 }
 
 func loadRun(dir string) (*refreshRun, error) {
@@ -553,6 +614,7 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		}
 
 		reports[m.String()] = rep
+		r.recordPreflightUsers(rep)
 	}
 
 	for _, p := range r.Plans {

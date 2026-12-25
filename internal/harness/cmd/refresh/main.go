@@ -451,6 +451,7 @@ func (r *refreshRun) resumePreflight(ctx context.Context, plans []*plan) error {
 		}
 
 		reports[m.String()] = rep
+		r.recordPreflightUsers(rep)
 	}
 
 	return r.checkResumeVersions(plans, reports)
@@ -488,25 +489,30 @@ func (r *refreshRun) cleanWindows(ctx context.Context) {
 
 		done[m.host] = true
 
-		if lock := r.lockFor(m); lock != nil {
-			vctx, vcancel := context.WithTimeout(ctx, 15*time.Second)
+		lock := r.lockFor(m)
+		if lock == nil {
+			// Never run Windows cleanup without holding that PC's lock
+			// (a dry run, or a run that never acquired it, holds none).
+			continue
+		}
 
-			verr := lock.verify(vctx)
+		vctx, vcancel := context.WithTimeout(ctx, 15*time.Second)
 
-			vcancel()
+		verr := lock.verify(vctx)
 
-			if verr != nil {
-				err := fmt.Errorf("%s: %w; leaving %s and its policy backup manifest in place; restore them after the other run finishes", m, verr, m.windowsDir())
-				log.Printf("%s", err)
-				r.setLockError(err)
+		vcancel()
 
-				continue
-			}
+		if verr != nil {
+			err := fmt.Errorf("%s: %w; leaving %s and its policy backup manifest in place; restore them after the other run finishes", m, verr, m.windowsDir())
+			log.Printf("%s", err)
+			r.setLockError(err)
+
+			continue
 		}
 
 		log.Printf("cleaning up on %s", m)
 
-		if err := m.cleanWindows(ctx, filepath.Join(r.Dir, "cleanup-"+m.host+".log"), r.Keep); err != nil {
+		if err := machineCleanWindows(m, ctx, filepath.Join(r.Dir, "cleanup-"+m.host+".log"), r.Keep); err != nil {
 			dir := `$env:USERPROFILE\` + strings.ReplaceAll(m.dir, "/", `\`)
 			log.Printf("cleaning up on %s failed (%v); there, in an administrator PowerShell, restore the manifest's absent policy values, run capture -cleanup, then remove the directory (never import the forensic .reg exports):\n    cd %s; .\\capture.exe -restore-policies; if ($LASTEXITCODE -eq 0) { .\\capture.exe -cleanup -browser-data browser-data }; if ($LASTEXITCODE -eq 0) { cd ~; Remove-Item -Recurse -Force %s } else { 'kept %s: restore policy-backup\\manifest.json by hand' }",
 				m, err, dir, dir, dir)
@@ -539,6 +545,9 @@ func (r *refreshRun) cleanMacs(ctx context.Context) {
 		}
 	}
 }
+
+// machineCleanWindows is a fake in tests; it must only run under m's lock.
+var machineCleanWindows = (*machine).cleanWindows
 
 // wslName is what -wsl and -wsl-user may be (or empty): they go into the
 // command line of the Windows PC's ssh shell unquoted (wslLine).

@@ -240,7 +240,8 @@ reclaims the lock. The lock file names the
 run directory that holds it; before setting policies aside, before
 cleanup restores them, and before releasing, a run checks it still owns
 the lock and aborts without restoring over another run if it does not.
-`-dry-run` takes no lock. Staging directories on the Mac are named with
+`-dry-run` takes no lock and runs no Windows cleanup; cleanup never runs
+without holding that PC's lock. Staging directories on the Mac are named with
 the start time and process id, so two runs starting in the same second do
 not share one.
 
@@ -500,12 +501,15 @@ redirects", even restarted): take them again as single-sample runs and join the 
    non-zero. `-resume <staging>` recaptures only the targets whose capture
    is incomplete (`CaptureErr` set or `Finished` zero), leaving complete
    targets untouched. It reuses a target's finished scenarios only when
-   their summary lines and staged files prove them complete; otherwise it
-   recaptures that target whole. It takes the same locks, cleanup and
-   preflight as a new run for the machines involved, and refuses to
-   recapture when the browser version there no longer matches the plan, so
-   a profile never mixes builds. A hard-killed run's active marker and
-   policy backup are still recovered as usual.
+   `plan.json` records every file each scenario wrote with its SHA-256,
+   sample count and browser version, and the staged set matches exactly
+   with nothing missing, extra or changed; otherwise it recaptures that
+   target whole. It takes the same locks, cleanup and preflight as a new
+   run for the machines involved, and refuses to recapture when the
+   browser version there no longer matches the plan, so a profile never
+   mixes builds. `plan.json` is written through a temporary file, synced
+   and renamed. A hard-killed run's active marker and policy backup are
+   still recovered as usual.
 3. **Derive.** The previous profile is copied and renamed. From the new
    captures it takes the ClientHello, the HTTP/2 preface, and the
    navigation's headers over HTTP/2 and HTTP/1.1. Headers the request fills
@@ -538,18 +542,23 @@ profile.
 
 `-pr` is off by default. At the start, before any capture, it refuses
 unless the worktree is clean, based on current `origin/main`, and
-`gh auth status` works. After install and verification it creates a
-branch, commits only the files the run wrote, pushes, and opens a DRAFT
-pull request; it never merges it or marks it ready. The PR body comes from
-the run's own data: browser versions and where each build came from,
-captured and inherited scenarios, the profile fields that changed from the
-previous version, e2e and realcheck results, failed targets, and when a
-result was not obtained. If a generator refuses or tests fail, it still
-opens the draft with a title prefixed `needs a look:` and the exact error
-or difference; a profile the generators refused is never committed, and
-the body says what is missing. It also drafts the `profiles/evidence/profiles.md`
-notes from facts in the run (with anything needing judgement marked in the
-PR body).
+`gh auth status` works. After install and verification it reuses its own
+`refresh/<stamp>` branch (local or on origin), commits only the files the
+run wrote, pushes without force, and opens a DRAFT pull request or updates
+the run's existing draft; it never merges it or marks it ready. A branch
+containing commits the run did not make, or a PR that is no longer a
+draft, merged or closed, is refused. The PR body comes from structured run
+data: browser versions and where each build came from, captured and
+inherited scenarios, the profile fields that changed from the previous
+version, e2e and realcheck results, failed targets, and when a result was
+not obtained. If a generator refuses or tests fail, it still opens the
+draft with a title prefixed `needs a look:` and the exact error or
+difference; a profile the generators refused is never committed, and the
+body says what is missing. It also drafts the `profiles/evidence/profiles.md`
+notes from facts in the run, claiming captures and field changes only when
+they were produced (with anything needing judgement marked in the PR
+body). Title, body, evidence notes and committed reports are redacted:
+no absolute path, ssh alias, user name, host name or IP address appears.
 
 ## What stays manual
 

@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -244,8 +246,9 @@ func (r *refreshRun) preparePages(ctx context.Context, plans []*plan) error {
 // capturePlan runs p's captures: one capture tool run for the unforced
 // scenarios, one with -h3-local-roots for the forced ones, then copies
 // them into staging and checks them. Scenarios proven complete by an
-// earlier attempt (completed in plan.json, with their summary lines and
-// staged files intact) are kept; otherwise the target is recaptured whole.
+// earlier attempt (every file's SHA-256, sample count and browser version
+// in plan.json, and the staged set matching exactly) are kept; otherwise
+// the target is recaptured whole.
 func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 	m := r.machine(p)
 	staged := r.stagedCaptures(p)
@@ -266,12 +269,8 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 
 		_ = os.Remove(r.summaryPath(p))
 
-		reused, lines = map[string]summaryLine{}, nil
+		reused, lines = map[string]scenarioProof{}, nil
 		p.Completed, p.Measured = nil, nil
-	} else if len(reused) > 0 {
-		if err := removeUnprovenFiles(staged, p.Name, reused); err != nil {
-			return err
-		}
 	}
 
 	if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
@@ -438,9 +437,15 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 				lines = append(lines, byLabel[c.label()])
 			}
 
-			if !slices.Contains(p.Completed, c.label()) {
-				p.Completed = append(p.Completed, c.label())
+			proof, err := r.makeScenarioProof(p, staged, c)
+			if err != nil {
+				return err
 			}
+
+			p.Completed = slices.DeleteFunc(p.Completed, func(old scenarioProof) bool {
+				return old.Label == proof.Label
+			})
+			p.Completed = append(p.Completed, proof)
 		}
 
 		if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
@@ -481,10 +486,89 @@ func (r *refreshRun) summaryPath(p *plan) string {
 	return filepath.Join(r.Dir, p.Target, "summary.jsonl")
 }
 
+// makeScenarioProof hashes every staged file of scenario c and records the
+// sample count and browser version.
+func (r *refreshRun) makeScenarioProof(p *plan, staged string, c planned) (scenarioProof, error) {
+	files, err := scenarioFiles(staged, p.Name, c.label())
+	if err != nil {
+		return scenarioProof{}, err
+	}
+
+	proof := scenarioProof{
+		Label:          c.label(),
+		Samples:        c.Samples,
+		BrowserVersion: p.Installed,
+	}
+
+	for _, name := range files {
+		sum, err := hashFile(filepath.Join(staged, name))
+		if err != nil {
+			return scenarioProof{}, err
+		}
+
+		proof.Files = append(proof.Files, capturedFile{
+			Name:   name,
+			SHA256: sum,
+		})
+	}
+
+	if len(proof.Files) == 0 {
+		return scenarioProof{}, fmt.Errorf("capture of %s for %s wrote no files", c.label(), p.Target)
+	}
+
+	return proof, nil
+}
+
+// scenarioFiles lists the staged files belonging to scenario label, sorted.
+func scenarioFiles(staged, profileName, label string) ([]string, error) {
+	entries, err := os.ReadDir(staged)
+	if err != nil {
+		return nil, err
+	}
+
+	var out []string
+
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+
+		if l, ok := captureLabelOfFile(profileName, e.Name()); ok && l == label {
+			out = append(out, e.Name())
+		}
+	}
+
+	slices.Sort(out)
+
+	return out, nil
+}
+
+// hashFile is the file's SHA-256 as lowercase hex.
+func hashFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+
+	h := sha256.New()
+
+	if _, err := io.Copy(h, f); err != nil {
+		_ = f.Close()
+		return "", err
+	}
+
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
 // provenCompleted returns the scenarios p.Completed proves complete and
-// their summary lines, false unless every completed scenario has a matching
-// summary line naming p with the planned samples and all its staged files.
-func (r *refreshRun) provenCompleted(p *plan) (map[string]summaryLine, []summaryLine, bool) {
+// their summary lines, false unless the staged set matches the proofs
+// exactly: no file missing, extra or changed, and the browser version and
+// sample count match the plan.
+func (r *refreshRun) provenCompleted(p *plan) (map[string]scenarioProof, []summaryLine, bool) {
 	if len(p.Completed) == 0 {
 		return nil, nil, false
 	}
@@ -492,6 +576,63 @@ func (r *refreshRun) provenCompleted(p *plan) (map[string]summaryLine, []summary
 	planned := map[string]planned{}
 	for _, c := range p.Captures {
 		planned[c.label()] = c
+	}
+
+	staged := r.stagedCaptures(p)
+	byLabel := map[string]scenarioProof{}
+	expectedFiles := map[string]string{}
+
+	for _, proof := range p.Completed {
+		c, ok := planned[proof.Label]
+		if !ok || !proof.matches(c.Samples, p.Installed) || len(proof.Files) == 0 {
+			return nil, nil, false
+		}
+
+		if _, duplicate := byLabel[proof.Label]; duplicate {
+			return nil, nil, false
+		}
+
+		byLabel[proof.Label] = proof
+
+		for _, f := range proof.Files {
+			if f.Name == "" || filepath.Base(f.Name) != f.Name || f.SHA256 == "" {
+				return nil, nil, false
+			}
+
+			if _, duplicate := expectedFiles[f.Name]; duplicate {
+				return nil, nil, false
+			}
+
+			expectedFiles[f.Name] = proof.Label
+
+			full := filepath.Join(staged, f.Name)
+
+			info, err := os.Stat(full)
+			if err != nil || !info.Mode().IsRegular() {
+				return nil, nil, false
+			}
+
+			sum, err := hashFile(full)
+			if err != nil || sum != f.SHA256 {
+				return nil, nil, false
+			}
+		}
+	}
+
+	entries, err := os.ReadDir(staged)
+	if err != nil {
+		return nil, nil, false
+	}
+
+	for _, e := range entries {
+		if e.IsDir() {
+			return nil, nil, false
+		}
+
+		label, ok := captureLabelOfFile(p.Name, e.Name())
+		if !ok || expectedFiles[e.Name()] != label {
+			return nil, nil, false
+		}
 	}
 
 	data, err := os.ReadFile(r.summaryPath(p))
@@ -504,40 +645,34 @@ func (r *refreshRun) provenCompleted(p *plan) (map[string]summaryLine, []summary
 		return nil, nil, false
 	}
 
-	byLabel := map[string]summaryLine{}
+	lineByLabel := map[string]summaryLine{}
 
 	for _, l := range lines {
 		label := summaryLabel(l)
+		proof, ok := byLabel[label]
 
-		c, ok := planned[label]
-		if !ok || l.Name != p.Name || l.Samples != c.Samples || l.UserAgent == "" {
+		if !ok || l.Name != p.Name || l.Samples != proof.Samples || l.UserAgent == "" {
 			return nil, nil, false
 		}
 
-		if _, duplicate := byLabel[label]; duplicate {
+		if _, duplicate := lineByLabel[label]; duplicate {
 			return nil, nil, false
 		}
 
-		if _, err := os.Stat(filepath.Join(r.stagedCaptures(p), l.File)); err != nil {
+		if expectedFiles[l.File] != label {
 			return nil, nil, false
 		}
 
-		byLabel[label] = l
+		lineByLabel[label] = l
 	}
 
-	if len(byLabel) != len(p.Completed) {
+	if len(lineByLabel) != len(byLabel) {
 		return nil, nil, false
-	}
-
-	for _, label := range p.Completed {
-		if _, ok := byLabel[label]; !ok {
-			return nil, nil, false
-		}
 	}
 
 	out := make([]summaryLine, 0, len(byLabel))
 	for _, c := range p.Captures {
-		if l, ok := byLabel[c.label()]; ok {
+		if l, ok := lineByLabel[c.label()]; ok {
 			out = append(out, l)
 		}
 	}
@@ -545,29 +680,9 @@ func (r *refreshRun) provenCompleted(p *plan) (map[string]summaryLine, []summary
 	return byLabel, out, true
 }
 
-// removeUnprovenFiles removes staged capture files whose scenario is not
-// among keep, so a partial step is captured again rather than skipped by
-// the capture tool's existing-file check.
-func removeUnprovenFiles(staged, name string, keep map[string]summaryLine) error {
-	entries, err := os.ReadDir(staged)
-	if err != nil {
-		return err
-	}
-
-	for _, e := range entries {
-		label, ok := captureLabelOfFile(name, e.Name())
-		if ok {
-			if _, wanted := keep[label]; wanted {
-				continue
-			}
-		}
-
-		if err := os.RemoveAll(filepath.Join(staged, e.Name())); err != nil {
-			return err
-		}
-	}
-
-	return nil
+// matches reports whether proof is for samples and browser version.
+func (p scenarioProof) matches(samples int, version string) bool {
+	return p.Samples == samples && p.BrowserVersion == version
 }
 
 // captureLabelOfFile is the planned label of a capture file of profile.

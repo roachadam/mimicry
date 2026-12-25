@@ -185,7 +185,7 @@ func (rep *report) write() (string, error) {
 		path = filepath.Join(rep.run.Dir, p.Target, "report.md")
 	}
 
-	return path, os.WriteFile(path, []byte(b.String()), 0o600)
+	return path, os.WriteFile(path, []byte(rep.run.redact(b.String())), 0o600)
 }
 
 // harnessPath is p relative to internal/harness (refresh's working
