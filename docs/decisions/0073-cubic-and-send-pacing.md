@@ -38,7 +38,8 @@ causes, none of them a browser's behaviour:
 
 In `internal/quic`, for client connections only (`UPSTREAM.md`, change 30):
 
-- **CUBIC** (RFC 9438), with fast convergence and the Reno-friendly region.
+- **CUBIC** (RFC 9438), with fast convergence and the Reno-friendly region; persistent
+  congestion starts it over.
 - **Slow start ends on delay**, with Chromium's thresholds. Chromium samples the first
   eight RTTs of a round, mimicry every eight in a row, so it ends up to a round sooner.
 - **The window is at most 2,000 packets**, Chromium's `quic_max_congestion_window`. It
@@ -46,7 +47,9 @@ In `internal/quic`, for client connections only (`UPSTREAM.md`, change 30):
   connection at more than 1,000. Without the bound, uploads at 150 ms failed that way.
 - **The pacer** is credited on every pass of the loop, and a sender it held back sends
   what it could have since, as Chromium's `PacingSender` does.
-- **A stream buffers** up to twice the window, 5 MB at most, and at least 1 MB as before.
+- **Bulk streams buffer** twice the window between them: those whose Write has filled its
+  buffer, until what they sent is acknowledged. Each keeps at least the 1 MB it had, and a
+  `MaxStreamWriteBufferSize` set in the package's `Config` stays the limit.
 
 ## Evidence
 
@@ -77,7 +80,9 @@ queue, `chrome-159-macos`, two runs each (they differ by 5% at most):
 
 ## Consequences
 
-- An upload can hold 5 MB in memory, not 1 MB.
+- One upload can hold about 5 MB in memory (twice 2,000 packets of 1,250 bytes), not 1 MB.
+  Several on a connection share that until each is down to 1 MB, so from five on they hold
+  what they did before.
 - The benchmark's loopback uploads ([performance](../performance.md)) were not run again.
 - Above 2,000 packets per round trip mimicry goes no faster, as Chromium.
 

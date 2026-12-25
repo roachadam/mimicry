@@ -115,6 +115,10 @@ func TestCubicWindowBound(t *testing.T) {
 	if want := maxWindowSegments * cubicSegment; c.congestionWindow != want {
 		t.Errorf("window = %d, want %d", c.congestionWindow, want)
 	}
+
+	if c.state() == congestionSlowStart {
+		t.Error("still in slow start at the bound")
+	}
 }
 
 // A timer that fires late costs a paced client nothing: it sends what it
@@ -261,4 +265,79 @@ func TestClientSendsWhileAcknowledged(t *testing.T) {
 			t.Errorf("sent %.1f MB/s while acknowledged at %.1f MB/s", got/1e6, link/1e6)
 		}
 	})
+}
+
+// Persistent congestion starts over: the curve knows nothing of the window
+// before it (RFC 9438, section 4.8).
+func TestCubicPersistentCongestion(t *testing.T) {
+	test := newRenoTest(t, cubicSegment)
+
+	test.cc.cubic = &cubicState{wMax: 1000 * cubicSegment, prior: 1000 * cubicSegment}
+
+	test.setRTT(20*time.Millisecond, 5*time.Millisecond)
+	test.packetSent(appDataSpace, cubicSegment, func(p *sentPacket) { p.ackEliciting = true })
+	test.advance(time.Second)
+
+	lost := test.packetSent(appDataSpace, cubicSegment, func(p *sentPacket) { p.ackEliciting = true })
+
+	test.advance(10 * time.Second)
+
+	last := test.packetSent(appDataSpace, cubicSegment, func(p *sentPacket) { p.ackEliciting = true })
+
+	test.packetLost(appDataSpace, lost)
+	test.packetLost(appDataSpace, last)
+	test.packetBatchEnd(appDataSpace)
+
+	if want := test.cc.minimumCongestionWindow(); test.cc.congestionWindow != want {
+		t.Fatalf("window = %d, want %d", test.cc.congestionWindow, want)
+	}
+
+	if s := *test.cc.cubic; s != (cubicState{}) {
+		t.Errorf("CUBIC's state after persistent congestion = %+v, want none", s)
+	}
+}
+
+// Bulk streams share the connection's allowance; one that only sends a
+// request takes none of it, and a limit set in Config stands.
+func TestSendBufferShared(t *testing.T) {
+	c := &Conn{config: &Config{}}
+	c.loss.cc = newReno(cubicSegment)
+	c.loss.cc.cubic = &cubicState{}
+	c.loss.cc.congestionWindow = maxWindowSegments * cubicSegment
+
+	streams := make([]*Stream, 10)
+	for i := range streams {
+		streams[i] = &Stream{conn: c, outmaxbuf: 1 << 20}
+	}
+
+	c.sizeSendBuffer()
+
+	const allowance = 2 * maxWindowSegments * cubicSegment
+
+	for _, tt := range []struct {
+		bulk int
+		want int64
+	}{
+		{0, allowance},
+		{1, allowance},
+		{2, allowance / 2},
+		{10, 1 << 20},
+		{1, allowance},
+	} {
+		for i, s := range streams {
+			s.setBulk(i < tt.bulk)
+		}
+
+		if got := streams[0].sendBufferSize(); got != tt.want {
+			t.Errorf("with %d bulk streams, one buffers %d, want %d", tt.bulk, got, tt.want)
+		}
+	}
+
+	limited := &Conn{config: &Config{MaxStreamWriteBufferSize: 64 << 10}}
+	limited.loss.cc = c.loss.cc
+	limited.sizeSendBuffer()
+
+	if got := (&Stream{conn: limited, outmaxbuf: 64 << 10}).sendBufferSize(); got != 64<<10 {
+		t.Errorf("with a 64 KB limit in Config, a stream buffers %d", got)
+	}
 }

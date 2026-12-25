@@ -50,10 +50,12 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 	for {
 		limit, next := c.loss.sendLimit(now)
 		if limit == ccBlocked {
+			c.loss.pacer.stopCatchUp()
 			return next
 		}
 
 		if !c.sendOK(now) {
+			c.loss.pacer.stopCatchUp()
 			return time.Time{}
 		}
 
@@ -63,6 +65,7 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 
 		if c.corkHolds() {
 			c.corkMu.Unlock()
+			c.loss.pacer.stopCatchUp()
 			// Uncork wakes the loop.
 			return time.Time{}
 		}

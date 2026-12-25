@@ -140,43 +140,58 @@ func (s *cubicState) curve(t time.Duration, segment float64) float64 {
 	return cubicC*d*d*d*segment + s.wMax
 }
 
-// growCubic grows the window by the acknowledgements since it last did.
+// growCubic grows the window by the acknowledgements since it last did, to
+// maxWindowSegments at most.
 func (c *ccReno) growCubic(now time.Time, rtt *rttState) {
 	acked := c.congestionPendingAcks
 	c.congestionPendingAcks = 0
 
-	defer func() {
-		c.congestionWindow = min(c.congestionWindow, maxWindowSegments*c.maxDatagramSize)
-	}()
+	bound := maxWindowSegments * c.maxDatagramSize
 
 	if c.congestionWindow >= c.slowStartThreshold {
-		c.congestionWindow = c.cubic.avoid(now, c.congestionWindow, acked, c.maxDatagramSize, rtt.smoothedRTT)
+		c.congestionWindow = min(bound, c.cubic.avoid(now, c.congestionWindow, acked, c.maxDatagramSize, rtt.smoothedRTT))
 
 		return
 	}
 
-	c.congestionWindow = min(c.congestionWindow+acked, c.slowStartThreshold)
-	if c.cubic.slowStartOver(rtt.latestRTT, rtt.minRTT) && c.congestionWindow >= slowStartMinWindow*c.maxDatagramSize {
+	c.congestionWindow = min(c.congestionWindow+acked, c.slowStartThreshold, bound)
+
+	over := c.cubic.slowStartOver(rtt.latestRTT, rtt.minRTT) && c.congestionWindow >= slowStartMinWindow*c.maxDatagramSize
+	if over || c.congestionWindow == bound {
 		c.slowStartThreshold = c.congestionWindow
 	}
 }
 
-// growSendBuffer lets each stream of a client connection hold twice the
-// congestion window (5 MB at most, maxWindowSegments): what is in flight stays buffered
-// until it is acknowledged, so a fixed buffer caps an upload at its size per
-// round trip. It never shrinks: a stream may hold that much already. Call it
-// on the connection's loop, the only writer.
-func (c *Conn) growSendBuffer() {
-	if c.loss.cc.cubic == nil {
-		return
-	}
-
-	if n := int64(2 * c.loss.cc.congestionWindow); n > c.sendBuffer.Load() {
-		c.sendBuffer.Store(n)
+// sizeSendBuffer lets the bulk streams of a client connection (Stream.bulk)
+// buffer twice the congestion window between them (maxWindowSegments: 6 MB at
+// most), each at least what it could without: what is in flight stays
+// buffered until it is acknowledged, so a fixed buffer caps an upload at its
+// size per round trip. A MaxStreamWriteBufferSize set in Config stays the
+// limit. Call it on the connection's loop, the only writer.
+func (c *Conn) sizeSendBuffer() {
+	if c.loss.cc.cubic != nil && c.config.MaxStreamWriteBufferSize == 0 {
+		c.sendBuffer.Store(int64(2 * c.loss.cc.congestionWindow))
 	}
 }
 
-// sendBufferSize is how much s buffers for sending.
+// sendBufferSize is how much s buffers for sending. It may be less than s
+// holds already, after a loss or with more bulk streams: Write then waits.
 func (s *Stream) sendBufferSize() int64 {
-	return max(s.outmaxbuf, s.conn.sendBuffer.Load())
+	return max(s.outmaxbuf, s.conn.sendBuffer.Load()/max(s.conn.bulkStreams.Load(), 1))
+}
+
+// setBulk counts s among the connection's bulk streams, from when a Write
+// first fills its buffer until all it sent is acknowledged or it is reset.
+// The caller holds s.outgate.
+func (s *Stream) setBulk(bulk bool) {
+	if s.bulk == bulk {
+		return
+	}
+
+	s.bulk = bulk
+	if bulk {
+		s.conn.bulkStreams.Add(1)
+	} else {
+		s.conn.bulkStreams.Add(-1)
+	}
 }

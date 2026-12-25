@@ -209,7 +209,7 @@ func (c *ccReno) packetBatchEnd(now time.Time, log *slog.Logger, space numberSpa
 		c.recoveryStartTime = now
 		c.slowStartThreshold = c.congestionWindow / 2
 		if c.cubic != nil { // mimicry
-			c.slowStartThreshold = c.cubic.reduce(c.congestionWindow)
+			c.slowStartThreshold = max(c.cubic.reduce(c.congestionWindow), c.minimumCongestionWindow())
 		}
 
 		c.congestionWindow = max(c.slowStartThreshold, c.minimumCongestionWindow())
@@ -261,7 +261,9 @@ func (c *ccReno) packetBatchEnd(now time.Time, log *slog.Logger, space numberSpa
 			c.congestionWindow = c.minimumCongestionWindow()
 			c.recoveryStartTime = time.Time{}
 			if c.cubic != nil { // mimicry
-				c.cubic.epoch = time.Time{}
+				// What it learnt is from before the timeout (RFC 9438,
+				// section 4.8): the next stage starts its curve here.
+				*c.cubic = cubicState{}
 			}
 
 			rtt.establishPersistentCongestion()
