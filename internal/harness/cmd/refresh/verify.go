@@ -40,7 +40,12 @@ type result struct {
 	// passedAlone are the tests of rerun once they passed.
 	passedAlone []string
 	// logFile is the staging log beside the target, never printed in commits.
-	logFile   string
+	logFile string
+	// command, output and summary are raw local detail for report-local.md,
+	// never committed.
+	command   string
+	output    string
+	summary   string
 	realcheck realcheckCounts
 }
 

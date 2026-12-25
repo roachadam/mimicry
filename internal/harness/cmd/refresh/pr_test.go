@@ -856,3 +856,95 @@ func TestPRPrivateCheckGuardsText(t *testing.T) {
 		}
 	}
 }
+
+// A recorded PRCommit whose branch disappeared is recreated at that commit
+// when it exists locally and descends from the run's base.
+func TestPRRecreatesMissingBranchAtRecordedCommit(t *testing.T) {
+	fx := newGitFixture(t)
+	gh := newFakeGH()
+	client := &githubPRClient{dir: fx.repo, gh: gh}
+	addRunFiles(t, fx.repo)
+
+	o := runOutcome()
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+
+	if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+		t.Fatal(err)
+	}
+
+	recorded := r.PRCommit
+	base := r.PRBase
+
+	if recorded == "" || recorded == base {
+		t.Fatalf("recorded commit %q, base %q; want a run commit", recorded, base)
+	}
+
+	gitRun(t, fx.repo, "switch", "main")
+	gitRun(t, fx.repo, "branch", "-D", "refresh/stamp")
+	gitRun(t, fx.repo, "push", "origin", "--delete", "refresh/stamp")
+
+	if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+		t.Fatal(err)
+	}
+
+	if head := gitRun(t, fx.repo, "rev-parse", "refresh/stamp"); head != recorded {
+		t.Errorf("recreated branch head %s; want recorded commit %s", head, recorded)
+	}
+
+	if out := gitRun(t, fx.repo, "ls-remote", "--heads", "origin", "refresh/stamp"); !strings.Contains(out, recorded) {
+		t.Errorf("origin branch %q does not hold recorded commit %s", out, recorded)
+	}
+
+	if len(gh.updated) != 1 {
+		t.Errorf("updated %d PRs; want 1", len(gh.updated))
+	}
+}
+
+// A recorded commit that is missing locally or is not a child of the run's
+// base is refused rather than starting a fresh branch at origin/main.
+func TestPRRefusesRecreateInvalidCommit(t *testing.T) {
+	fx := newGitFixture(t)
+	base := gitRun(t, fx.repo, "rev-parse", "origin/main")
+	tree := gitRun(t, fx.repo, "rev-parse", "HEAD^{tree}")
+	orphan := gitRun(t, fx.repo, "commit-tree", tree, "-m", "orphan")
+
+	for _, tc := range []struct {
+		name    string
+		commit  string
+		runBase string
+		wantErr string
+	}{
+		{"missing commit", strings.Repeat("a", 40), base, "does not exist locally"},
+		{"not a child of base", orphan, base, "not a child of the run's base"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gh := newFakeGH()
+			client := &githubPRClient{dir: fx.repo, gh: gh}
+			addRunFiles(t, fx.repo)
+
+			before := gitRun(t, fx.repo, "rev-parse", "HEAD")
+
+			o := runOutcome()
+			r := &refreshRun{
+				Dir:      t.TempDir(),
+				Mode:     modeQuick,
+				Stamp:    "stamp",
+				PRCommit: tc.commit,
+				PRBase:   tc.runBase,
+			}
+
+			err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o})
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("openPR returned %v; want %q", err, tc.wantErr)
+			}
+
+			if got := gitRun(t, fx.repo, "rev-parse", "HEAD"); got != before {
+				t.Errorf("HEAD moved to %s; want %s", got, before)
+			}
+
+			if out := gitRun(t, fx.repo, "ls-remote", "--heads", "origin", "refresh/stamp"); out != "" {
+				t.Errorf("branch was created on origin: %s", out)
+			}
+		})
+	}
+}
