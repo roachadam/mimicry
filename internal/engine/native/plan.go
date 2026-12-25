@@ -157,7 +157,7 @@ func (e *Engine) h3Now(r route) (quic, decided bool) {
 	defer q.mu.Unlock()
 
 	o := q.origins[r.key]
-	if _, ok := e.alternative(o, r); !ok {
+	if _, ok := e.alternativePeek(o, r); !ok {
 		return false, true
 	}
 

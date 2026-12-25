@@ -59,7 +59,9 @@ the same Alt-Svc key was read again after expiry.
   quarters) when a new entry pushes them over the cap (`len > max`), so
   sweeps are amortised. A sweep that cannot get under the cap (origins
   still in use) sets the next sweep threshold to twice the current size, so
-  a long-lived map past the cap does not sort on every request.
+  a long-lived map past the cap does not sort on every request. That
+  doubled threshold stays after those in-use origins are released, so the
+  map can then hold up to twice the in-use count until the next sweep.
 - **Network hints.** `Transport.netHints` is a plain mutex-guarded map: one
   lock covers the lookup, the recency update and eviction, so a value a
   request just read cannot be evicted out from under a concurrent request.
@@ -131,6 +133,9 @@ the same Alt-Svc key was read again after expiry.
   cap backs off instead of sweeping per call.
 - `TestCookieEventURLIsNotCallers` (root): an OnSetCookie event's URL is
   not the caller's `*url.URL` and does not change when the caller's does.
+- `TestPlanLeavesAltSvcAndOriginsUnchanged` (`internal/engine/native`):
+  Plan with a valid and an expired Alt-Svc entry leaves the cache's entries,
+  recency and the origins map unchanged (both subtests failed on `8711a887`).
 - Each of the issue #212 review tests failed on branch head `23dd7580`
   before this change, and passes after.
 

@@ -428,6 +428,16 @@ func (e *Engine) alternative(o *origin, r route) (uint16, bool) {
 	return e.quic.alts.Get(r.alt)
 }
 
+// alternativePeek is alternative for Plan: it reads the cache without
+// deleting an expired entry or updating recency. e.quic.mu must be held.
+func (e *Engine) alternativePeek(o *origin, r route) (uint16, bool) {
+	if o != nil && (o.broken || o.clientAuth) {
+		return 0, false
+	}
+
+	return e.quic.alts.Peek(r.alt)
+}
+
 // learnAltSvc records resp's Alt-Svc and, where the profile switches on
 // Alt-Svc, starts the origin's QUIC connection in the background. Once the
 // origin has used HTTP/3, requests decide instead. A response over a

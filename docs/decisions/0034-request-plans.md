@@ -5,8 +5,9 @@
 - Commits: `33fb830`
 
 **Summary.** `Transport.Plan(req)` returns what a request would send
-without sending it or changing any state: per-protocol request lines and
-headers (each with its own error), the protocol it would take now, the
+without sending it or changing any Transport state except settling a host's
+first network client hints (rtt and downlink), so the preview matches the
+wire: per-protocol request lines and headers (each with its own error), the protocol it would take now, the
 kind, profile variant, preflight, overrides and dropped headers. It is
 built from the same functions `RoundTrip` sends with, so the preview cannot
 drift from the wire, which makes porting and debugging header problems
@@ -95,10 +96,13 @@ what would ask.
 ## Decision
 
 `func (t *Transport) Plan(req *http.Request) (*Plan, error)` as above,
-side-effect free: no dial, no DNS lookup (coalescing by lookup is left
-undecided), no change to the jar (`cookies.Jar.Peek`), the last
-navigation, the preflight cache, the pools (`pool.Peek`), tickets
-(`Tickets.Has`) or HTTP/3 state (origins are read, never created). The
+side-effect free except that a host's first network client hints (rtt and
+downlink) are settled on first use so the plan shows what RoundTrip sends:
+no dial, no DNS lookup (coalescing by lookup is left undecided), no change
+to the jar (`cookies.Jar.Peek`), the last navigation, the preflight cache,
+the pools (`pool.Peek`), tickets (`Tickets.Has`), the default client hint
+store's eviction order (`peek`) or HTTP/3 state (origins are read, never
+created; Alt-Svc is read with `Peek`). The
 engine reports the protocols a request may take now (`protocolsNow`:
 HTTP/3 as `quicFor` would decide it, then the pool's connection, plain
 HTTP's HTTP/1.1, or HTTP/2 and HTTP/1.1 by ALPN). Before an origin's
@@ -152,7 +156,7 @@ Brave's Accept-Language q is no longer state at all: it comes from
 `maphash` of the page origin under the Transport's seed, constant for the
 Transport and origin without a map, so Plan has no q caveat.
 
-## Revisit when## Revisit when
+## Revisit when
 
 - Callers want the plan of every request as it is sent (a
   `Config.OnRequest` hook), not only on demand.
