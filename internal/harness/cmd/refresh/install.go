@@ -8,14 +8,14 @@ import (
 	"strconv"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
-	"github.com/roachadam/mimicry/profile"
 )
 
 // install copies p's derived profile and staged captures into the
 // repository, recording every file it changes in tx so a failed target can
 // be rolled back without disturbing the others. For a refresh in place the
-// committed files of the recaptured scenarios go first. profiles/profiles.gen.go is
-// regenerated once after all targets' copies succeed (generateProfiles).
+// committed files of the recaptured scenarios go first.
+// profiles/profiles.gen.go is regenerated once after all targets' copies
+// succeed (generateProfiles).
 func (r *refreshRun) install(p *plan, derived string, tx *installTxn) error {
 	overlay := filepath.Join(r.Dir, p.Target, "overlay")
 
