@@ -58,10 +58,8 @@ For the newest-version accessors, the options were:
   with a profile file, so none exists before the first Windows capture.
   `profiles.ByName`, `Names` and `Supported` list Windows profiles like
   any other.
-- **Versions** (decision 0035) are counted per browser and platform: the
-  newest five Chrome versions on Windows are supported whatever macOS
-  has. A deprecated Windows profile's accessor points to
-  `ChromeWindows()`.
+- **Versions** (decision 0035) are per browser and platform. None is
+  retired (0035's amendment of 2026-12-24).
 - **Inheritance** stays within one browser and platform: a Windows
   profile's `capturesFrom` names only an older Windows profile of the same
   browser (`profile.Validate` and `cmd/profilegen` refuse otherwise). A

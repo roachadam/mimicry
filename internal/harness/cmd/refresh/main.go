@@ -557,7 +557,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 			}
 
 			cp := tx.checkpoint()
-			if err := r.install(o.p, o.derived, o.rep, tx); err != nil {
+			if err := r.install(o.p, o.derived, tx); err != nil {
 				if rerr := tx.rollback(cp); rerr != nil {
 					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
 				}
@@ -591,10 +591,6 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 				for _, o := range installed {
 					o.rep.installed = true
 					log.Printf("%s: installed %s", o.p.Target, o.p.Name)
-
-					for _, name := range o.rep.deprecated {
-						log.Printf("%s: deprecated %s (more than %d supported %s versions)", o.p.Target, name, supported, o.p.Browser)
-					}
 				}
 			}
 		} else if err := tx.commit(); err != nil {

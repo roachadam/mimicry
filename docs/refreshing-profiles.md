@@ -5,9 +5,8 @@ Browsers ship a new version every few weeks. `profiles.ChromeMacOS()`,
 built-in macOS version, `profiles.ChromeWindows()` and
 `profiles.FirefoxWindows()` the newest Chrome and Firefox on Windows, and
 `profiles.ChromeLinux()`, `profiles.FirefoxLinux()`, `profiles.EdgeLinux()` and
-`profiles.BraveLinux()` on Linux. The
-newest five versions per browser and platform are supported.
-Older ones stay in the repository, marked deprecated. Keeping up is one
+`profiles.BraveLinux()` on Linux. Every
+older version stays supported too. Keeping up is one
 command, run in `internal/harness/`:
 
 ```sh
@@ -505,15 +504,14 @@ redirects", even restarted): take them again as single-sample runs and join the 
    stops the run with its message; record the gap or fix the rule, then
    rerun with `-resume <staging dir>`.
 4. **Install.** The staged captures go to `testdata/captures` and the
-   profile to `profiles/data`. Beyond five supported versions, the oldest is
-   marked `deprecated`. Then `go generate ./profiles` runs.
+   profile to `profiles/data`. Then `go generate ./profiles` runs.
 5. **Verify.** It runs the e2e and regenerate tests for the new profile
    (`MIMICRY_PROFILES=<name>`), then `cmd/realcheck` on the browser's
    machine. Realcheck takes over that machine's screen for a few minutes.
 6. **Report** to `internal/harness/reports/refresh-<name>-<date>.md`: time
    per scenario against the estimate, inherited scenarios, version strings,
    every value that differs from the previous profile beyond version
-   tokens, deprecations, test and realcheck results, and what is left to do
+   tokens, test and realcheck results, and what is left to do
    by hand.
 
 `-capture-only` stops after step 2 and `-derive-only` after step 3. Nothing

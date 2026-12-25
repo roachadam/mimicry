@@ -84,7 +84,7 @@ moon run :test-full         # every supported profile, not only each browser's n
   - Captures may be inherited per scenario through `capturesFrom` (decision 0035).
   - A profile without its captures in `internal/harness/testdata/captures/` is not finished.
   - Examples, docs and tests use the newest-version accessors (`profiles.ChromeMacOS()`, `FirefoxMacOS()`, `SafariMacOS()`, `ChromeWindows()`), unless the version matters to what they show. An example whose output prints the user agent keeps its versioned accessor.
-  - Adding a sixth version of a browser on a platform marks that platform's oldest `deprecated` in the same commit.
+  - Every version stays supported: adding one never retires another (decision 0035).
 - **Docs in the same commit.**
   - A change that makes, changes or reverses a design decision adds or updates its record in `docs/decisions/`: copy `template.md`, take the next number, add it to the index in `docs/README.md`. Write the reasoning while it is fresh; the options rejected and the evidence matter more than polish.
   - A feature that lands updates its concept doc in `docs/concepts/`.
@@ -95,7 +95,7 @@ moon run :test-full         # every supported profile, not only each browser's n
   - keeps its upstream licence and copyright notice next to it: a `LICENSE` file in the package, or `LICENSE-<project>` when a package draws on several; per-file headers kept;
   - says in its package comment that it is a copy or an altered version, and of what (`internal/zdeflate`: `deflate.go`; `internal/quic`: upstream's `doc.go`);
   - gets a row in the README's Licence table in the same commit.
-- **Clean cutover.** When something replaces something, migrate every caller and delete the old path: no shims, aliases or compatibility wrappers. Deprecated profiles are the one deliberate exception (decision 0035).
+- **Clean cutover.** When something replaces something, migrate every caller and delete the old path: no shims, aliases or compatibility wrappers. Profiles of older browser versions are the one deliberate exception (decision 0035).
 - **Git.** The repository is on GitHub (`github.com/roachadam/mimicry`).
   - Never push, tag or open a pull request without the maintainer's explicit go.
   - Stage files by path and read `git status` before committing, never `git add -A`.

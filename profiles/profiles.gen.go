@@ -25,11 +25,11 @@ func BraveWindows() profile.Profile {
 	return load("brave-159-windows")
 }
 
-// ChromeMacOS returns the newest chrome profile on macos, now chrome-159-macos (chrome 159 on macos).
+// ChromeMacOS returns the newest chrome profile on macos, now chrome-160-macos (chrome 160 on macos).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func ChromeMacOS() profile.Profile {
-	return load("chrome-159-macos")
+	return load("chrome-160-macos")
 }
 
 // ChromeIOS returns the newest chrome profile on ios, now chrome-160-ios (chrome 160 on ios).
@@ -39,18 +39,18 @@ func ChromeIOS() profile.Profile {
 	return load("chrome-160-ios")
 }
 
-// ChromeLinux returns the newest chrome profile on linux, now chrome-159-linux (chrome 159 on linux).
+// ChromeLinux returns the newest chrome profile on linux, now chrome-160-linux (chrome 160 on linux).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func ChromeLinux() profile.Profile {
-	return load("chrome-159-linux")
+	return load("chrome-160-linux")
 }
 
-// ChromeWindows returns the newest chrome profile on windows, now chrome-159-windows (chrome 159 on windows).
+// ChromeWindows returns the newest chrome profile on windows, now chrome-160-windows (chrome 160 on windows).
 // It moves to each new version as that version is added; use a
 // versioned accessor where a version must stay fixed.
 func ChromeWindows() profile.Profile {
-	return load("chrome-159-windows")
+	return load("chrome-160-windows")
 }
 
 // EdgeMacOS returns the newest edge profile on macos, now edge-159-macos (edge 159 on macos).
@@ -231,6 +231,21 @@ func Chrome160IOS() profile.Profile {
 	return load("chrome-160-ios")
 }
 
+// Chrome160Linux returns the chrome-160-linux profile (chrome 160 on linux).
+func Chrome160Linux() profile.Profile {
+	return load("chrome-160-linux")
+}
+
+// Chrome160MacOS returns the chrome-160-macos profile (chrome 160 on macos).
+func Chrome160MacOS() profile.Profile {
+	return load("chrome-160-macos")
+}
+
+// Chrome160Windows returns the chrome-160-windows profile (chrome 160 on windows).
+func Chrome160Windows() profile.Profile {
+	return load("chrome-160-windows")
+}
+
 // Edge157Linux returns the edge-157-linux profile (edge 157 on linux).
 func Edge157Linux() profile.Profile {
 	return load("edge-157-linux")
@@ -405,6 +420,9 @@ var names = []string{
 	"chrome-159-macos",
 	"chrome-159-windows",
 	"chrome-160-ios",
+	"chrome-160-linux",
+	"chrome-160-macos",
+	"chrome-160-windows",
 	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",
@@ -461,6 +479,9 @@ var supported = []string{
 	"chrome-159-macos",
 	"chrome-159-windows",
 	"chrome-160-ios",
+	"chrome-160-linux",
+	"chrome-160-macos",
+	"chrome-160-windows",
 	"edge-157-linux",
 	"edge-157-macos",
 	"edge-157-windows",

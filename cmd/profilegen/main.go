@@ -23,10 +23,6 @@ import (
 	"github.com/roachadam/mimicry/profile"
 )
 
-// supportedVersions is how many of a browser's newest versions per platform
-// are supported; older ones are deprecated (decision 0035).
-const supportedVersions = 5
-
 func main() {
 	dir := "."
 	if len(os.Args) > 1 {
@@ -116,8 +112,7 @@ func generate(dir string) ([]byte, error) {
 			funcName(p.Name), p.Name, p.Browser, p.Version, p.Platform)
 
 		if p.Deprecated {
-			fmt.Fprintf(&b, "//\n// Deprecated: %s %s is older than the newest %d versions of %s on %s;\n// it is no longer refreshed. Use %s.\n",
-				p.Browser, p.Version, supportedVersions, p.Browser, p.Platform, familyOf(p).accessor())
+			fmt.Fprintf(&b, "//\n// Deprecated: use %s.\n", familyOf(p).accessor())
 		}
 
 		fmt.Fprintf(&b, "func %s() profile.Profile {\n\treturn load(%q)\n}\n\n", funcName(p.Name), p.Name)
@@ -144,8 +139,7 @@ func generate(dir string) ([]byte, error) {
 }
 
 // checkPolicy refuses profiles that break decision 0035: per browser and
-// platform, the newest supportedVersions versions are not deprecated and
-// every older one is; each inherited scenario names an older built-in
+// platform, each version has one profile; each inherited scenario names an older built-in
 // profile that holds its own captures of it: the same browser's, or for a
 // browser on another's engine (Chrome and Firefox on iOS) the engine's of
 // the same WebKit generation (decision 0053).
@@ -170,13 +164,6 @@ func checkPolicy(profiles []*profile.Spec) error {
 		for i, p := range family {
 			if i > 0 && compareVersions(p.Version, family[i-1].Version) == 0 {
 				return fmt.Errorf("%s and %s are both %s %s", family[i-1].Name, p.Name, key, p.Version)
-			}
-
-			switch {
-			case i < supportedVersions && p.Deprecated:
-				return fmt.Errorf("%s is deprecated but among the newest %d versions of %s", p.Name, supportedVersions, key)
-			case i >= supportedVersions && !p.Deprecated:
-				return fmt.Errorf("%s must be deprecated: it is older than the newest %d versions of %s", p.Name, supportedVersions, key)
 			}
 		}
 	}

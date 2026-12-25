@@ -5,24 +5,18 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
-	"github.com/roachadam/mimicry/profile"
 )
-
-// supported is how many versions per browser and platform stay supported
-// (decision 0035); older ones are deprecated.
-const supported = 5
 
 // install copies p's derived profile and staged captures into the
 // repository, recording every file it changes in tx so a failed target can
 // be rolled back without disturbing the others. For a refresh in place the
-// committed files of the recaptured scenarios go first; then it deprecates
-// what falls out of the newest five. profiles/profiles.gen.go is
-// regenerated once after all targets' copies succeed (generateProfiles).
-func (r *refreshRun) install(p *plan, derived string, rep *report, tx *installTxn) error {
+// committed files of the recaptured scenarios go first.
+// profiles/profiles.gen.go is regenerated once after all targets' copies
+// succeed (generateProfiles).
+func (r *refreshRun) install(p *plan, derived string, tx *installTxn) error {
 	overlay := filepath.Join(r.Dir, p.Target, "overlay")
 
 	staged, err := os.ReadDir(r.stagedCaptures(p))
@@ -55,15 +49,7 @@ func (r *refreshRun) install(p *plan, derived string, rep *report, tx *installTx
 		}
 	}
 
-	if err := tx.copy(derived, filepath.Join(profilesDir, p.Name+".json")); err != nil {
-		return err
-	}
-
-	if rep.deprecated, err = deprecate(p.Browser, tx); err != nil {
-		return err
-	}
-
-	return nil
+	return tx.copy(derived, filepath.Join(profilesDir, p.Name+".json"))
 }
 
 // generateProfiles regenerates the profiles package accessors once, after
@@ -180,62 +166,4 @@ func (tx *installTxn) rollback(cp int) error {
 // commit discards the saved copies after every install succeeded.
 func (tx *installTxn) commit() error {
 	return os.RemoveAll(tx.dir)
-}
-
-// deprecate marks deprecated every built-in profile of browser older than
-// its platform's newest five, and returns the names it marked.
-func deprecate(browser string, tx *installTxn) ([]string, error) {
-	builtins, err := loadProfiles(profilesDir)
-	if err != nil {
-		return nil, err
-	}
-
-	byPlatform := map[string][]*profile.Spec{}
-	for _, p := range builtins {
-		if p.Browser == browser {
-			byPlatform[p.Platform] = append(byPlatform[p.Platform], p)
-		}
-	}
-
-	var marked []string
-	for _, ps := range byPlatform {
-		slices.SortFunc(ps, func(a, b *profile.Spec) int {
-			return versionNumber(b) - versionNumber(a)
-		})
-
-		for _, p := range ps[min(supported, len(ps)):] {
-			if p.Deprecated {
-				continue
-			}
-
-			p.Deprecated = true
-
-			data, err := profile.Encode(p)
-			if err != nil {
-				return nil, err
-			}
-
-			path := filepath.Join(profilesDir, p.Name+".json")
-			if err := tx.snapshot(path); err != nil {
-				return nil, err
-			}
-
-			if err := os.WriteFile(path, data, 0o600); err != nil {
-				return nil, err
-			}
-
-			marked = append(marked, p.Name)
-		}
-	}
-
-	slices.Sort(marked)
-
-	return marked, nil
-}
-
-// versionNumber is p's version as a number; profile.Validate allows digits
-// only.
-func versionNumber(p *profile.Spec) int {
-	v, _ := strconv.Atoi(p.Version)
-	return v
 }

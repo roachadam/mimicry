@@ -31,18 +31,17 @@ func TestGeneratedFileUpToDate(t *testing.T) {
 }
 
 // The generator refuses a set of profiles that breaks the version policy
-// (decision 0035), so a refresh cannot leave too many versions supported or
-// inherit captures that are not there.
+// (decision 0035), so a refresh cannot inherit captures
+// that are not there.
 func TestCheckPolicyRefuses(t *testing.T) {
-	versions := func(n, deprecated int) []*profile.Spec {
+	versions := func(n int) []*profile.Spec {
 		out := make([]*profile.Spec, 0, n)
 		for i := range n {
 			out = append(out, &profile.Spec{
-				Name:       fmt.Sprintf("chrome-%d-macos", 150+i),
-				Browser:    "chrome",
-				Version:    strconv.Itoa(150 + i),
-				Platform:   "macos",
-				Deprecated: i < deprecated,
+				Name:     fmt.Sprintf("chrome-%d-macos", 150+i),
+				Browser:  "chrome",
+				Version:  strconv.Itoa(150 + i),
+				Platform: "macos",
 			})
 		}
 
@@ -63,27 +62,9 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		want     string
 	}{
 		{
-			name: "six supported versions",
-			profiles: func() []*profile.Spec {
-				return versions(6, 0)
-			},
-			want: "chrome-150-macos must be deprecated",
-		},
-		{
-			name: "newest version deprecated",
-			profiles: func() []*profile.Spec {
-				ps := versions(2, 0)
-
-				ps[1].Deprecated = true
-
-				return ps
-			},
-			want: "chrome-151-macos is deprecated but among the newest 5",
-		},
-		{
 			name: "inherited from a profile that is not built in",
 			profiles: func() []*profile.Spec {
-				ps := versions(2, 0)
+				ps := versions(2)
 
 				ps[1].CapturesFrom = map[string]string{
 					"cookies": "chrome-149-macos",
@@ -96,7 +77,7 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		{
 			name: "inherited from a newer version",
 			profiles: func() []*profile.Spec {
-				ps := versions(2, 0)
+				ps := versions(2)
 
 				ps[0].CapturesFrom = map[string]string{
 					"cookies": "chrome-151-macos",
@@ -109,7 +90,7 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		{
 			name: "inherited from a profile that inherits it too",
 			profiles: func() []*profile.Spec {
-				ps := versions(3, 0)
+				ps := versions(3)
 
 				ps[1].CapturesFrom = map[string]string{
 					"cookies": "chrome-150-macos",
@@ -125,7 +106,7 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		{
 			name: "inherited from another platform",
 			profiles: func() []*profile.Spec {
-				ps := append(versions(1, 0), onWindows(versions(2, 0))...)
+				ps := append(versions(1), onWindows(versions(2))...)
 
 				ps[2].CapturesFrom = map[string]string{
 					"cookies": "chrome-150-macos",
@@ -207,7 +188,7 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		{
 			name: "another browser inheriting SOCKS4 from a newer version",
 			profiles: func() []*profile.Spec {
-				ps := versions(2, 0)
+				ps := versions(2)
 
 				ps[0].CapturesFrom = map[string]string{
 					"proxy-socks4": "chrome-151-macos",
@@ -226,14 +207,9 @@ func TestCheckPolicyRefuses(t *testing.T) {
 		})
 	}
 
-	if err := checkPolicy(versions(7, 2)); err != nil {
-		t.Fatalf("checkPolicy(five supported, two deprecated) = %v", err)
-	}
-
-	// The newest five are counted per platform: five on each are all
-	// supported.
-	if err := checkPolicy(append(versions(5, 0), onWindows(versions(5, 0))...)); err != nil {
-		t.Fatalf("checkPolicy(five on macOS, five on Windows) = %v", err)
+	// However many versions there are, none is retired.
+	if err := checkPolicy(append(versions(7), onWindows(versions(7))...)); err != nil {
+		t.Fatalf("checkPolicy(seven on macOS, seven on Windows) = %v", err)
 	}
 
 	// Safari on iOS inherits from macOS Safari of its own version, whose
