@@ -74,7 +74,7 @@ Linux (glibc and musl), macOS 13+ and Windows, x64 and arm64. Each version is pu
 | | Firefox | `profiles.FirefoxIOS()` | `Firefox159IOS()` |
 | | Safari | `profiles.SafariIOS()` | `Safari27IOS()`, `Safari26IOS()` |
 
-The newest five versions of each browser are supported. What each profile covers, and where it falls short, is in [`profiles/EVIDENCE.md`](profiles/EVIDENCE.md).
+Every version with a profile stays supported. What each profile covers, and where it falls short, is in [`profiles/EVIDENCE.md`](profiles/EVIDENCE.md).
 
 Profiles are named for the browser's version, not the operating system's. Where the operating system builds the connection (Safari, and Chrome and Firefox on iPhone, which use Apple's WebKit and network stack), a profile matches the OS it was captured on: `chrome-157-ios` and `firefox-159-ios` were captured on iOS 27.2 (Firefox's user agent says Safari's frozen `18_7`, so it doesn't show). Changing a profile's user agent to a newer Chrome or Firefox is safe; changing its iOS version is safe within the same major version only, since iOS 26 and 27 differ over QUIC.
 

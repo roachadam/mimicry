@@ -68,6 +68,18 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - The fast fallback's differences (`h3EdgeFastGaps`).
 - **Checks:** `realcheck` on the Windows PC found no difference between Chrome and `chrome-156-windows` on the echo endpoints.
 
+## chrome-160 on macOS, Windows and Linux
+
+- **Captured:** 2026-12-24, Chrome 160.0.8195.19, in quick mode ([macOS](../../internal/harness/reports/refresh-chrome-160-macos-2026-12-24.md), [Windows](../../internal/harness/reports/refresh-chrome-160-windows-2026-12-24.md), [Linux](../../internal/harness/reports/refresh-chrome-160-linux-2026-12-24.md)). The rest is inherited from older Chrome profiles of each platform.
+- **The build is Google's beta-channel one.** Stable Chrome 160 was at 0.5% on macOS and Windows and not out on Linux, and Google's update server gave it to no request of ours. Its beta channel served 160.0.8195.19, the version number stable had at 0.5% from 2026-12-09 to 2026-12-16. Stable is at 160.0.8195.44 since.
+  - macOS and Windows: Google's own `Google Chrome` (`com.google.Chrome`, the stable app ID), with the update server's SHA-256 and Google's signature checked. On macOS its bundle says `KSChannelID` `universal-beta`.
+  - Linux: the `google-chrome-beta` package from Google's repository over HTTPS. The repository's index no longer lists it, so no published SHA-256 was checked. Its channel setting (`CHROME_VERSION_EXTRA`, in the launcher and the file beside it) was changed to `stable`; the program was not.
+  - Not shown: that stable 160.0.8195.44 sends the same. Refresh in place once it is served.
+- **160 against 159:** the user agent, `sec-ch-ua` (brand order, and `Not)A;Brand` 99) and the full version. Nothing else on the wire beyond per-launch shuffles; the first CRYPTO frame's measured length bound moved by one byte.
+- **realcheck**, each against that Chrome: no field differs.
+- **Linux, `client-hints`:** Chrome replaced its connections about 3.3 s into the page in 5 of 6 samples of 160 and 1 of 3 of 159 taken the same evening, in none of 159's on 2026-12-22, and in none of 160's on macOS or Windows. So it is not 160's alone; the cause is not known. The committed capture is the second one, whose samples show both.
+- **Linux `deviceMemory`** 16, 159's 32: the WSL machine had 16 GB this time.
+
 ## firefox-158-windows
 
 - **Captured:** 2026-11-01, Firefox 158.0.1 on Windows 10 ([report](../../internal/harness/reports/refresh-firefox-158-windows-2026-11-01.md); [decision 0047, amendment](../../docs/decisions/0047-windows-profiles.md#amendment-2026-11-01-firefox-on-windows)).

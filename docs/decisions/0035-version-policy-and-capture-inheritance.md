@@ -1,12 +1,12 @@
 # 0035: Newest-version accessors, five supported versions, inherited captures
 
-- Status: Accepted; amended 2026-10-29 by [0047](0047-windows-profiles.md) (accessors and version count per platform); amended 2026-10-30 (no guide to making profiles yet); amended 2026-11-01 by [0051](0051-ios-safari-over-the-network.md) (inheritance from the platform sharing the network stack); amended 2026-11-02 by [0053](0053-chrome-on-ios.md) (Chrome on iOS from Safari of its WebKit); amended 2026-11-03 by 0053's amendment (Firefox on iOS too)
+- Status: Accepted; amended 2026-10-29 by [0047](0047-windows-profiles.md) (accessors and version count per platform); amended 2026-10-30 (no guide to making profiles yet); amended 2026-11-01 by [0051](0051-ios-safari-over-the-network.md) (inheritance from the platform sharing the network stack); amended 2026-11-02 by [0053](0053-chrome-on-ios.md) (Chrome on iOS from Safari of its WebKit); amended 2026-11-03 by 0053's amendment (Firefox on iOS too); amended 2026-12-24 (no version is retired)
 - Date: 2026-10-26
 - Commits: `2c913bf`
 
 **Summary.** `profiles.Chrome()`, `Firefox()` and `Safari()` return the
-newest built-in version; the newest five versions per browser and platform
-are supported and older ones are marked deprecated. A new version
+newest built-in version; every version stays supported (until 2026-12-24
+only the newest five per browser and platform). A new version
 recaptures only the fingerprint layer and inherits other scenarios'
 captures by reference (`capturesFrom`), with version strings rewritten in
 comparisons, so profiles can ship each release instead of going stale. For
@@ -202,3 +202,17 @@ A guide to making a profile from a caller's own captures with
 `cmd/refresh` is not planned until the profile format is declared stable
 for callers (the maintainer's decision, 2026-10-30). New built-in profiles
 are tracked in [#11](https://github.com/roachadam/mimicry/issues/11).
+
+## Amendment 2026-12-24: no version is retired
+
+The project's owner decided it when Chrome 160 made Chrome 155 on macOS the
+sixth: a new version no longer retires the oldest. No built-in profile had
+been marked deprecated before.
+
+- `cmd/refresh` no longer marks profiles, and `cmd/profilegen` no longer
+  refuses a sixth version. It still refuses two profiles of one version.
+- The `deprecated` field and `profiles.Supported()` stay, since the Go, Node
+  and Python APIs expose them. No profile sets the field, so `Supported()`
+  returns every built-in.
+- The cost is what the original rule saved: `:test-full` grows with every
+  version. `:test` still runs the newest per browser and platform.
