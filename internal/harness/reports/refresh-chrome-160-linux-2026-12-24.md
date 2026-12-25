@@ -2,6 +2,8 @@
 
 chrome 160.0.8195.19 on the Linux machine (WSL2 on the Windows PC), quick mode: new profile, copied from chrome-159-linux. Made by `go run ./cmd/refresh` (staging `.refresh/20261224-191132-26893`).
 
+The build is Google's from its beta channel, not the stable one ([evidence](../../../profiles/evidence/profiles.md#chrome-160-on-macos-windows-and-linux)). Its `google-chrome-beta` package ran with its channel setting changed to `stable`.
+
 ## Captures
 
 Every capture names chrome-160-linux with one user agent, and the browser's version was 160.0.8195.19 before and after the run.

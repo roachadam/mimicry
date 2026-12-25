@@ -85,7 +85,6 @@ How classes change over a profile's life:
 - A new version's column starts as **I** for every row whose evidence is a scenario in its `capturesFrom`.
 - Rows from the scenarios a quick refresh recaptures (the fingerprint layer, `server.QuickScenarios`) get their own class.
 - A full refresh replaces every **I** with the class its new captures earn.
-- Deprecated profiles (`"deprecated": true`, older than the newest five versions) keep their columns as last reviewed.
 
 Browser source code and other clients' presets:
 

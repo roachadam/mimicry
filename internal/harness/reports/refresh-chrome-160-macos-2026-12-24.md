@@ -2,6 +2,8 @@
 
 chrome 160.0.8195.19 on the second Mac, quick mode: new profile, copied from chrome-159-macos. Made by `go run ./cmd/refresh` (staging `.refresh/20261224-190006-25060`).
 
+The build is Google's from its beta channel, not the stable one ([evidence](../../../profiles/evidence/profiles.md#chrome-160-on-macos-windows-and-linux)).
+
 ## Captures
 
 Every capture names chrome-160-macos with one user agent, and the browser's version was 160.0.8195.19 before and after the run.

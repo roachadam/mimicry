@@ -138,8 +138,8 @@ type Spec struct {
 	Browser  string `json:"browser"`
 	Version  string `json:"version"`
 	Platform string `json:"platform"`
-	// Deprecated marks a built-in profile older than the newest five
-	// versions of its browser on its platform. See decision 0035.
+	// Deprecated marks a built-in profile as retired. None is (decision
+	// 0035).
 	Deprecated bool `json:"deprecated,omitempty"`
 	// CapturesFrom names, per capture scenario ("cookies", "h3-page"), the
 	// profile whose captures the harness checks this one against, because

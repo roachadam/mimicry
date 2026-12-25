@@ -74,8 +74,8 @@ func Names() []string {
 	return slices.Clone(names)
 }
 
-// Supported lists the built-in profiles that are not deprecated: the newest
-// five versions of each browser on each platform (decision 0035).
+// Supported lists the built-in profiles that are not deprecated. None is
+// (decision 0035): it returns what Names does.
 func Supported() []string {
 	return slices.Clone(supported)
 }
