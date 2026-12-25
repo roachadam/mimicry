@@ -299,6 +299,12 @@ func (e *interopEnv) setTransport(cfg mimicry.Config) {
 	}
 
 	e.transports = append(e.transports, tr)
+
+	// Also as a cleanup of its own, which runs before those registered
+	// earlier: a case's proxy waits for its connections, which an idle
+	// Transport keeps for 90 s, and close runs last.
+	e.t.Cleanup(tr.CloseIdleConnections)
+
 	e.tr = tr
 	e.client = &http.Client{
 		Transport: tr,
@@ -317,7 +323,6 @@ func (e *interopEnv) another(cache *mimicry.AltSvcCache) *interopEnv {
 
 	next.cfg.AltSvc = cache
 	next.setTransport(next.cfg)
-	e.t.Cleanup(next.tr.CloseIdleConnections)
 
 	return &next
 }

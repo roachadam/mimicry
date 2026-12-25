@@ -50,6 +50,9 @@ env:
   # 1: the HTTP/3 edge pages for Edge and Brave too, where their rules repeat
   # Chrome's (e2e/h3twin_test.go): nightly, by hand and before a release.
   MIMICRY_H3_REPEATS: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && !inputs.full)) && '0' || '1' }}
+  # 1: the HTTP/3 edge pages run under the race detector (harness-shard.sh's
+  # nightrace); other runs compare their timings without its slowdown.
+  HARNESS_NIGHTLY: ${{ github.event_name == 'schedule' && '1' || '0' }}
   # Per go test run; a shard's setup takes about 2 of the job's 15 minutes,
   # so a hung test panics (listing what was running) before the job dies.
   TEST_TIMEOUT: ${{ inputs.full && '60m' || '12m' }}
