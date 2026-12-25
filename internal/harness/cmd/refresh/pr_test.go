@@ -626,7 +626,7 @@ func TestPRTypedFactsNoRawText(t *testing.T) {
 		Mode:  modeQuick,
 		Mini:  "build-host-7",
 		Apps: map[string]string{
-			"chrome": `c:\users\bob\Custom Chrome\chrome.exe`,
+			"chrome": rawLeakText(),
 		},
 	}
 	p := &plan{

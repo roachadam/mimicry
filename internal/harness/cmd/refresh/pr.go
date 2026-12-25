@@ -108,6 +108,7 @@ func findRepoRoot() string {
 func (r *refreshRun) allowedRunFiles(outcomes []*outcome) allowedFiles {
 	root := findRepoRoot()
 	staging := ""
+
 	if r.Dir != "" {
 		staging, _ = filepath.Abs(r.Dir)
 	}
