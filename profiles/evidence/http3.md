@@ -163,6 +163,15 @@ Notes:
 
 #### `quic.tokens`, `zeroRtt`, `closeReply`
 
+- **`tokensResumed`, every profile but WebKit's:** W (2026-12-24). Connections to a host visited before, on every HTTP/3 page of every profile, QUIC v1:
+
+  | | Resumes nothing | Resumes a session |
+  | --- | --- | --- |
+  | Chrome, Edge, Brave | 0 of 27 carry a token | 549 of 974 |
+  | Firefox | 0 of 1,099 | 648 of 648 |
+  | WebKit | all that had received one | 162 of 162 |
+
+  So Chrome and Firefox keep the token with the session, and send it only on a connection that resumes one. mimicry sent it on every connection until then. Those of Chrome that resume without it are a gap ([gaps.md](gaps.md)).
 - **Chrome 155:** W.
   - `tokens` true. Two reconnections after idle went without one: pinned.
   - `zeroRtt` true. 9 of 9 resumed sent 0-RTT, and every resumed one of the edge captures.
@@ -172,7 +181,7 @@ Notes:
   - `zeroRtt` true: 9 of 9, and the edge captures'.
   - `closeReply` true: CONNECTION_CLOSE NO_ERROR, frame type 0x1d, 3 of 3.
 - **Safari 27:** W.
-  - `tokens` false.
+  - `tokens` true ([profiles.md](profiles.md#quictokens-on-webkit)).
   - `zeroRtt` true since decision 0050, from the edge captures. 60 of 60 resumed connections sent 0-RTT:
     - 54 on `h3-early`/`h3-too-early` after an idle timeout;
     - 3 after its own 12 s close;

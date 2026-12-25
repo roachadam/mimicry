@@ -23,6 +23,7 @@ import (
 	"github.com/roachadam/mimicry/internal/harness/internal/h2trace"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
+	"github.com/roachadam/mimicry/internal/platform"
 	"github.com/roachadam/mimicry/profile"
 )
 
@@ -1111,7 +1112,7 @@ func outcome(c *quictrace.Conn) string {
 // (features), times in ms (ms) and, for a time from when the page made a
 // request (a request's delay, a connection's start after its trigger),
 // how long this process was stalled within it (stalled: stalledIn).
-func edgeFeatures(page *capture.Page, webKit bool) (f features, ms, stalled map[string]int) {
+func edgeFeatures(page *capture.Page, omitsTokens bool) (f features, ms, stalled map[string]int) {
 	v := viewEdge(page)
 
 	f = newFeatures()
@@ -1158,7 +1159,7 @@ func edgeFeatures(page *capture.Page, webKit bool) (f features, ms, stalled map[
 			}
 
 			f.cat[k] = fmt.Sprintf("resumed %v, version %s, server sent %s", c.Resumed, version, outcome(c))
-			if webKit {
+			if !omitsTokens || !c.Resumed {
 				f.cat[k+" token"] = strconv.FormatBool(slices.ContainsFunc(c.Datagrams, func(d quictrace.Datagram) bool {
 					return slices.ContainsFunc(d.Packets, func(p quictrace.Packet) bool {
 						return p.TokenLength != nil && *p.TokenLength > 0
@@ -1648,15 +1649,15 @@ func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *cap
 func compareEdge(t *testing.T, p *profile.Spec, source string, got *capture.Page, want []*capture.Page, skip func(string) bool) {
 	t.Helper()
 
-	// Chrome, Edge and Firefox send a token once, mimicry again after an
-	// attempt nobody answered (gaps.md): compared on WebKit alone.
-	webKit := p.Browser == "safari" || p.Platform == "ios"
-	gf, gms, stalled := edgeFeatures(got, webKit)
+	// Chromium omits the token from some resumed connections (gaps.md):
+	// there only those that resume nothing are compared.
+	omitsTokens := platform.Engine(p.Browser, p.Platform) == "" && p.Browser != "firefox" && p.Browser != "safari"
+	gf, gms, stalled := edgeFeatures(got, omitsTokens)
 	refs := make([]features, 0, len(want))
 	refMS := make([]map[string]int, 0, len(want))
 
 	for _, w := range want {
-		f, ms, _ := edgeFeatures(w, webKit)
+		f, ms, _ := edgeFeatures(w, omitsTokens)
 
 		refs = append(refs, f)
 		refMS = append(refMS, ms)

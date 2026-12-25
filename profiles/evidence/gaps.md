@@ -589,13 +589,12 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **Detection**: Low.
   - **To close**: A navigation rule in `http3.earlyData` (`h3EdgeGaps`).
 - **Chrome's NEW_TOKEN cache**
-  - **Browsers**: Chrome.
-  - **What differs**: Chrome often omits a token it has (3 of 9); mimicry always presents it.
-  - **Detection**: Low.
-  - **Lead** (2026-12-24): on the pages of failed connections Chrome, Edge and Firefox send no token on
-    the connection after one nobody answered (`h3-broken`, the third to `www.h3-b.test`), where mimicry sends
-    the last one again. A token used once would explain it ([INFERENCE]). WebKit sends it again.
-  - **To close**: Token-cache captures (`sampleGaps`).
+  - **Browsers**: Chrome, Edge and Brave.
+  - **What differs**: They omit the token from some connections that resume a session: 549 of 974 carry it
+    (QUIC v1, every HTTP/3 page of every profile, 2026-12-24). mimicry always presents it there. What decides
+    is not measured: the same connection of the same page differs between samples.
+  - **Detection**: Low. One connection looks like Chrome's either way; only many show the share.
+  - **To close**: Captures that vary when the token arrives against the session tickets (`sampleGaps`).
 - **Edge's second Initial in 1 byte**
   - **Browsers**: Edge and Brave.
   - **What differs**: 8 of 123 connections on macOS and 9 of 123 on Windows sent the second

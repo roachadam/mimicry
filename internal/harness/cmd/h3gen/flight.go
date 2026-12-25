@@ -200,11 +200,7 @@ func (s *edgeSet) tokens(measured bool, e *collector) bool {
 		for _, a := range p.attempts {
 			switch {
 			case !done[a.c.Host]:
-			case slices.ContainsFunc(a.c.Datagrams, func(d quictrace.Datagram) bool {
-				return slices.ContainsFunc(d.Packets, func(p quictrace.Packet) bool {
-					return p.TokenLength != nil && *p.TokenLength > 0
-				})
-			}):
+			case sentToken(a.c):
 				with++
 			default:
 				without = fmt.Sprintf("%s, QUIC connection %d", p.at, a.index+1)
@@ -221,6 +217,59 @@ func (s *edgeSet) tokens(measured bool, e *collector) bool {
 	}
 
 	return with > 0
+}
+
+// tokensResumed reports whether the browser keeps a token with the session
+// it resumes: none of the connections that resume nothing, to a host visited
+// before, carries one, on the edge pages as on h3-discovery and h3-page.
+// They must agree, and there must be some.
+func (s *edgeSet) tokensResumed(e *collector) bool {
+	with, without := "", ""
+	add := func(at string, c *quictrace.Conn) {
+		if sentToken(c) {
+			with = at
+		} else {
+			without = at
+		}
+	}
+
+	for _, c := range s.set.conns {
+		if !c.resumed && !c.side && earlierToken(s.set, c) {
+			add(c.at, c.c)
+		}
+	}
+
+	for _, p := range s.pages {
+		done := map[string]bool{}
+
+		for _, a := range p.attempts {
+			if !a.resumed && done[a.c.Host] {
+				add(fmt.Sprintf("%s, QUIC connection %d", p.at, a.index+1), a.c)
+			}
+
+			if i, _ := a.c.FinishedDatagram(); i >= 0 {
+				done[a.c.Host] = true
+			}
+		}
+	}
+
+	switch {
+	case with == "" && without == "":
+		edgeErr(e, s.set.name, "no connection to a host visited before resumed nothing: whether it would carry a token is not shown")
+	case with != "" && without != "":
+		edgeErr(e, without, "no token on a connection that resumes nothing, though %s's carries one", with)
+	}
+
+	return with == ""
+}
+
+// sentToken reports whether one of c's Initials carries a token.
+func sentToken(c *quictrace.Conn) bool {
+	return slices.ContainsFunc(c.Datagrams, func(d quictrace.Datagram) bool {
+		return slices.ContainsFunc(d.Packets, func(p quictrace.Packet) bool {
+			return p.TokenLength != nil && *p.TokenLength > 0
+		})
+	})
 }
 
 func token(c *conn) int {

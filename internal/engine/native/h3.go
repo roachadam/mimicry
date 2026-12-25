@@ -1296,7 +1296,7 @@ func (e *Engine) connectH3(ctx context.Context, r route, spec dialSpec) (*quicCo
 		}
 	}
 
-	if e.profile.QUIC.Tokens {
+	if e.profile.QUIC.Tokens && (cfg.Ticket != nil || !e.profile.QUIC.TokensResumed) {
 		dc.Token = token
 	}
 
