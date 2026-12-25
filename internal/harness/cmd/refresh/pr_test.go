@@ -660,9 +660,9 @@ func TestPRTypedFactsNoRawText(t *testing.T) {
 		},
 		errs: []error{errors.New(leak)},
 		failures: []failure{
-			{step: "capture"},
-			{step: "tests", tests: []string{"TestSafe"}},
-			{step: "realcheck"},
+			{category: failCaptureScenarioIncomplete},
+			{category: failTests, tests: []string{"TestSafe"}},
+			{category: failRealcheck, counts: realcheckCounts{ComparedEndpoints: 2, Fields: 8, Same: 5, Random: 1, Differ: 1, OneSideOnly: 1, ProtectedSites: 3}},
 		},
 	}
 
@@ -691,6 +691,23 @@ func TestPRTypedFactsNoRawText(t *testing.T) {
 	title, body := r.prContent([]*outcome{o})
 	if strings.Contains(title+body, "build-host-7") || strings.Contains(title+body, "fd00::1") {
 		t.Errorf("PR content leaks host or IPv6:\n%s", body)
+	}
+
+	for _, want := range []string{
+		"category `capture: scenario incomplete`",
+		"refresh.log in the run's staging directory `stamp`",
+		"category `tests`",
+		"Failing tests: TestSafe",
+		"category `realcheck`",
+		"Realcheck counts: 2 endpoints, 8 fields",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("PR body lacks %q:\n%s", want, body)
+		}
+	}
+
+	if strings.Contains(body, "category `tests`; refresh.log") && strings.Contains(body, "Failing tests: TestSafe") == false {
+		t.Error("tests failure lacks filtered test names")
 	}
 }
 
@@ -731,10 +748,16 @@ func TestReportTypedFactsNoRawText(t *testing.T) {
 			err:         errors.New(leak),
 			failedTests: []string{"TestSafe", leak},
 			duration:    time.Second,
+			command:     "go test " + leak,
+			output:      "/tmp/" + leak,
+			summary:     "raw test excerpt " + leak,
 		},
 		realcheck: &result{
 			err:      errors.New(leak),
 			duration: time.Second,
+			command:  "realcheck " + leak,
+			output:   "/tmp/" + leak,
+			summary:  "raw realcheck excerpt " + leak,
 		},
 	}
 
@@ -751,8 +774,29 @@ func TestReportTypedFactsNoRawText(t *testing.T) {
 	text := string(data)
 	for _, bad := range []string{`\\server\share`, `users\bob`, "fd00::1", "build-host-7", "pc", r.Dir} {
 		if strings.Contains(text, bad) {
-			t.Errorf("report leaks %q:\n%s", bad, text)
+			t.Errorf("typed report leaks %q:\n%s", bad, text)
 		}
+	}
+
+	if !strings.Contains(text, "report-local.md") || !strings.Contains(text, "staging directory `stamp`") {
+		t.Errorf("typed report does not name report-local.md:\n%s", text)
+	}
+
+	local, err := os.ReadFile(filepath.Join(r.Dir, "report-local.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	localText := string(local)
+	for _, want := range []string{"raw test excerpt " + leak, "go test " + leak, "User agent: `" + leak + "`", "Driver", "/tmp/" + leak} {
+		if !strings.Contains(localText, want) {
+			t.Errorf("report-local.md lacks raw detail %q:\n%s", want, localText)
+		}
+	}
+
+	allowed := r.allowedRunFiles([]*outcome{{p: p, rep: &report{installed: true}, report: "reports/refresh-chrome-157-windows-2026-12-25.md"}})
+	if got := filterRunFiles([]string{"report-local.md", "internal/harness/report-local.md"}, allowed); len(got) != 0 {
+		t.Errorf("report-local.md would be committed: %v", got)
 	}
 }
 
@@ -766,6 +810,8 @@ func TestPRPrivateCheckGuardAbortsBeforePush(t *testing.T) {
 	planted := "/" + "Users/" + "nobody"
 	writeRepoFile(t, fx.repo, "profiles/data/chrome-157-macos.json", planted+"\n")
 
+	before := gitRun(t, fx.repo, "rev-parse", "HEAD")
+
 	o := runOutcome()
 	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
 
@@ -776,6 +822,10 @@ func TestPRPrivateCheckGuardAbortsBeforePush(t *testing.T) {
 
 	if out := gitRun(t, fx.repo, "ls-remote", "--heads", "origin", "refresh/stamp"); out != "" {
 		t.Errorf("planted path reached origin: %s", out)
+	}
+
+	if after := gitRun(t, fx.repo, "rev-parse", "HEAD"); after != before {
+		t.Errorf("private check failure left a commit: HEAD %s, was %s", after, before)
 	}
 
 	if len(gh.created) != 0 || len(gh.updated) != 0 {
@@ -789,7 +839,7 @@ func TestPRPrivateCheckGuardsText(t *testing.T) {
 	client := &githubPRClient{dir: fx.repo, gh: newFakeGH()}
 	planted := "/" + "Users/" + "nobody"
 
-	if err := client.CheckPrivate(t.Context(), "clean title", "clean body", "clean message"); err != nil {
+	if err := client.CheckPrivate(t.Context(), nil, "clean title", "clean body", "clean message"); err != nil {
 		t.Fatalf("clean text failed private check: %v", err)
 	}
 
@@ -800,7 +850,7 @@ func TestPRPrivateCheckGuardsText(t *testing.T) {
 		{"PR body", "clean", planted, "clean"},
 		{"commit message", "clean", "clean", planted},
 	} {
-		err := client.CheckPrivate(t.Context(), tc.title, tc.body, tc.msg)
+		err := client.CheckPrivate(t.Context(), nil, tc.title, tc.body, tc.msg)
 		if err == nil || !strings.Contains(err.Error(), tc.label) {
 			t.Errorf("%s: CheckPrivate returned %v; want a hit naming %s", tc.label, err, tc.label)
 		}

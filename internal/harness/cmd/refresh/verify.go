@@ -69,7 +69,9 @@ func safeNames(names []string) []string {
 func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 	logFile := filepath.Join(r.Dir, p.Target, "tests.log")
 	res := &result{
+		command: "MIMICRY_PROFILES=" + p.Name + " go test -count=1 ./e2e/ ./cmd/hellogen/ ./cmd/h3gen/ ./cmd/kindsgen/ (harness), go test -count=1 ./profiles/ ./cmd/profilegen/ (library)",
 		logFile: logFile,
+		output:  logFile,
 	}
 	start := time.Now()
 
@@ -96,6 +98,8 @@ func (r *refreshRun) runTests(ctx context.Context, p *plan) *result {
 			errs = append(errs, fmt.Sprintf("%s: %v", strings.Join(pkgs, " "), err))
 
 			res.failedTests = safeNames(append(res.failedTests, failedTestNames(string(out))...))
+
+			res.summary += failures(string(out))
 
 			// Raw output stays on the local terminal and in the staging log.
 			log.Printf("%s: raw test output:\n%s", p.Target, out)
@@ -200,6 +204,9 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 
 	if err != nil {
 		res.failedTests = safeNames(append(res.failedTests, failedTestNames(string(out))...))
+
+		res.summary += "again, alone:\n" + failures(string(out))
+
 		res.err = fmt.Errorf("%w; again alone: %w", res.err, err)
 
 		log.Printf("%s: raw test output (again alone):\n%s", p.Target, out)
@@ -209,6 +216,8 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 
 	res.err = nil
 	res.passedAlone = safeNames(res.rerun)
+
+	res.summary += "passed when run again alone: " + strings.Join(res.passedAlone, ", ") + "\n"
 
 	log.Printf("%s: passed when run again alone: %s", p.Target, strings.Join(res.passedAlone, ", "))
 }
@@ -222,6 +231,29 @@ func appendFile(path, s string) {
 	_, _ = f.WriteString(s)
 	_ = f.Close()
 }
+
+// failures keeps a go test output's FAIL lines and the lines before each.
+func failures(out string) string {
+	lines := strings.Split(out, "\n")
+
+	var keep []string
+
+	for i, l := range lines {
+		if strings.Contains(l, "--- FAIL") || strings.HasPrefix(l, "FAIL") {
+			keep = append(keep, lines[max(0, i-6):i+1]...)
+		}
+	}
+
+	if len(keep) > 200 {
+		keep = keep[:200]
+	}
+
+	return strings.Join(keep, "\n") + "\n"
+}
+
+// ipv4 matches what looks like an IPv4 address, kept out of local detail as
+// the old report did: echo services see the machine's public address.
+var ipv4 = regexp.MustCompile(`\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b`)
 
 // runRealcheck runs cmd/realcheck where p's browser runs: the browser and
 // the new profile against the echo endpoints and the protected sites. It
@@ -237,7 +269,9 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 	}
 
 	res := &result{
+		command: fmt.Sprintf("realcheck -browsers %s -profiles %s (on %s)", p.Browser, p.Name, m.role()),
 		logFile: filepath.Join(r.Dir, p.Target, "realcheck.log"),
+		output:  filepath.Join(local, "compare.md"),
 	}
 	start := time.Now()
 
@@ -264,6 +298,8 @@ func (r *refreshRun) runRealcheck(ctx context.Context, p *plan) *result {
 	res.realcheck = parseRealcheckCounts(string(data))
 
 	summary, _, _ := strings.Cut(string(data), "# Protected sites")
+
+	res.summary = ipv4.ReplaceAllString(summary, "<ip>")
 
 	// Raw realcheck compare stays on the local terminal and in staging logs.
 	log.Printf("%s: raw realcheck compare:\n%s", p.Target, summary)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -205,22 +206,40 @@ func (r *refreshRun) prBody(outcomes []*outcome, needsLook bool) string {
 
 		steps := o.failures
 		if len(steps) == 0 {
-			step := "run"
+			category := failOther
 			if o.capture || o.p.CaptureErr != "" {
-				step = "capture"
+				category = classifyCaptureError(errors.New(o.p.CaptureErr), r)
 			}
 
-			steps = []failure{{step: step}}
+			steps = []failure{{category: category}}
+		}
+
+		stamp := r.Stamp
+		if stamp == "" {
+			stamp = "run"
 		}
 
 		for _, f := range steps {
-			fmt.Fprintf(&b, "- **%s** (`%s`): step `%s` failed; output is in the run's local log.\n", o.p.Target, name, f.step)
+			fmt.Fprintf(&b, "- **%s** (`%s`): category `%s`; refresh.log in the run's staging directory `%s`.\n", o.p.Target, name, f.category, stamp)
 
-			if len(f.tests) > 0 {
-				fmt.Fprintf(&b, "  - Failing tests: %s\n", strings.Join(f.tests, ", "))
+			if f.generator != "" {
+				fmt.Fprintf(&b, "  - Generator: `%s`\n", f.generator)
 			}
 
-			if o.derived == "" && !o.capture && f.step != "capture" {
+			if f.rule != "" {
+				fmt.Fprintf(&b, "  - Rule: `%s`\n", f.rule)
+			}
+
+			if tests := safeNames(f.tests); len(tests) > 0 {
+				fmt.Fprintf(&b, "  - Failing tests: %s\n", strings.Join(tests, ", "))
+			}
+
+			if f.category == failRealcheck {
+				fmt.Fprintf(&b, "  - Realcheck counts: %d endpoints, %d fields (%d same, %d random, %d differ, %d one side only), %d protected sites\n",
+					f.counts.ComparedEndpoints, f.counts.Fields, f.counts.Same, f.counts.Random, f.counts.Differ, f.counts.OneSideOnly, f.counts.ProtectedSites)
+			}
+
+			if o.derived == "" && !o.capture {
 				b.WriteString("  - Missing: the profile was not derived or committed.\n")
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -35,8 +36,8 @@ type prStatus struct {
 type prClient interface {
 	Preflight(ctx context.Context) error
 	BaseCommit(ctx context.Context) (string, error)
-	PrepareBranch(ctx context.Context, branch string, recordedCommit string) error
-	CheckPrivate(ctx context.Context, title, body, message string) error
+	PrepareBranch(ctx context.Context, branch string, recordedCommit, runBase string) error
+	CheckPrivate(ctx context.Context, treeFiles []string, title, body, message string) error
 	ChangedFiles(ctx context.Context) ([]string, error)
 	Commit(ctx context.Context, files []string, message string) (string, error)
 	Push(ctx context.Context, branch string) error
@@ -73,8 +74,8 @@ func newGitHubPRClient(ctx context.Context) (prClient, error) {
 	}, nil
 }
 
-func (c *githubPRClient) runIn(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
+func (c *githubPRClient) runIn(ctx context.Context, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // the tool's own commands
 
 	cmd.Dir = c.dir
 
@@ -82,7 +83,7 @@ func (c *githubPRClient) runIn(ctx context.Context, name string, args ...string)
 }
 
 func (c *githubPRClient) git(ctx context.Context, args ...string) (string, error) {
-	out, err := c.runIn(ctx, "git", args...)
+	out, err := c.runIn(ctx, args...)
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
@@ -92,7 +93,7 @@ func (c *githubPRClient) git(ctx context.Context, args ...string) (string, error
 
 // headOf returns ref's commit, false if it does not exist.
 func (c *githubPRClient) headOf(ctx context.Context, ref string) (string, bool, error) {
-	out, err := c.runIn(ctx, "git", "rev-parse", "--verify", "--quiet", ref)
+	out, err := c.runIn(ctx, "rev-parse", "--verify", "--quiet", ref)
 	if err != nil {
 		var exit *exec.ExitError
 
@@ -159,7 +160,7 @@ func (c *githubPRClient) currentBranch(ctx context.Context) string {
 // PrepareBranch creates the run's branch or reuses it only when its head is
 // exactly the commit this run recorded (recordedCommit). A branch without a
 // recorded commit, or with any other head, is refused.
-func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recordedCommit string) error {
+func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recordedCommit, runBase string) error {
 	localHead, localExists, err := c.headOf(ctx, "refs/heads/"+branch)
 	if err != nil {
 		return err
@@ -174,8 +175,24 @@ func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recor
 	}
 
 	if !localExists && remoteHead == "" {
-		if _, err := c.git(ctx, "switch", "-c", branch); err != nil {
-			return fmt.Errorf("creating branch %s: %w", branch, err)
+		if recordedCommit == "" {
+			if _, err := c.git(ctx, "switch", "-c", branch); err != nil {
+				return fmt.Errorf("creating branch %s: %w", branch, err)
+			}
+
+			return nil
+		}
+
+		if out, err := c.runIn(ctx, "cat-file", "-e", recordedCommit+"^{commit}"); err != nil {
+			return fmt.Errorf("recorded commit %s does not exist locally; refusing to recreate %s: %w: %s", recordedCommit, branch, err, strings.TrimSpace(string(out)))
+		}
+
+		if runBase == "" || recordedCommit == runBase || !c.isAncestor(ctx, runBase, recordedCommit) {
+			return fmt.Errorf("recorded commit %s is not a child of the run's base %s; refusing to recreate %s", recordedCommit, runBase, branch)
+		}
+
+		if _, err := c.git(ctx, "switch", "-c", branch, recordedCommit); err != nil {
+			return fmt.Errorf("recreating branch %s at recorded commit %s: %w", branch, recordedCommit, err)
 		}
 
 		return nil
@@ -210,6 +227,12 @@ func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recor
 	}
 }
 
+func (c *githubPRClient) isAncestor(ctx context.Context, ancestor, descendant string) bool {
+	_, err := c.git(ctx, "merge-base", "--is-ancestor", ancestor, descendant)
+
+	return err == nil
+}
+
 func (c *githubPRClient) switchTo(ctx context.Context, branch string) error {
 	if c.currentBranch(ctx) == branch {
 		return nil
@@ -223,7 +246,7 @@ func (c *githubPRClient) switchTo(ctx context.Context, branch string) error {
 }
 
 func (c *githubPRClient) ChangedFiles(ctx context.Context) ([]string, error) {
-	out, err := c.runIn(ctx, "git", "status", "--porcelain", "-z", "-uall")
+	out, err := c.runIn(ctx, "status", "--porcelain", "-z", "-uall")
 	if err != nil {
 		return nil, fmt.Errorf("git status: %w: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -419,14 +442,10 @@ func (g *ghCLI) UpdateDraft(ctx context.Context, status *prStatus, pr draftPR) e
 // CheckPrivate runs .github/scripts/private-check.py over the tree and over
 // title, body and commit message using the same script, aborting before any
 // push and printing the findings locally.
-func (c *githubPRClient) CheckPrivate(ctx context.Context, title, body, message string) error {
+func (c *githubPRClient) CheckPrivate(ctx context.Context, treeFiles []string, title, body, message string) error {
 	script := filepath.Join(c.dir, ".github", "scripts", "private-check.py")
 	if _, err := os.Stat(script); err != nil {
 		return fmt.Errorf("private check script: %w", err)
-	}
-
-	if out, err := runCmdEnv(ctx, c.dir, nil, "python3", script); err != nil {
-		return privateCheckFailed(out, err, nil)
 	}
 
 	indexRel, err := c.git(ctx, "rev-parse", "--git-path", "index")
@@ -510,8 +529,11 @@ func (c *githubPRClient) CheckPrivate(ctx context.Context, title, body, message 
 
 	env := []string{"GIT_INDEX_FILE=" + tmpIndex}
 
-	if out, err := runCmdEnv(ctx, c.dir, env, "git", append([]string{"add", "-f", "--"}, files...)...); err != nil {
-		return fmt.Errorf("staging guard text: %w: %s", err, strings.TrimSpace(string(out)))
+	all := append(slices.Clone(treeFiles), files...)
+	if len(all) > 0 {
+		if out, err := runCmdEnv(ctx, c.dir, env, "git", append([]string{"add", "-A", "-f", "--"}, all...)...); err != nil {
+			return fmt.Errorf("staging guard files: %w: %s", err, strings.TrimSpace(string(out)))
+		}
 	}
 
 	if out, err := runCmdEnv(ctx, c.dir, env, "python3", script); err != nil {
@@ -600,7 +622,7 @@ func (r *refreshRun) openPR(ctx context.Context, cfg config, outcomes []*outcome
 		return fmt.Errorf("resolving origin/main: %w", err)
 	}
 
-	if err := cfg.prClient.PrepareBranch(ctx, branch, r.PRCommit); err != nil {
+	if err := cfg.prClient.PrepareBranch(ctx, branch, r.PRCommit, r.PRBase); err != nil {
 		return err
 	}
 
@@ -618,6 +640,10 @@ func (r *refreshRun) openPR(ctx context.Context, cfg config, outcomes []*outcome
 
 	files := filterRunFiles(changed, r.allowedRunFiles(outcomes))
 
+	if err := cfg.prClient.CheckPrivate(ctx, files, title, body, title); err != nil {
+		return fmt.Errorf("private check aborted before commit: %w", err)
+	}
+
 	if len(files) > 0 || r.PRCommit == "" {
 		sha, err := cfg.prClient.Commit(ctx, files, title)
 		if err != nil {
@@ -631,7 +657,7 @@ func (r *refreshRun) openPR(ctx context.Context, cfg config, outcomes []*outcome
 		}
 	}
 
-	if err := cfg.prClient.CheckPrivate(ctx, title, body, title); err != nil {
+	if err := cfg.prClient.CheckPrivate(ctx, files, title, body, title); err != nil {
 		return fmt.Errorf("private check aborted before push: %w", err)
 	}
 

@@ -248,3 +248,74 @@ func TestPRBodyNotObtainedWithoutProof(t *testing.T) {
 		t.Errorf("evidence/body claimed a diff that was not produced:\n%s", body)
 	}
 }
+
+// Capture failures map to the fixed safe categories, and generator
+// failures name the generator and a safe rule name only.
+func TestFailureCategories(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{errors.New("lost the refresh lock on the Windows PC"), failCaptureLockLost},
+		{errors.New("ssh: connect to host: Connection refused"), failCaptureMachineUnreachable},
+		{errors.New("browser did not start"), failCaptureBrowserNotStarted},
+		{errors.New("captures in staging refused: no capture of page"), failCaptureScenarioIncomplete},
+		{errors.New("browser updated during the run; capture again"), failCaptureVersionDrift},
+		{errors.New("something unexpected"), failOther},
+	} {
+		if got := classifyCaptureError(tc.err, nil); got != tc.want {
+			t.Errorf("classifyCaptureError(%v) = %q; want %q", tc.err, got, tc.want)
+		}
+	}
+
+	for _, tc := range []struct {
+		raw  string
+		want string
+	}{
+		{`gap rule "tls.foo" matched too few`, "tls.foo"},
+		{`pin: "kinds.foo": "why",`, "kinds.foo"},
+		{`bad name with spaces "no rule"`, ""},
+	} {
+		if got := generatorRuleName(tc.raw); got != tc.want {
+			t.Errorf("generatorRuleName(%q) = %q; want %q", tc.raw, got, tc.want)
+		}
+	}
+
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+	o := &outcome{
+		p: &plan{
+			Target:    "chrome",
+			Browser:   "chrome",
+			Platform:  platformMacOS,
+			Name:      "chrome-157-macos",
+			Previous:  "chrome-156-macos",
+			Installed: "157.0.8103.39",
+		},
+		rep: &report{plan: &plan{Name: "chrome-157-macos"}},
+		failures: []failure{
+			{category: failGenerator, generator: "hellogen", rule: "tls.foo"},
+			{category: failTests, tests: []string{"TestHTTP3", "bad name"}},
+			{category: failRealcheck, counts: realcheckCounts{ComparedEndpoints: 2, Fields: 4, Same: 3, Differ: 1}},
+		},
+	}
+
+	_, body := r.prContent([]*outcome{o})
+	for _, want := range []string{
+		"category `generator`",
+		"Generator: `hellogen`",
+		"Rule: `tls.foo`",
+		"category `tests`",
+		"Failing tests: TestHTTP3",
+		"category `realcheck`",
+		"Realcheck counts: 2 endpoints, 4 fields",
+		"refresh.log in the run's staging directory `stamp`",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("PR body lacks %q:\n%s", want, body)
+		}
+	}
+
+	if strings.Contains(body, "bad name") {
+		t.Errorf("unsafe test name entered PR body:\n%s", body)
+	}
+}

@@ -546,17 +546,27 @@ unless the worktree is clean, `HEAD` equals current `origin/main`, and
 reuses when its head is the commit this run recorded, its own
 `refresh/<stamp>` branch, commits only the files the run wrote, pushes
 without force, and opens a DRAFT pull request or updates the run's
-existing draft; it never merges it or marks it ready. A branch without a
-recorded commit or with another head, and a PR that is no longer a draft,
-merged or closed, is refused. Before pushing, `.github/scripts/private-check.py`
-checks the tree, title, body and commit message; a hit aborts before any
-push. Committed text is built only from typed facts: browser, version,
-target, step, scenario names and sample counts, durations, strict test
-names, profile field paths with old and new values, and realcheck counts.
-Raw errors, command and test or realcheck output stay on the local
-terminal and in staging logs; committed text names only the failed step
-and target and says the output is in the run's local log. If a generator
-refuses or tests fail, it still opens the draft with a title prefixed
+existing draft; it never merges it or marks it ready. A branch whose head
+is not the run's recorded commit, or which has no recorded commit, is
+refused; if the recorded commit's branch disappeared, it is recreated at
+that commit when the commit exists locally and descends from the run's
+base, otherwise refused. A PR that is no longer a draft, merged or closed
+is refused. `.github/scripts/private-check.py` checks the tree, title, body
+and commit message before committing and again before pushing; a hit
+leaves no commit and aborts before any push. Committed text is built only
+from typed facts: browser, version, target, step, scenario names and
+sample counts, durations, strict test names, profile field paths with old
+and new values, and realcheck counts. Failures use fixed categories (for
+capture: lock lost, machine unreachable, browser did not start, scenario
+incomplete, version drift; generator names the generator and a safe rule
+name; tests list safe test names; realcheck gives counts; otherwise
+other), and the PR points to refresh.log in the run's staging directory by
+stamp. Raw errors, command and test or realcheck output stay on the local
+terminal and in staging logs. The typed report is the only committed one
+and names report-local.md in the run's staging directory, where the full
+detail (commands, output paths, excerpts, driver columns and raw
+verification) is written and never committed. If a generator refuses or
+tests fail, it still opens the draft with a title prefixed
 `needs a look:`; a profile the generators refused is never committed, and
 the body says what is missing. It also drafts the
 `profiles/evidence/profiles.md` notes from facts in the run, claiming

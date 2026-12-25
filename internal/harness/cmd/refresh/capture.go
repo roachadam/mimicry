@@ -102,6 +102,7 @@ func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
 	for _, p := range plans {
 		p.CaptureErr = ""
 		p.CaptureNoRetry = false
+		p.CaptureCategory = ""
 		p.Finished = time.Time{}
 		p.CaptureAttempt++
 	}
@@ -126,6 +127,7 @@ func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
 
 							p.CaptureErr = err.Error()
 							p.Finished = time.Time{}
+							p.CaptureCategory = classifyCaptureError(err, r)
 
 							var nr *noRetryError
 
@@ -156,6 +158,47 @@ func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
 	}
 
 	return nil
+}
+
+// Capture failure categories: fixed strings safe for committed text.
+const (
+	failCaptureLockLost           = "capture: lock lost"
+	failCaptureMachineUnreachable = "capture: machine unreachable"
+	failCaptureBrowserNotStarted  = "capture: browser did not start"
+	failCaptureScenarioIncomplete = "capture: scenario incomplete"
+	failCaptureVersionDrift       = "capture: version drift"
+	failGenerator                 = "generator"
+	failTests                     = "tests"
+	failRealcheck                 = "realcheck"
+	failOther                     = "other"
+)
+
+// classifyCaptureError maps a raw capture error to a fixed safe category.
+func classifyCaptureError(err error, r *refreshRun) string {
+	if r != nil && r.lockError() != nil {
+		return failCaptureLockLost
+	}
+
+	if err == nil {
+		return failOther
+	}
+
+	msg := strings.ToLower(err.Error())
+
+	switch {
+	case strings.Contains(msg, "refresh lock"), strings.Contains(msg, "lock lost"), strings.Contains(msg, "another refresh"):
+		return failCaptureLockLost
+	case strings.Contains(msg, "updated during the run"), strings.Contains(msg, "version changed"), strings.Contains(msg, "refusing to mix browser builds"):
+		return failCaptureVersionDrift
+	case strings.Contains(msg, "ssh:"), strings.Contains(msg, "connection refused"), strings.Contains(msg, "connection reset"), strings.Contains(msg, "no route to host"), strings.Contains(msg, "network is unreachable"), strings.Contains(msg, "i/o timeout"), strings.Contains(msg, "operation timed out"), strings.Contains(msg, "temporary failure in name resolution"), strings.Contains(msg, "permission denied (publickey)"), strings.Contains(msg, "exit status 255"):
+		return failCaptureMachineUnreachable
+	case strings.Contains(msg, "browser did not start"), strings.Contains(msg, "failed to start"), strings.Contains(msg, "failed to launch"), strings.Contains(msg, "cannot launch"), strings.Contains(msg, "browser exited"):
+		return failCaptureBrowserNotStarted
+	case strings.Contains(msg, "capture summary"), strings.Contains(msg, "captures in"), strings.Contains(msg, "refused"), strings.Contains(msg, "no request"), strings.Contains(msg, "captured no files"), strings.Contains(msg, "missing its file"), strings.Contains(msg, "no capture of"), strings.Contains(msg, "incomplete"), strings.Contains(msg, "scenario"), strings.Contains(msg, "exit status 1"):
+		return failCaptureScenarioIncomplete
+	default:
+		return failOther
+	}
 }
 
 // noRetryError marks a capture failure retrying cannot fix.

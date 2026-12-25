@@ -253,6 +253,8 @@ type plan struct {
 	// CaptureNoRetry marks a capture failure that retrying cannot fix (a
 	// preflight problem or a browser version drift).
 	CaptureNoRetry bool `json:"captureNoRetry,omitempty"`
+	// CaptureCategory is the safe failure category for CaptureErr.
+	CaptureCategory string `json:"captureCategory,omitempty"`
 	// CaptureAttempt counts this target's capture attempts, so each attempt
 	// has its own output and summary paths.
 	CaptureAttempt int `json:"captureAttempt,omitempty"`

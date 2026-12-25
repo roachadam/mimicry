@@ -604,7 +604,14 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		}
 		if p.CaptureErr != "" {
 			o.capture = true
-			o.fail("capture", errors.New(p.CaptureErr))
+
+			category := p.CaptureCategory
+
+			if category == "" {
+				category = classifyCaptureError(errors.New(p.CaptureErr), r)
+			}
+
+			o.fail(category, errors.New(p.CaptureErr))
 		}
 
 		outcomes[i] = o
@@ -622,13 +629,12 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		wg.Go(func() {
 			d, err := r.derive(ctx, o.p, o.rep)
 			if err != nil {
-				step := "derive"
-
 				if refusal, ok := errors.AsType[*generatorRefusalError](err); ok {
-					step = "generator " + refusal.generator
+					o.failGenerator(refusal.generator, err)
+				} else {
+					o.fail(failOther, err)
 				}
 
-				o.fail(step, err)
 				log.Printf("%s: %v", o.p.Target, err)
 
 				return
@@ -664,7 +670,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
 				}
 
-				o.fail("install", err)
+				o.fail(failOther, err)
 				log.Printf("%s: %v", o.p.Target, err)
 
 				continue
@@ -680,7 +686,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 				}
 
 				for _, o := range installed {
-					o.fail("generate profiles", err)
+					o.fail(failOther, err)
 					log.Printf("%s: %v", o.p.Target, err)
 				}
 
@@ -711,7 +717,7 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 
 		path, err := o.rep.write()
 		if err != nil {
-			o.fail("report", err)
+			o.fail(failOther, err)
 			log.Printf("%s: %v", o.p.Target, err)
 
 			continue
@@ -721,12 +727,61 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 		log.Printf("%s: report in %s", o.p.Target, path)
 	}
 
+	r.writeRefreshLog(outcomes)
+
 	var prErr error
 	if !cfg.deriveOnly && !cfg.captureOnly {
 		prErr = r.openPR(ctx, cfg, outcomes)
 	}
 
 	return errors.Join(prErr, r.summary(outcomes))
+}
+
+// writeRefreshLog keeps the raw failure and verification detail in the
+// staging directory's refresh.log, never committed.
+func (r *refreshRun) writeRefreshLog(outcomes []*outcome) {
+	if r.Dir == "" {
+		return
+	}
+
+	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
+		return
+	}
+
+	path := filepath.Join(r.Dir, "refresh.log")
+
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+
+	defer func() {
+		_ = f.Close()
+	}()
+
+	for _, o := range outcomes {
+		_, _ = fmt.Fprintf(f, "== %s (%s) ==\n", o.p.Target, o.p.Name)
+
+		for _, err := range o.errs {
+			_, _ = fmt.Fprintf(f, "error: %v\n", err)
+		}
+
+		for _, res := range []*result{o.rep.tests, o.rep.realcheck} {
+			if res == nil {
+				continue
+			}
+
+			_, _ = fmt.Fprintf(f, "command: %s\noutput: %s\n", res.command, res.output)
+
+			if res.err != nil {
+				_, _ = fmt.Fprintf(f, "result: %v\n", res.err)
+			}
+
+			if res.summary != "" {
+				_, _ = fmt.Fprintf(f, "%s\n", res.summary)
+			}
+		}
+	}
 }
 
 // outcome is one target's progress through finish.
@@ -740,25 +795,46 @@ type outcome struct {
 	// capture set and is not derived, installed or tested.
 	capture bool
 	errs    []error
-	// failures are the typed step failures safe for committed text.
+	// failures are the typed failures safe for committed text.
 	failures []failure
 }
 
-// failure is one step's failure: the step and any safe test names.
+// failure is one step's typed failure safe for committed text.
 type failure struct {
-	step  string
-	tests []string
+	category  string
+	generator string
+	rule      string
+	tests     []string
+	counts    realcheckCounts
 }
 
-func (o *outcome) fail(step string, err error) {
-	o.failWith(step, nil, err)
+func (o *outcome) fail(category string, err error) {
+	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{category: category})
 }
 
-func (o *outcome) failWith(step string, tests []string, err error) {
+func (o *outcome) failGenerator(generator string, err error) {
 	o.errs = append(o.errs, err)
 	o.failures = append(o.failures, failure{
-		step:  step,
-		tests: safeNames(tests),
+		category:  failGenerator,
+		generator: generator,
+		rule:      generatorRuleName(err.Error()),
+	})
+}
+
+func (o *outcome) failTests(tests []string, err error) {
+	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{
+		category: failTests,
+		tests:    safeNames(tests),
+	})
+}
+
+func (o *outcome) failRealcheck(counts realcheckCounts, err error) {
+	o.errs = append(o.errs, err)
+	o.failures = append(o.failures, failure{
+		category: failRealcheck,
+		counts:   counts,
 	})
 }
 
@@ -838,7 +914,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 
 				if err := realcheckBin(m); err != nil {
 					o.rep.realcheck = &result{err: err}
-					o.fail("realcheck", fmt.Errorf("realcheck: %w", err))
+					o.failRealcheck(realcheckCounts{}, fmt.Errorf("realcheck: %w", err))
 					log.Printf("%s: realcheck: %v", o.p.Target, err)
 
 					return
@@ -851,7 +927,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 				l.Unlock()
 
 				if o.rep.realcheck.err != nil {
-					o.fail("realcheck", fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
+					o.failRealcheck(o.rep.realcheck.realcheck, fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
 					log.Printf("%s: realcheck failed: %v", o.p.Target, o.rep.realcheck.err)
 				}
 			}
@@ -871,7 +947,7 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 		}
 
 		if t.err != nil {
-			o.failWith("tests", t.failedTests, fmt.Errorf("tests failed: %w", t.err))
+			o.failTests(t.failedTests, fmt.Errorf("tests failed: %w", t.err))
 			log.Printf("%s: tests failed: %v", o.p.Target, t.err)
 		}
 	}

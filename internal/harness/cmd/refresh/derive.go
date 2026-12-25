@@ -10,12 +10,32 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/profile"
 )
+
+var generatorRulePatterns = []*regexp.Regexp{
+	regexp.MustCompile(`gap rule "([^"]+)"`),
+	regexp.MustCompile(`pin: "([^"]+)"`),
+	regexp.MustCompile(`pins "([^"]+)"`),
+	regexp.MustCompile(`rule "([^"]+)"`),
+}
+
+// generatorRuleName extracts a safe rule name from a generator's raw
+// refusal, or "" when it names none it can safely report.
+func generatorRuleName(raw string) string {
+	for _, re := range generatorRulePatterns {
+		if m := re.FindStringSubmatch(raw); len(m) > 1 && safeIdentifier.MatchString(m[1]) {
+			return m[1]
+		}
+	}
+
+	return ""
+}
 
 // generatorRefusalError is a generator refusing a sample; its name is fixed and
 // safe to put in committed text.
