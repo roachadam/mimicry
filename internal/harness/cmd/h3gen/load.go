@@ -10,17 +10,18 @@ import (
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
+	"github.com/roachadam/mimicry/internal/harness/internal/h3gap"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/profile"
 )
 
-// sampleGaps pin connections that differ from the rest of their browser's
-// for timing or state reasons. Keys are conn.at name plus profile field,
-// or an h3-discovery sample, host and "switch" for its switch rule or
-// "raceAfterGoAway" for its dial after the server's close, so a
-// pin applies to every inheriting profile; values say why.
-var sampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, not credentials
+// localSampleGaps pin connections that differ from the rest of their
+// browser's for timing or state reasons. Keys are conn.at name plus profile
+// field, or an h3-discovery sample, host and "switch" for its switch rule or
+// "raceAfterGoAway" for its dial after the server's close, so a pin applies
+// to every inheriting profile; values say why.
+var localSampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, not credentials
 	"firefox-158-macos.h3-broken.local-roots: sample 3, QUIC connection 4: loss.cachedRtt":      "Firefox's resumed attempt after the server's close first probed after 306 ms, the initial PTO, where the other two probed after 3 ms from their cached RTT; the same attempt also gave up later (loss.resumed): another path through necko/neqo, cause not captured",
 	"firefox-158-macos.h3-broken.local-roots: sample 3, QUIC connection 4: loss.resumed":        "Firefox closed this resumed attempt 9.2 s in, not 5.0 s; a TCP connection opened at 5.0 s as in the other samples but took a GOAWAY at once, and the held requests waited for the close (see loss.cachedRtt)",
 	"firefox-158-macos.h3-broken.local-roots: sample 2: keepAlive":                              "Firefox's keep-alive PING came 15.25 s after its idle timer restarted, 254 ms late (15.00–15.01 s in the other samples): a timer wake-up, not captured",
@@ -41,7 +42,6 @@ var sampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, not c
 	"safari-27-macos.h3-download: sample 2: credit":                                             "as sample 1: increments 62 B–2.10 MB, median 0.91 MB",
 	"safari-27-macos.h3-download: sample 3: credit":                                             "as sample 1: increments 63 B–2.10 MB, median 0.98 MB",
 	"chrome-157-ios.h3-broken: sample 2: keepAlive":                                             "the server stopped answering before the 7.5 s PING, so the first PING this check counts came 4069 ms after the last datagram received; the PINGs' cadence is about 2000 ms in all three samples (5.5, 7.6, 9.5, 11.5, 13.5 s), and samples 1 and 3 give 2014 and 2016 ms",
-	"firefox-159-ios.h3-page: sample 1, QUIC connection 1: datagram 3: Initial in 1038 bytes":   "the iPhone's Initial probe, as in a blackholed attempt (iosProbes): the server's Initial left 1.8 ms after the client's pair (the server's clock) but reached Firefox on Wi-Fi too late, so 35 ms in it resent its ClientHello as a 1038-byte unpadded datagram and a 1200-byte one (packet numbers 2 and 3), then acknowledged; samples 2 and 3 and every other Initial are 1200 bytes",
 	"firefox-159-ios.h3-broken: sample 3: before its attempt closed2.cs":                        "closed2.cs reached the server on TCP 1 ms before the QUIC attempt it started, so it measures no wait for QUIC (h3gen would read background mode from it); the other 11 first requests after a GOAWAY or the server's close waited 52-146 ms for QUIC, as the copied race rule says (Chrome on the iPhone: the same, with TCP dialled first once)",
 	// Linux, captured in WSL2 on the Windows PC (2026-11-05).
 	"firefox-158-linux.h3-discovery.local-roots: sample 1, QUIC connection 1: streamsWithFinished":      "the control streams left in the Finished's datagram on this connection, in a later one on the 11 others of the three samples: timing",
@@ -116,6 +116,15 @@ var sampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, not c
 	// Brave 159 on Windows (2026-12-22, Brave 1.101.68, gpudesktop).
 	// Chrome 159 on Windows (2026-12-22, 159.0.8154.113, gpudesktop).
 }
+
+// sampleGaps are localSampleGaps plus the exact pins shared with the e2e
+// tests.
+var sampleGaps = func() map[string]string {
+	gaps := maps.Clone(localSampleGaps)
+	maps.Copy(gaps, h3gap.H3GenPins())
+
+	return gaps
+}()
 
 // conn is one captured QUIC connection.
 type conn struct {
