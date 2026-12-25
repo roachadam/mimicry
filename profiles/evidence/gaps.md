@@ -253,7 +253,7 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     3 of 3 on macOS, Windows and Linux).
   - **Detection**: Low.
   - **To close**: Captures to find the cause
-    ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_test.go)).
+    ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_gaps_test.go)).
 - **Brave on Linux's early second connection**
   - **Browsers**: Brave on Linux.
   - **What differs**: In 1 of 3 `h3-broken` samples Brave opened a second, resumed TCP connection to
@@ -352,7 +352,7 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **Browsers**: Firefox.
   - **What differs**: It opens and drops a TCP connection on most 425 retries.
   - **Detection**: Low.
-  - **To close**: More samples ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_test.go)).
+  - **To close**: More samples ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_gaps_test.go)).
 - **When Firefox's held request leaves**
   - **Browsers**: Firefox.
   - **What differs**: With its Finished in 31 of 35, after it in 4; mimicry always with it.
@@ -363,7 +363,7 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **What differs**: Not in its kinds captures, so refused (`ErrNotMeasured`).
   - **Detection**: Low.
   - **To close**: An OPTIONS fetch on the kinds page
-    ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_test.go)).
+    ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_gaps_test.go)).
 - **Safari on iOS's beacon over HTTP/3**
   - **Browsers**: Safari 27 on iOS.
   - **What differs**: The iPhone sent `h3-page`'s beacon on a QUIC connection of its own beside the
@@ -689,7 +689,7 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     burst's two waiting streams in one packet behind 13); with the requests 5 ms apart mimicry sends
     Firefox's (tried 2026-11-02); whether the spacing is the page's script or Firefox's network code
     is not measured.
-  - **Detection**: Low ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_test.go)).
+  - **Detection**: Low ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_gaps_test.go)).
   - **To close**: None stated.
 - **How often Chrome's frame after a raise's first stream comes**
   - **Browsers**: Chrome, Edge, Brave.
