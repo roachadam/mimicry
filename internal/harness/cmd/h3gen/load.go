@@ -111,7 +111,7 @@ var localSampleGaps = map[string]string{ //nolint:gosec // pinned capture gaps, 
 	// Chrome 159 on macOS (2026-12-12, 159.0.8154.59, fetched from Google).
 	// Edge 159 on macOS (2026-12-12, 159.0.4402.55, fetched from Microsoft).
 	// Brave 159 on macOS (2026-12-12, Brave 1.101.63, fetched from GitHub).
-	// Chrome 159 on Linux (2026-12-22, 159.0.8154.112, Ubuntu 24.04 container on the agents box).
+	// Chrome 159 on Linux (2026-12-22, 159.0.8154.112, Ubuntu 24.04 container on a Linux machine).
 	// Edge 159 on Windows (2026-12-22, 159.0.4402.78, the Windows PC).
 	// Brave 159 on Windows (2026-12-22, Brave 1.101.68, the Windows PC).
 	// Chrome 159 on Windows (2026-12-22, 159.0.8154.113, the Windows PC).
