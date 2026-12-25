@@ -1,0 +1,31 @@
+# The Node and Python SDKs' macOS test jobs, nightly and by hand. Apart from
+# ci.yml because GitHub's macOS arm64 runners often never pick a job up: it
+# is cancelled after 15 minutes with no step run, which was 15 of the 22
+# failed or cancelled jobs in main's last 60 runs to 2026-12-24. A cancelled run here means no runner
+# came; a failed one, a test failed. A release runs the same jobs in its
+# gate (ci.yml with full: true).
+name: macOS
+
+on:
+  schedule:
+    - cron: '47 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+
+jobs:
+  node:
+    name: node
+    uses: ./.github/workflows/node.yml
+    with:
+      scope: macos
+
+  python:
+    name: python
+    uses: ./.github/workflows/python.yml
+    with:
+      scope: macos

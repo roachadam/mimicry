@@ -24,7 +24,7 @@ How the checks on pull requests, main and releases are run, and how to reproduce
 3. Its tests on Linux with the oldest and newest supported Python (3.11 with the oldest allowed protobuf, 3.15), and on macOS and Windows with the newest. Also ruff and mypy, `TestPythonSDKMatchesGo*` in the harness, and its wheels built.
 
 - **Why only the newest on macOS and Windows:** the version floor is a language and API question, the same on every OS; the platform code (the core binary, its pipes) does not vary by Python or Node version. Fewer macOS jobs also means fewer runs lost to GitHub's macOS arm64 runner capacity.
-- **macOS off pull requests:** the macOS SDK jobs run on pushes to main, nightly, by hand and in release gates, not on pull requests. GitHub's macOS arm64 runners often never pick a job up ("not acquired by Runner"), which failed `ci-ok` with no test run; the SDK's macOS path is the POSIX one Linux tests.
+- **macOS on its own:** the macOS SDK jobs run nightly and by hand in `.github/workflows/macos.yml`, and in release gates, not on pull requests or pushes. GitHub's macOS arm64 runners often never pick a job up: it is cancelled after 15 minutes with no step run, which failed `ci-ok` on main with no test run. A cancelled `macOS` run means no runner came; a failed one, a test failed. The SDK's macOS path is the POSIX one Linux tests.
 - **Releases:** pushing a `v*` tag runs `.github/workflows/release.yml` ([Releasing](releasing.md)).
   - It runs `:test-full`, builds and attests the SDKs' wheels and npm packages, and opens a draft GitHub Release.
   - It waits for the maintainer to approve publishing them.
@@ -61,8 +61,6 @@ It then plans the commit's changed paths as a pull request's, and runs what a fu
 | The pull request ran | The push adds |
 |---|---|
 | The harness's tiers | The `main` tier, and `protocol` and `gen` if the pull request left them out: 4 shards for main, 2 more for protocol, 1 more for gen |
-| `test-node`, every job | Its macOS test job |
-| `test-python`, every job | Its macOS test job |
 | `lint`, `test-root`, `vuln`, `zizmor`, the SDKs' Linux and Windows jobs, pack, wheels | Nothing: they passed on this tree |
 
 - **Anything else runs every job and tier:** a direct push, a merge that bypassed the ruleset, a pull request whose `ci-ok` never passed, an API error. The `changes` job's log says which.

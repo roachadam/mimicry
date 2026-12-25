@@ -5,8 +5,10 @@
 # (.github/harness-shards.txt: core always; protocol and gen when it touches
 # their paths). A push to main that merged such a pull request adds what
 # pull requests leave out: the main tier (the timing-heavy HTTP/3 edge and
-# QUIC interop tests: their regressions show after the merge), the tiers
-# that pull request left out, and the SDKs' macOS jobs. The nightly run, a
+# QUIC interop tests: their regressions show after the merge) and the tiers
+# that pull request left out. The SDKs' macOS jobs run in macos.yml and
+# before a release, so a macOS runner that never comes fails no run here.
+# The nightly run, a
 # run by hand and any other push run every job and tier. release.yml calls
 # it with full: true before a release (every tier, every profile). ci-ok is
 # the one check to require: it passes when every planned job passed and
@@ -261,6 +263,7 @@ jobs:
     uses: ./.github/workflows/node.yml
     with:
       scope: ${{ needs.changes.outputs.node }}
+      macos: ${{ inputs.full || false }}
 
   # The Python SDK's tests (Linux, macOS, Windows), lint, the harness's
   # comparison of its requests with the Go client's, and its wheels
@@ -273,6 +276,7 @@ jobs:
     uses: ./.github/workflows/python.yml
     with:
       scope: ${{ needs.changes.outputs.python }}
+      macos: ${{ inputs.full || false }}
 
   # The check branch protection requires. It passes when changes succeeded,
   # every job it planned succeeded, and every other job was skipped.

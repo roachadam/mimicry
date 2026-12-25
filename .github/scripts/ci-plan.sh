@@ -13,7 +13,7 @@
 #                           on stdin: what a full run of those paths' owners
 #                           adds to the pull request's run, which planned
 #                           the same paths (the main tier, the tiers the
-#                           pull request left out, the SDKs' macOS jobs)
+#                           pull request left out)
 #
 # It prints key=value lines for $GITHUB_OUTPUT, and on stderr the owner of
 # each changed path, so a job's absence can be traced to a rule.
@@ -22,8 +22,8 @@
 #           these succeed and the others are skipped)
 #   tiers   the harness tiers (.github/harness-shards.txt), comma-separated
 #   shards  JSON array 1..N, the harness shards
-#   node    the Node SDK's jobs (node.yml): all, harness, macos or none
-#   python  the Python SDK's jobs (python.yml): all, harness, macos or none
+#   node    the Node SDK's jobs (node.yml): all, harness or none
+#   python  the Python SDK's jobs (python.yml): all, harness or none
 #
 # A pull request runs what its changed paths can affect, by owner:
 #
@@ -165,13 +165,11 @@ if $harness; then
 	esac
 fi
 
-# A push adds no lint, test-root, vuln or zizmor (the pull request ran
-# them on this tree), and of the SDKs only the macOS jobs pull requests
-# leave out.
+# A push adds no lint, test-root, vuln, zizmor or SDK job: the pull request
+# ran them on this tree.
 if [ "$mode" = push ]; then
 	lint=false root=false vuln=false zizmor=false
-	if [ "$node" = all ]; then node=macos; else node=none; fi
-	if [ "$python" = all ]; then python=macos; else python=none; fi
+	node=none python=none
 fi
 
 jobs=()
