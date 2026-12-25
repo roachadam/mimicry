@@ -135,21 +135,24 @@ connections' own. A plan is a snapshot: cookies a response sets, a
 connection opened or closed, a navigation, or a preflight answer cached
 between `Plan` and `RoundTrip` change what goes out.
 
-## Amendment 2026-12-25: farbled values settled by a plan
+## Amendment 2026-12-25: farbled values in a plan
 
 Issues #206 and #207. `Plan` promised no Transport state change, but
-`languageQ` and `networkHint` already fixed a Brave origin's Accept-Language
-q and a host's network hint values on first use, and `Plan` takes the same
-path as `RoundTrip`. Drawing without keeping the value would make the plan
-show a q or hint value that the request then sends differently, breaking
-decision 0034's property that the plan matches the wire; the farbling test
-(`checkPlannedQ`) and the page plans rely on the preview showing what goes
-out. So the decision stands that a first plan settles those values, and
-`Transport.Plan` now says so: it changes none of the jar, last navigation,
-preflight cache, pools, tickets or HTTP/3 state, but it fixes an origin's
-q and a host's network hints as the request would.
+`networkHint` fixed a host's network hint values on first use, and `Plan`
+takes the same path as `RoundTrip`. Drawing without keeping the value would
+make the plan show rtt or downlink values that the request then sends
+differently, breaking decision 0034's property that the plan matches the
+wire. A first plan therefore still settles a host's network client hint
+values (its first-use RTT estimate and downlink), and `Transport.Plan` says
+so; it changes none of the jar, last navigation, preflight cache, pools,
+tickets or HTTP/3 state, and it reads the default client hint store without
+changing its eviction order.
 
-## Revisit when
+Brave's Accept-Language q is no longer state at all: it comes from
+`maphash` of the page origin under the Transport's seed, constant for the
+Transport and origin without a map, so Plan has no q caveat.
+
+## Revisit when## Revisit when
 
 - Callers want the plan of every request as it is sent (a
   `Config.OnRequest` hook), not only on demand.

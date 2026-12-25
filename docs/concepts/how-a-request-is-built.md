@@ -265,11 +265,11 @@ It returns the error `RoundTrip` would return before sending, but never a
 response that sets cookies, or a navigation in between, changes what goes
 out.
 
-A first plan settles the values a profile farbles once per origin or host:
-Brave's Accept-Language q and network client hints. The plan shows the
-value the next request sends because it fixes that value; a plan that drew
-without keeping it would show a different value from the wire. See
-`ExampleTransport_Plan` for a full example.
+A first plan settles a host's network client hints, so the plan shows the
+value the next request sends; Brave's Accept-Language q comes from the
+Transport's maphash seed and page origin, so a plan changes nothing for it.
+Reading the default client hint store for a plan does not change its
+eviction order. See `ExampleTransport_Plan` for a full example.
 
 ## 6. Seeing what was sent
 

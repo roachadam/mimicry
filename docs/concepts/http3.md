@@ -55,7 +55,9 @@ By default, each Transport keeps the `Alt-Svc` entries it learns to itself.
 To share them, give several Transports the same `AltSvcCache` through
 `Config.AltSvc`. They then share entries the way a browser's tabs do.
 `WriteJSON` and `ReadJSON` save and load the cache, as browsers keep it
-across restarts.
+across restarts. The cache keeps at most 4,096 origins: expired entries go
+first, then the least recently used; each Transport's per-origin HTTP/3
+state is bounded the same way.
 
 A Transport that finds a site in the cache acts as if it had learned the
 entry itself:

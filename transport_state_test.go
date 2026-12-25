@@ -195,10 +195,10 @@ func planHeader(t *testing.T, p *Plan, name string) string {
 	return ""
 }
 
-// Plan settles the farbled values a first request would draw, so the plan
-// shows what the next request sends (issue #206, decision 0034's amendment):
-// Brave's per-origin Accept-Language q and a host's network client hints are
-// fixed by the first plan and kept for the next plan and the wire.
+// Plan is consistent and settles a host's network client hints the way the
+// request would (issue #206, decision 0034's amendment): Brave's
+// Accept-Language q is constant per origin from the Transport's hash seed,
+// and a host's network hints are fixed by the first plan.
 func TestPlanSettlesFarbledValues(t *testing.T) {
 	t.Run("accept-language q", func(t *testing.T) {
 		tr, err := NewTransport(Config{

@@ -35,6 +35,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"io"
 	"net"
 	"net/http"
@@ -393,12 +394,13 @@ type Transport struct {
 	// the rtt client hint's estimate. Its own allocation: the engine
 	// writes it without referring to t.
 	connectRTT *atomic.Int64
+	// seed fixes this Transport's farbled Accept-Language q values and
+	// network hint noise: maphash of the origin or host, constant for the
+	// Transport's life and needing no map (languageQ, networkHint).
+	seed maphash.Seed
 	// netHints holds each noiseKey's network hint values (netHints), bounded
 	// to maxBoundedOrigins entries.
-	netHints boundedMap[noiseKey, netHints]
-	// languageQs holds the q value each top-level page origin's farbled
-	// Accept-Language took (languageQ), bounded to maxBoundedOrigins entries.
-	languageQs boundedMap[string, string]
+	netHints netHintStore
 }
 
 // specOf returns the checked, read-only Spec a profile.Profile holds, or
@@ -462,6 +464,7 @@ func NewTransport(cfg Config) (*Transport, error) {
 		raw:              cfg.DisableDecompression,
 		clock:            clockwork.NewRealClock(),
 		connectRTT:       new(atomic.Int64),
+		seed:             maphash.MakeSeed(),
 	}
 	if ch := p.ClientHints; ch != nil {
 		t.hintStore, t.machine = cfg.ClientHintStore, &ch.Machine
@@ -710,7 +713,7 @@ func (t *Transport) outgoing(req *http.Request, r Request, exact bool, u use) (*
 		return req, out{}, err
 	}
 
-	s, pf, err := t.prepare(req, r, exact)
+	s, pf, err := t.prepare(req, r, exact, u)
 	if err != nil {
 		return req, out{}, err
 	}
@@ -820,7 +823,7 @@ func (t *Transport) pageFor(target *url.URL) *url.URL {
 
 // prepare returns how to send req, made as r describes (or Exact), and
 // its CORS preflight when it needs one that no cached answer spares.
-func (t *Transport) prepare(req *http.Request, r Request, exact bool) (*sending, *preflightSend, error) {
+func (t *Transport) prepare(req *http.Request, r Request, exact bool, u use) (*sending, *preflightSend, error) {
 	if exact {
 		return exactSending(req, r.From, t.headers), nil, nil
 	}
@@ -840,7 +843,7 @@ func (t *Transport) prepare(req *http.Request, r Request, exact bool) (*sending,
 		from = t.pageFor(req.URL)
 	}
 
-	s, err := resolve(t.profile, req, r, from, t.headers, t.hintsFor(req, r, from), t.languageQ(topPage(req, r, from)))
+	s, err := resolve(t.profile, req, r, from, t.headers, t.hintsFor(req, r, from, u), t.languageQ(topPage(req, r, from)))
 	if err != nil {
 		return nil, nil, err
 	}

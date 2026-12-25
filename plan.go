@@ -117,11 +117,12 @@ type planner interface {
 // (As, With or Exact; a redirect hop with its Response); its body is never
 // read.
 //
-// A first plan settles the farbled values the profile draws once per
-// origin or host (Brave's Accept-Language q, network client hints) the
-// same way the request RoundTrip sends would. Keeping them is what lets
-// the plan show the value the next request sends; drawing without keeping
-// would show a different value from the one on the wire.
+// A first plan settles a host's network client hints (rtt and downlink)
+// the same way the request RoundTrip sends would, so the plan shows the
+// value the next request sends. Brave's Accept-Language q is maphash of the
+// page origin under the Transport's seed, constant without stored state.
+// Reading the default client hint store for a plan does not change its
+// eviction order.
 //
 // Plan returns the errors RoundTrip would return before sending
 // (ErrNotMeasured, ErrPlacement, ...); per-protocol errors go in Lines.

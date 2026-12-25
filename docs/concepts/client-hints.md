@@ -52,8 +52,10 @@ err = store.WriteJSON(f)
 ```
 
 `MemoryClientHintStore` saves and loads as JSON (`WriteJSON`, `ReadJSON`),
-like the cookie jar and `AltSvcCache`. Any type with the `ClientHintStore`
-methods works too.
+like the cookie jar and `AltSvcCache`. It keeps at most 4,096 origins: past
+that it forgets the least recently used, so a long-lived client stays
+bounded where a browser session under that count keeps every opt-in. Any
+type with the `ClientHintStore` methods works too.
 
 ## The machine
 

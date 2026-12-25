@@ -143,6 +143,12 @@ func TestCacheIsBounded(t *testing.T) {
 	for i := range maxEntries * 2 {
 		key := "https://www.site" + strconv.Itoa(i) + ".test:443"
 		c.Learn(key, "www.site"+strconv.Itoa(i)+".test", []string{`h3=":443"; ma=3600`})
+
+		if i%512 == 0 {
+			if port, ok := c.Get(keep); !ok || port != 443 {
+				t.Fatalf("in-use alternative = %d, %v; want it kept", port, ok)
+			}
+		}
 	}
 
 	c.mu.Lock()
@@ -175,12 +181,6 @@ func TestCacheSweepDropsExpired(t *testing.T) {
 	const fresh = "https://www.fresh.test:443"
 	c.Learn(fresh, "www.fresh.test", []string{`h3=":443"; ma=86400`})
 
-	// Fill to the cap again so a sweep runs: the expired entries go first.
-	for i := range maxEntries {
-		key := "https://www.new" + strconv.Itoa(i) + ".test:443"
-		c.Learn(key, "www.new"+strconv.Itoa(i)+".test", []string{`h3=":443"; ma=3600`})
-	}
-
 	c.mu.Lock()
 
 	n := len(c.alts)
@@ -192,8 +192,8 @@ func TestCacheSweepDropsExpired(t *testing.T) {
 		t.Error("an expired alternative survived the sweep")
 	}
 
-	if n > maxEntries {
-		t.Errorf("cache holds %d entries after sweeping expired ones, want at most %d", n, maxEntries)
+	if n != 1 {
+		t.Errorf("cache holds %d entries after sweeping expired ones, want 1", n)
 	}
 
 	if port, ok := c.Get(fresh); !ok || port != 443 {

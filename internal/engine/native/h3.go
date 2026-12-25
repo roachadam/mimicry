@@ -221,6 +221,9 @@ type origin struct {
 	// lastUse is the sequence number of the request that last reached the
 	// origin, ordering the bounded map's eviction (sweepOriginsLocked).
 	lastUse uint64
+	// watchers counts goroutines holding o across an unlock: watchHandshake
+	// and watchH3. An origin with a watcher is never evicted.
+	watchers int
 }
 
 // quicState is the engine's HTTP/3 state: per-origin history, their
@@ -239,8 +242,9 @@ type quicState struct {
 
 // maxOrigins bounds the origin states an engine keeps: a browser session
 // remembers them, so the cap is generous (~4096 origins, about 865 KB at the
-// measured 211 B each) and the oldest go once past it, stateless entries and
-// then broken marks last (decisions 0040 and 0074).
+// measured 211 B each). Stateless origins go first, then the least recently
+// used; origins in use or still holding state are kept (decisions 0040 and
+// 0074).
 const (
 	maxOrigins     = 4096
 	originLowWater = maxOrigins * 3 / 4
@@ -313,18 +317,31 @@ func (e *Engine) originState(r route) *origin {
 		q.originSweepAt = maxOrigins
 	}
 
-	if len(q.origins) >= q.originSweepAt {
-		e.sweepOriginsLocked()
+	if len(q.origins) > q.originSweepAt {
+		e.sweepOriginsLocked(r.key)
 	}
 
 	return o
 }
 
 // sweepOriginsLocked drops stateless origins first and then the least
-// recently used ones down to originLowWater, keeping origins with an open
-// connection or running attempt, and broken or client-certificate marks
-// until nothing else is left to drop. e.quic.mu must be held.
-func (e *Engine) sweepOriginsLocked() {
+// recently used ones down to originLowWater. It never drops keep (the origin
+// originState is returning), an origin with an open connection, running
+// attempt or running goroutine holding it (watchers), a pending revalidate or
+// together mark, a future reconnect, or a broken or client-certificate mark.
+// e.quic.mu must be held.
+//
+// Every goroutine that holds an *origin across an unlock:
+//   - runAttempt: o.attempt points to its attempt until the lock where it
+//     clears the attempt and sets o.last or ends; so o is protected.
+//   - watchHandshake: runs from that lock until it records its result under
+//     the lock; o.watchers counts it.
+//   - watchH3: runs for its connection's life; o.last holds the connection
+//     while open, and o.watchers covers the launch and the end after o.last
+//     is cleared.
+//   - OnToken (quic.DialConfig): held for the connection's life too, while
+//     o.attempt protects the dial and o.last the open connection.
+func (e *Engine) sweepOriginsLocked(keep string) {
 	q := e.quic
 	now := e.clock.Now()
 
@@ -336,17 +353,13 @@ func (e *Engine) sweepOriginsLocked() {
 
 	items := make([]item, 0, len(q.origins))
 	for key, o := range q.origins {
-		if o.last != nil || o.attempt != nil || now.Before(o.reconnect) {
-			// In use: never dropped.
+		if key == keep || o.protected(now) {
 			continue
 		}
 
 		rank := 1
-		switch {
-		case o.empty():
+		if o.empty() {
 			rank = 0
-		case o.broken || o.clientAuth:
-			rank = 2
 		}
 
 		items = append(items, item{
@@ -361,7 +374,7 @@ func (e *Engine) sweepOriginsLocked() {
 	})
 
 	for _, it := range items {
-		if len(q.origins) <= originLowWater && it.rank > 0 {
+		if len(q.origins) <= originLowWater {
 			break
 		}
 
@@ -369,6 +382,18 @@ func (e *Engine) sweepOriginsLocked() {
 	}
 
 	q.originSweepAt = maxOrigins
+	if len(q.origins) > maxOrigins {
+		q.originSweepAt = 2 * len(q.origins)
+	}
+}
+
+// protected reports whether o holds state that keeps it from eviction: an
+// open connection, running attempt, watcher, pending revalidate, together or
+// broken/client-certificate mark, or future reconnect.
+func (o *origin) protected(now time.Time) bool {
+	return o.last != nil || o.attempt != nil || o.watchers > 0 ||
+		!o.revalidate.IsZero() || o.together || o.broken || o.clientAuth ||
+		now.Before(o.reconnect)
 }
 
 // empty reports whether the origin holds no state beyond being known: such
@@ -1209,6 +1234,10 @@ func (e *Engine) runAttempt(ctx context.Context, o *origin, r route, a *attempt,
 		e.succeeded(o)
 	}
 
+	if c.resumed {
+		o.watchers++
+	}
+
 	if e.profile.HTTP3.Discovery.GoAwayTCP {
 		if s, ok := e.pool.Shared(r.key); ok {
 			e.goAwayTCP(r, s)
@@ -1283,6 +1312,8 @@ func (e *Engine) watchHandshake(o *origin, r route, c *quicConn) {
 	default:
 		e.failed(o, true)
 	}
+
+	o.watchers--
 
 	e.quic.mu.Unlock()
 	close(c.handshake)
@@ -1449,6 +1480,11 @@ func (e *Engine) connectH3(ctx context.Context, r route, spec dialSpec) (*quicCo
 		}
 	}
 
+	q.mu.Lock()
+
+	o.watchers++
+	q.mu.Unlock()
+
 	go e.watchH3(o, qcn)
 
 	return qcn, nil
@@ -1528,6 +1564,8 @@ func (e *Engine) watchH3(o *origin, c *quicConn) {
 			if o.last == c {
 				o.last, o.wentAway = nil, c.GoneAway()
 			}
+
+			o.watchers--
 
 			e.quic.mu.Unlock()
 

@@ -2,64 +2,103 @@ package mimicry
 
 import (
 	"fmt"
+	"net/url"
+	"slices"
 	"testing"
+
+	"github.com/roachadam/mimicry/profiles"
 )
 
-func mapLen[K comparable, V any](b *boundedMap[K, V]) int {
-	n := 0
+func netHintLen(s *netHintStore) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	b.m.Range(func(_, _ any) bool {
-		n++
-
-		return true
-	})
-
-	return n
+	return len(s.entries)
 }
 
-// A boundedMap keeps at most maxBoundedOrigins entries, dropping the least
-// recently used, so a Transport visiting many origins keeps bounded state
-// (issue #207).
-func TestBoundedMapStaysBoundedAndKeepsRecent(t *testing.T) {
-	var b boundedMap[string, string]
+// The network hint store keeps at most maxBoundedOrigins entries, dropping
+// the least recently used, so a Transport visiting many hosts keeps bounded
+// state (issue #207).
+func TestNetHintStoreStaysBoundedAndKeepsRecent(t *testing.T) {
+	var s netHintStore
 
-	b.loadOrStore("keep", "value")
+	keep := noiseKey{host: "www.keep.test"}
+
+	s.getOrStore(keep, func() netHints {
+		return netHints{rtt: "50", downlink: "10"}
+	}, true)
 
 	for i := range maxBoundedOrigins * 2 {
-		b.loadOrStore(fmt.Sprintf("origin%d", i), "value")
+		key := noiseKey{host: fmt.Sprintf("www.site%d.test", i)}
+
+		s.getOrStore(key, func() netHints {
+			return netHints{rtt: "50", downlink: "10"}
+		}, true)
 
 		if i%512 == 0 {
-			if _, ok := b.load("keep"); !ok {
+			s.getOrStore(keep, func() netHints {
+				return netHints{rtt: "50", downlink: "10"}
+			}, true)
+
+			if _, ok := s.entries[keep]; !ok {
 				t.Fatal("the recently used entry was evicted")
 			}
 		}
 	}
 
-	if n := mapLen(&b); n > maxBoundedOrigins {
-		t.Errorf("boundedMap holds %d entries, want at most %d", n, maxBoundedOrigins)
+	if n := netHintLen(&s); n > maxBoundedOrigins {
+		t.Errorf("netHintStore holds %d entries, want at most %d", n, maxBoundedOrigins)
 	}
 
-	if v, ok := b.load("keep"); !ok || v != "value" {
-		t.Errorf("recently used entry = %q, %v; want it kept", v, ok)
+	s.mu.Lock()
+
+	_, kept := s.entries[keep]
+
+	s.mu.Unlock()
+
+	if !kept {
+		t.Error("recently used entry evicted")
 	}
 }
 
-// The Transport's network client hints and Accept-Language q values stay
-// bounded too.
+// The Transport's network client hints stay bounded.
 func TestTransportHintStateStaysBounded(t *testing.T) {
 	tr := &Transport{}
 
 	for i := range maxBoundedOrigins * 2 {
-		tr.netHints.loadOrStore(noiseKey{host: fmt.Sprintf("host%d.test", i)}, netHints{rtt: "50", downlink: "10"})
-		tr.languageQs.loadOrStore(fmt.Sprintf("https://origin%d.test", i), "0.9")
+		tr.netHints.getOrStore(noiseKey{host: fmt.Sprintf("host%d.test", i)}, func() netHints {
+			return netHints{rtt: "50", downlink: "10"}
+		}, true)
 	}
 
-	if n := mapLen(&tr.netHints); n > maxBoundedOrigins {
+	if n := netHintLen(&tr.netHints); n > maxBoundedOrigins {
 		t.Errorf("netHints holds %d entries, want at most %d", n, maxBoundedOrigins)
 	}
+}
 
-	if n := mapLen(&tr.languageQs); n > maxBoundedOrigins {
-		t.Errorf("languageQs holds %d entries, want at most %d", n, maxBoundedOrigins)
+// Brave's Accept-Language q needs no stored state: it is the Transport's
+// maphash of the page origin.
+func TestLanguageQIsConstantHashOfOrigin(t *testing.T) {
+	tr, err := NewTransport(Config{
+		Profile: profiles.BraveMacOS(),
+		engine:  planEngine{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	u, err := url.Parse("https://www.farbled.test/page")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	q1, q2 := tr.languageQ(u), tr.languageQ(u)
+	if q1 != q2 {
+		t.Errorf("languageQ = %q then %q for one origin", q1, q2)
+	}
+
+	if !slices.Contains(tr.profile.Context.AcceptLanguageQ, q1) {
+		t.Errorf("languageQ %q not among the profile's %v", q1, tr.profile.Context.AcceptLanguageQ)
 	}
 }
 
@@ -93,5 +132,30 @@ func TestMemoryClientHintStoreBounded(t *testing.T) {
 
 	if got := s.ClientHints(keep); len(got) != 2 {
 		t.Errorf("in-use origin's hints = %v, want both kept", got)
+	}
+}
+
+// A peek (what Plan reads) does not change the store's eviction order.
+func TestMemoryClientHintStorePeekDoesNotTouchOrder(t *testing.T) {
+	s := NewClientHintStore()
+
+	const oldest = "https://www.oldest.test"
+
+	s.SetClientHints(oldest, []string{"sec-ch-ua-arch"})
+
+	for i := range maxBoundedOrigins - 1 {
+		s.SetClientHints(fmt.Sprintf("https://www.site%d.test", i), []string{"sec-ch-ua-arch"})
+	}
+
+	if got := s.peek(oldest); len(got) != 1 {
+		t.Fatalf("peek = %v, want the hints", got)
+	}
+
+	// One more origin sweeps to the low water mark; the oldest is evicted
+	// because the peek left its recency alone.
+	s.SetClientHints("https://www.new.test", []string{"sec-ch-ua-arch"})
+
+	if got := s.peek(oldest); got != nil {
+		t.Errorf("oldest origin survived a sweep after only a peek: %v", got)
 	}
 }

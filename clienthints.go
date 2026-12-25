@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"math"
-	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +15,132 @@ import (
 	"github.com/roachadam/mimicry/internal/site"
 	"github.com/roachadam/mimicry/profile"
 )
+
+// maxBoundedOrigins bounds the per-origin records a Transport and its default
+// client hint store keep for its life: network client hints and client hint
+// opt-ins. A browser keeps these for a session, so the cap is generous
+// (~4096 origins, under 0.7 MB each at the measured sizes); the least
+// recently used entries go past it (decisions 0040 and 0074).
+const maxBoundedOrigins = 4096
+
+// boundedLowWater is the size a bounded store is trimmed to, leaving room
+// for inserts before the next sweep.
+const boundedLowWater = maxBoundedOrigins * 3 / 4
+
+// netHintEntry is one noiseKey's network hint values and last-use sequence.
+type netHintEntry struct {
+	value netHints
+	last  uint64
+}
+
+// netHintStore keeps the per-host network hint values a Transport computed
+// on first use, bounded to maxBoundedOrigins entries. One mutex guards the
+// lookup, the recency update and the eviction together, so a value a request
+// read is never evicted out from under a concurrent one.
+type netHintStore struct {
+	mu      sync.Mutex
+	entries map[noiseKey]netHintEntry
+	seq     uint64
+	sweepAt int
+}
+
+// getOrStore returns key's stored value, recording a use when touch is set,
+// or computes one with compute, stores it and returns it. When past the cap
+// it sweeps the least recently used entries, never key itself.
+func (s *netHintStore) getOrStore(key noiseKey, compute func() netHints, touch bool) netHints {
+	s.mu.Lock()
+
+	if e, ok := s.entries[key]; ok {
+		if touch {
+			s.seq++
+
+			e.last = s.seq
+			s.entries[key] = e
+		}
+
+		s.mu.Unlock()
+
+		return e.value
+	}
+
+	s.mu.Unlock()
+
+	value := compute()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if e, ok := s.entries[key]; ok {
+		if touch {
+			s.seq++
+
+			e.last = s.seq
+			s.entries[key] = e
+		}
+
+		return e.value
+	}
+
+	if s.entries == nil {
+		s.entries = map[noiseKey]netHintEntry{}
+	}
+
+	s.seq++
+
+	s.entries[key] = netHintEntry{
+		value: value,
+		last:  s.seq,
+	}
+
+	if s.sweepAt == 0 {
+		s.sweepAt = maxBoundedOrigins
+	}
+
+	if len(s.entries) > s.sweepAt {
+		s.sweepLocked(key)
+	}
+
+	return value
+}
+
+// sweepLocked drops the least recently used entries down to
+// boundedLowWater, never key, and backs the next sweep off past the map's
+// size when every remaining entry is still over the cap. s.mu must be held.
+func (s *netHintStore) sweepLocked(key noiseKey) {
+	type item struct {
+		key  noiseKey
+		last uint64
+	}
+
+	items := make([]item, 0, len(s.entries))
+	for k, e := range s.entries {
+		if k == key {
+			continue
+		}
+
+		items = append(items, item{
+			key:  k,
+			last: e.last,
+		})
+	}
+
+	slices.SortFunc(items, func(a, b item) int {
+		return cmp.Compare(a.last, b.last)
+	})
+
+	for _, it := range items {
+		if len(s.entries) <= boundedLowWater {
+			break
+		}
+
+		delete(s.entries, it.key)
+	}
+
+	s.sweepAt = maxBoundedOrigins
+	if len(s.entries) > maxBoundedOrigins {
+		s.sweepAt = 2 * len(s.entries)
+	}
+}
 
 // HintDelegation is whether a page shares the client hints its origin opted
 // in to (Accept-CH) with a request to another origin. A browser decides it
@@ -45,8 +170,9 @@ const (
 // ClientHintStore keeps which client hints each origin opted in to: the
 // Accept-CH of its last navigation response, as a browser keeps it until
 // the site replaces or clears it. Like the cookie jar, it belongs to one
-// identity: save it with the jar to resume that identity later.
-// Implementations must be safe for concurrent use.
+// identity: save it with the jar to resume that identity later. The default
+// MemoryClientHintStore forgets the least recently used origins past its
+// bound (maxBoundedOrigins). Implementations must be safe for concurrent use.
 type ClientHintStore interface {
 	// ClientHints returns the hints origin ("https://example.com", with
 	// its port unless the scheme's default) opted in to, lowercase; nil
@@ -59,6 +185,11 @@ type ClientHintStore interface {
 // MemoryClientHintStore is the ClientHintStore NewClientHintStore returns:
 // in memory, safe for concurrent use, saved and loaded as JSON with
 // WriteJSON and ReadJSON. Its zero value is an empty store.
+//
+// It keeps at most maxBoundedOrigins (4,096) origins: past that, a write
+// forgets the least recently used origins, so a long-lived client stays
+// bounded where a browser session under 4,096 origins keeps every opt-in.
+// An export of up to the cap writes and reads back in full.
 type MemoryClientHintStore struct {
 	mu sync.Mutex
 	// origins maps each origin to its hints and the sequence number of its
@@ -99,6 +230,20 @@ func (s *MemoryClientHintStore) ClientHints(origin string) []string {
 	return slices.Clone(e.hints)
 }
 
+// peek returns origin's hints without recording a use, so Plan does not
+// change the eviction order.
+func (s *MemoryClientHintStore) peek(origin string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e, ok := s.origins[origin]
+	if !ok {
+		return nil
+	}
+
+	return slices.Clone(e.hints)
+}
+
 // SetClientHints implements ClientHintStore.
 func (s *MemoryClientHintStore) SetClientHints(origin string, hints []string) {
 	s.mu.Lock()
@@ -130,7 +275,7 @@ func (s *MemoryClientHintStore) set(origin string, hints []string) {
 		s.sweepAt = maxBoundedOrigins
 	}
 
-	if len(s.origins) >= s.sweepAt {
+	if len(s.origins) > s.sweepAt {
 		s.sweep()
 	}
 }
@@ -160,6 +305,9 @@ func (s *MemoryClientHintStore) sweep() {
 	}
 
 	s.sweepAt = maxBoundedOrigins
+	if len(s.origins) > maxBoundedOrigins {
+		s.sweepAt = 2 * len(s.origins)
+	}
 }
 
 // WriteJSON writes every origin's hints as a JSON object, origins as keys:
@@ -228,7 +376,7 @@ type pageHints struct {
 
 // hintsFor returns how the request to req.URL that r describes, from page
 // from, sends client hints: nil when as its list says.
-func (t *Transport) hintsFor(req *http.Request, r Request, from *url.URL) *hintsOut {
+func (t *Transport) hintsFor(req *http.Request, r Request, from *url.URL, u use) *hintsOut {
 	ch := t.profile.ClientHints
 	if ch == nil || !site.Trustworthy(req.URL) {
 		// Firefox and Safari ignore the opt-in; no browser sends hints
@@ -262,10 +410,10 @@ func (t *Transport) hintsFor(req *http.Request, r Request, from *url.URL) *hints
 		if p := t.lastPage.Load(); p != nil && p.url == from.String() {
 			stored = p.hints
 		} else {
-			stored = t.hintStore.ClientHints(origin(owner))
+			stored = t.storedHints(origin(owner), u)
 		}
 	} else {
-		stored = t.hintStore.ClientHints(origin(owner))
+		stored = t.storedHints(origin(owner), u)
 	}
 
 	restart, _ := req.Context().Value(criticalRestartKey{}).(bool)
@@ -291,7 +439,7 @@ func (t *Transport) hintsFor(req *http.Request, r Request, from *url.URL) *hints
 		if v, ok := t.profile.ClientHintValue(name, t.machine); ok {
 			values[name] = v
 		} else {
-			values[name] = t.networkHint(name, req.URL.Hostname(), nav)
+			values[name] = t.networkHintUse(name, req.URL.Hostname(), nav, u != toPlan)
 		}
 	}
 
@@ -300,6 +448,18 @@ func (t *Transport) hintsFor(req *http.Request, r Request, from *url.URL) *hints
 		values:  values,
 		restart: restart,
 	}
+}
+
+// storedHints reads origin's opted-in hints for a request made as u. A plan
+// peeks the default store without updating its eviction order.
+func (t *Transport) storedHints(origin string, u use) []string {
+	if u == toPlan {
+		if p, ok := t.hintStore.(interface{ peek(string) []string }); ok {
+			return p.peek(origin)
+		}
+	}
+
+	return t.hintStore.ClientHints(origin)
 }
 
 // noiseKey is what Chrome's network hints are fixed by: the request's
@@ -321,24 +481,36 @@ type netHints struct {
 // use for the Transport's life, as Chrome's stay per host: the estimate
 // (the last TCP connect's time for rtt, the machine's downlink) times a
 // noise factor of 0.90 to 1.10, then capped and rounded as Chrome does
-// (50 ms, 3 s; 0.05 Mbps, 10 Mbps).
+// (50 ms, 3 s; 0.05 Mbps, 10 Mbps). The noise factor comes from the
+// Transport's seed and the host, so even a value recomputed after eviction
+// is the same noise; only the first-use RTT estimate is stored.
 func (t *Transport) networkHint(name, host string, nav bool) string {
+	return t.networkHintUse(name, host, nav, true)
+}
+
+// networkHintUse is networkHint, recording a use of an existing value only
+// when touch is set (a plan leaves the eviction order alone).
+func (t *Transport) networkHintUse(name, host string, nav bool, touch bool) string {
 	key := noiseKey{
 		host: host,
 		nav:  nav,
 	}
 
-	h, ok := t.netHints.load(key)
-	if !ok {
-		noise := 0.9 + float64(rand.IntN(21))/100 //nolint:gosec // noise needs no secrecy
+	h := t.netHints.getOrStore(key, func() netHints {
+		domain := "s"
+		if nav {
+			domain = "n"
+		}
+
+		noise := 0.9 + float64(hashString(t.seed, "noise"+domain, host)%21)/100
 		ms := min(float64(t.connectRTT.Load())/1e6*noise, 3000)
 		mbps := min(t.machine.Downlink*noise, 10)
 
-		h, _ = t.netHints.loadOrStore(key, netHints{
+		return netHints{
 			rtt:      strconv.Itoa(int(math.Round(ms/50) * 50)),
 			downlink: strconv.FormatFloat(math.Round(mbps*20)/20, 'f', -1, 64),
-		})
-	}
+		}
+	}, touch)
 
 	if name == profile.HintRTT {
 		return h.rtt

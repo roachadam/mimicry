@@ -30,25 +30,29 @@ const defaultMaxAge = 24 * time.Hour
 
 // maxEntries bounds how many alternatives a cache keeps: a browser session
 // remembers the ones it learnt, so the cap is generous (~4096 origins, about
-// 430 KB at the measured 105 B each) and the soonest-expiring, expired ones
-// first, go after it (decisions 0040 and 0074).
+// 430 KB at the measured 105 B each) and expired, then least recently used,
+// ones go past it (decisions 0040 and 0074).
 const (
 	maxEntries = 4096
 	lowWater   = maxEntries * 3 / 4
 )
 
-// alt is an origin's HTTP/3 alternative: the same host, at port.
+// alt is an origin's HTTP/3 alternative: the same host, at port, and the
+// sequence number of its last use for eviction.
 type alt struct {
 	port    uint16
 	expires time.Time
+	last    uint64
 }
 
-// Cache keeps alternatives by key. It is safe for concurrent use.
+// Cache keeps alternatives by key, bounded to maxEntries: expired entries
+// go first, then the least recently used. It is safe for concurrent use.
 type Cache struct {
 	clock clockwork.Clock
 
 	mu      sync.Mutex
 	alts    map[string]alt
+	seq     uint64
 	sweepAt int
 }
 
@@ -78,6 +82,29 @@ func (c *Cache) Get(key string) (port uint16, ok bool) {
 	}
 
 	if now.After(a.expires) {
+		delete(c.alts, key)
+
+		return 0, false
+	}
+
+	c.seq++
+
+	a.last = c.seq
+	c.alts[key] = a
+
+	return a.port, true
+}
+
+// Peek returns key's alternative port if it has one that has not expired,
+// without deleting it or recording a use: what Plan reads.
+func (c *Cache) Peek(key string) (port uint16, ok bool) {
+	now := c.clock.Now()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	a, ok := c.alts[key]
+	if !ok || now.After(a.expires) {
 		return 0, false
 	}
 
@@ -98,14 +125,17 @@ func (c *Cache) Learn(key, host string, values []string) bool {
 	case cleared:
 		delete(c.alts, key)
 	case found:
+		c.seq++
+
+		a.last = c.seq
 		c.alts[key] = a
 
 		if c.sweepAt == 0 {
 			c.sweepAt = maxEntries
 		}
 
-		if len(c.alts) >= c.sweepAt {
-			c.sweep(now)
+		if len(c.alts) > c.sweepAt {
+			c.sweep(now, key)
 		}
 	}
 
@@ -113,36 +143,50 @@ func (c *Cache) Learn(key, host string, values []string) bool {
 }
 
 // sweep drops expired entries and, if the cache is still over lowWater, the
-// soonest-expiring ones down to lowWater. c.mu must be held.
-func (c *Cache) sweep(now time.Time) {
+// least recently used ones down to lowWater, never keep (the entry just
+// learnt). c.mu must be held.
+func (c *Cache) sweep(now time.Time, keep string) {
 	type item struct {
-		key     string
-		expires time.Time
+		key  string
+		last uint64
 	}
 
 	items := make([]item, 0, len(c.alts))
 	for key, a := range c.alts {
-		items = append(items, item{
-			key:     key,
-			expires: a.expires,
-		})
-	}
-
-	slices.SortFunc(items, func(a, b item) int {
-		return a.expires.Compare(b.expires)
-	})
-
-	for _, it := range items {
-		if now.After(it.expires) || len(c.alts) > lowWater {
-			delete(c.alts, it.key)
+		if key != keep && now.After(a.expires) {
+			delete(c.alts, key)
 
 			continue
 		}
 
-		break
+		items = append(items, item{
+			key:  key,
+			last: a.last,
+		})
+	}
+
+	if len(c.alts) > lowWater {
+		slices.SortFunc(items, func(a, b item) int {
+			return cmp.Compare(a.last, b.last)
+		})
+
+		for _, it := range items {
+			if len(c.alts) <= lowWater {
+				break
+			}
+
+			if it.key == keep {
+				continue
+			}
+
+			delete(c.alts, it.key)
+		}
 	}
 
 	c.sweepAt = maxEntries
+	if len(c.alts) > maxEntries {
+		c.sweepAt = 2 * len(c.alts)
+	}
 }
 
 // Clear forgets every alternative.
@@ -230,9 +274,12 @@ func (c *Cache) ReadJSON(r io.Reader) error {
 			key += " " + e.Partition
 		}
 
+		c.seq++
+
 		c.alts[key] = alt{
 			port:    e.Port,
 			expires: e.Expires,
+			last:    c.seq,
 		}
 	}
 
@@ -240,8 +287,8 @@ func (c *Cache) ReadJSON(r io.Reader) error {
 		c.sweepAt = maxEntries
 	}
 
-	if len(c.alts) >= c.sweepAt {
-		c.sweep(now)
+	if len(c.alts) > c.sweepAt {
+		c.sweep(now, "")
 	}
 
 	return nil
