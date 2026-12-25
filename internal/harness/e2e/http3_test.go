@@ -22,6 +22,7 @@ import (
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/diff"
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
+	"github.com/roachadam/mimicry/internal/harness/internal/h3gap"
 	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/qpack"
@@ -1016,16 +1017,20 @@ func mapEach[S, T any](in []S, f func(S) T) []T {
 // h3Gaps are known differences, by profile and feature (as compareFeatures
 // labels it): the feature is not compared. A listed gap that no longer
 // appears fails.
-var h3Gaps = map[string]string{
-	"firefox-159-ios/rules h3-page sample 1 connection 1 (www.h3-a.test): padding: datagram 3 carries an Initial packet in 1038 bytes, not 1200": "the iPhone's Initial probe (iosProbes): the server's first flight reached Firefox over Wi-Fi too late, so 35 ms in it resent its ClientHello as a 1038-byte unpadded datagram and a 1200-byte one; every other Initial of its h3-discovery and h3-page samples is 1200 bytes (h3gen's sampleGaps pins the same datagram)",
-	"firefox-158-linux/client-hints transport /h3/sub.nav #1":                                                                                    firefoxSubSplit,
-	"firefox-158-linux/client-hints transport /h3/sub.fetch #1":                                                                                  firefoxSubSplit,
-	"firefox-158-linux/client-hints transport /h3/r-xhop.nav #1":                                                                                 firefoxSubSplit,
-	"firefox-158-linux/client-hints transport /h3/r-ach-hop.nav #1":                                                                              firefoxSubSplit,
-	"firefox-158-linux/client-hints transport /h3/r-ach-land.nav #1":                                                                             firefoxSubSplit,
-	"firefox-158-linux/client-hints transport /h3/r-ach.fetch #1":                                                                                firefoxSubSplit,
-	// Safari's kinds over HTTP/3 are measured for fetch() only.
-}
+var h3Gaps = func() map[string]string {
+	gaps := map[string]string{
+		"firefox-158-linux/client-hints transport /h3/sub.nav #1":        firefoxSubSplit,
+		"firefox-158-linux/client-hints transport /h3/sub.fetch #1":      firefoxSubSplit,
+		"firefox-158-linux/client-hints transport /h3/r-xhop.nav #1":     firefoxSubSplit,
+		"firefox-158-linux/client-hints transport /h3/r-ach-hop.nav #1":  firefoxSubSplit,
+		"firefox-158-linux/client-hints transport /h3/r-ach-land.nav #1": firefoxSubSplit,
+		"firefox-158-linux/client-hints transport /h3/r-ach.fetch #1":    firefoxSubSplit,
+		// Safari's kinds over HTTP/3 are measured for fetch() only.
+	}
+	maps.Copy(gaps, h3gap.E2EPins())
+
+	return gaps
+}()
 
 // firefoxSubSplit is Firefox's client-hints gap (h3Gaps).
 const firefoxSubSplit = "Firefox sent the navigation to sub.ch-a.test, and what followed it there, on a second HTTP/2 connection, 1.6 s after the first, which carried the page's subresource fetches (3 of 3 samples; 1 of firefox-159-linux's 3); mimicry reuses the first. Which requests Firefox groups on a connection is a known gap (decision 0011)"

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/gaprule"
+	"github.com/roachadam/mimicry/internal/harness/internal/h3gap"
 )
 
 // desktopPlatforms are the platforms the Chromium and Gecko desktop rules
@@ -224,36 +225,9 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 		})
 	}
 
-	// Edge's and Brave's second Initial in 1 byte. The bounds of this and
-	// the late ACK's are h3gen's sampleGapRules' for the same connections.
-	for _, p := range []string{
-		"edge-*-macos", "edge-*-windows", "edge-*-linux",
-		"brave-*-macos", "brave-*-windows", "brave-*-linux",
-	} {
-		out = append(out, gaprule.Rule{
-			Profile: p,
-			Pattern: p + "/rules h3-discovery.local-roots sample * connection * (*): packet numbers: the second Initial's in 1 bytes, not 2",
-			Why:     "Edge and Brave sent a resumed connection's second Initial (with its NEW_TOKEN token) with its packet number in 1 byte where most take 2; what decides is not on the wire (h3gen's sampleGapRules pins the same connection as secondInitialLength)",
-			Max:     6,
-		})
-	}
-
-	// Chromium's late ACK of the server's Initial, numbered after the
-	// Handshake and 1-RTT packets it leads in their datagram.
-	for _, p := range []string{
-		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows", "edge-*-linux",
-		"brave-*-macos", "brave-*-windows", "brave-*-linux",
-	} {
-		for scenario, upper := range map[string]int{"h3-discovery": 3, "h3-page": 5} {
-			out = append(out, gaprule.Rule{
-				Profile: p,
-				Pattern: p + "/rules " + scenario + ".local-roots sample * connection * (*): packet numbers: Handshake * after *, not one rising counter from 1",
-				Why:     "the late ACK of the server's Initial went as an Initial packet at the head of the datagram carrying the Handshake and 1-RTT packets numbered before it: numbered when built, put first as an Initial must be (h3gen's sampleGapRules pins the same connection as coalescedOrder)",
-				Max:     upper,
-			})
-		}
-	}
+	// The second Initial packet-number gap and the late ACK's are h3gen's
+	// too: one definition in h3gap bounds them for both.
+	out = append(out, h3gap.E2ERules()...)
 
 	// The h3-early pair's POST trigger and streams: Chrome and Firefox on
 	// Windows, Chrome on Linux's h3-too-early, Safari on macOS.
