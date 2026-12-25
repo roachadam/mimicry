@@ -37,8 +37,9 @@
 # Flags (optional, comma-separated): norace runs the test without -race,
 # for a test on one goroutine or whose concurrent code other tests run
 # under -race (the detector multiplied the generators' time 12-25 times
-# and the page replays' 36 times, finding nothing); parallel=N runs it
-# with -parallel N.
+# and the page replays' 36 times, finding nothing); nightrace runs it with
+# -race only in the scheduled nightly run, for a test that compares timings
+# of a few ms; parallel=N runs it with -parallel N.
 #
 # seconds  tier      package          test[/subtests]       flags
 # The generators run on one goroutine (no go statements or parallel
@@ -60,17 +61,17 @@
 # 72 s), but they compare timings: at -parallel 16 the runner's 4 CPUs
 # stalled the process past the browsers' races (2026-11-08), so 8. The
 # rest unit is the iPhone profiles' (h3-broken's 72 s bounds it).
-75         main      ./e2e            TestHTTP3EdgeMatchesBrowser/^chrome-.*-macos             parallel=8
-95         main      ./e2e            TestHTTP3EdgeMatchesBrowser/^chrome-.*-windows           parallel=8
-75         main      ./e2e            TestHTTP3EdgeMatchesBrowser/^chrome-.*-linux             parallel=8
-160        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^firefox-.*-(macos|windows|ios) parallel=8
-100        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^firefox-.*-linux            parallel=8
-100        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^safari-                     parallel=8
+75         main      ./e2e            TestHTTP3EdgeMatchesBrowser/^chrome-.*-macos             parallel=8,nightrace
+95         main      ./e2e            TestHTTP3EdgeMatchesBrowser/^chrome-.*-windows           parallel=8,nightrace
+75         main      ./e2e            TestHTTP3EdgeMatchesBrowser/^chrome-.*-linux             parallel=8,nightrace
+160        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^firefox-.*-(macos|windows|ios) parallel=8,nightrace
+100        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^firefox-.*-linux            parallel=8,nightrace
+100        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^safari-                     parallel=8,nightrace
 # With MIMICRY_H3_REPEATS=1 (nightly); a push leaves out those whose rules
 # are Chrome's (e2e/h3twin_test.go).
-140        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^edge-                       parallel=8
-185        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^brave-                      parallel=8
-80         main      ./e2e            TestHTTP3EdgeMatchesBrowser                              parallel=8
+140        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^edge-                       parallel=8,nightrace
+185        main      ./e2e            TestHTTP3EdgeMatchesBrowser/^brave-                      parallel=8,nightrace
+80         main      ./e2e            TestHTTP3EdgeMatchesBrowser                              parallel=8,nightrace
 65         main      ./e2e            TestQUICInterop
 # Both replay every page capture, decoded once per test binary (pagesOnce,
 # nearly all of their time): apart, each decodes them. Without -race the

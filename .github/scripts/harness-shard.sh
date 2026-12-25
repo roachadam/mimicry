@@ -18,12 +18,14 @@
 # group takes its members'): norace runs it without -race (a test that
 # runs on one goroutine, or whose concurrent code other tests run under
 # -race: there the detector finds nothing and multiplies the time),
-# parallel=N with -parallel N (subtests that mostly wait, so more of them
+# nightrace runs it with -race only when HARNESS_NIGHTLY=1 (a test that
+# compares timings of a few ms, which the detector's slowdown skews on a
+# loaded runner), parallel=N with -parallel N (subtests that mostly wait, so more of them
 # than the runner's CPUs fit). The chosen tiers' units are dealt heaviest
 # first (ties by name) to the shard with the least work so far (ties: the
 # lower shard), so the split depends only on the test list, the weights
 # and the tiers, and a new test always lands in some shard. A shard runs
-# its units with go test -race (unless norace) -count=1 -v (so the log has
+# its units with go test -race (unless norace or nightrace) -count=1 -v (so the log has
 # each test's duration, for the weights) and -timeout $TEST_TIMEOUT
 # (default 30m); MIMICRY_PROFILES passes through to the tests.
 set -euo pipefail
@@ -140,8 +142,8 @@ runs=$(echo "$tests" | awk -v shard="$shard" -v total="$total" -v tiers="$tiers"
 			next
 		}
 		fl = $5
-		if (fl != "" && fl !~ /^(norace|parallel=[1-9][0-9]*)(,(norace|parallel=[1-9][0-9]*))*$/) {
-			printf "%s: unknown flags %s (norace, parallel=N): %s\n", weights, fl, $0 > "/dev/stderr"
+		if (fl != "" && fl !~ /^(norace|nightrace|parallel=[1-9][0-9]*)(,(norace|nightrace|parallel=[1-9][0-9]*))*$/) {
+			printf "%s: unknown flags %s (norace, nightrace, parallel=N): %s\n", weights, fl, $0 > "/dev/stderr"
 			bad = 1
 		}
 		slash = index($4, "/")
@@ -282,7 +284,10 @@ failed=0
 while IFS=$'\037' read -r -u 3 pkg run skip fl; do
 	[ -n "$pkg" ] || continue
 	args=(-count=1 -v -timeout "${TEST_TIMEOUT:-30m}" -run "$run")
-	[[ ,$fl, == *,norace,* ]] || args=(-race "${args[@]}")
+	race=1
+	[[ ,$fl, == *,norace,* ]] && race=0
+	[[ ,$fl, == *,nightrace,* && ${HARNESS_NIGHTLY:-0} != 1 ]] && race=0
+	[ "$race" = 1 ] && args=(-race "${args[@]}")
 	[[ $fl =~ (^|,)parallel=([0-9]+) ]] && args+=(-parallel "${BASH_REMATCH[2]}")
 	[ -n "$skip" ] && args+=(-skip "$skip")
 	echo "+ go test ${args[*]} $pkg"
