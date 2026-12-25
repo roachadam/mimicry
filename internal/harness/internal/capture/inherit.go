@@ -26,11 +26,11 @@ func Source(p *profile.Spec, scenario string) string {
 // Inherited returns Source's answer for p's scenario and, when it is another
 // profile, the Rewriter that brings that profile's captures to p's version.
 // The other profile is a built-in one; its captures were taken under its
-// version.
+// version. For its own it is newSelfRewriter's, nil but for Safari.
 func Inherited(p *profile.Spec, scenario string) (string, *Rewriter, error) {
 	source := Source(p, scenario)
 	if source == p.Name {
-		return source, nil, nil
+		return source, newSelfRewriter(p), nil
 	}
 
 	from, err := profiles.ByName(source)
@@ -107,7 +107,8 @@ type File struct {
 	Path     string
 	Scenario string
 	// Source is the profile that took it: the profile itself or the one
-	// it inherits the scenario from. Rewriter is nil for its own.
+	// it inherits the scenario from. For its own, Rewriter is
+	// nil, or newSelfRewriter's for Safari.
 	Source   string
 	Rewriter *Rewriter
 }
@@ -169,8 +170,12 @@ func Files(dir string, p *profile.Spec, suffix string) ([]File, error) {
 // on iOS; Chrome for Edge's first profile, in cmd/refresh's report) it
 // also changes the user agent whole. A nil Rewriter changes nothing.
 type Rewriter struct {
-	tokens   *regexp.Regexp
-	replace  map[string]string
+	tokens  *regexp.Regexp
+	replace map[string]string
+	// patch matches the user agent patchTo with any patch version
+	// (newSelfRewriter).
+	patch    *regexp.Regexp
+	patchTo  string
 	chFrom   string
 	chTo     string
 	uaFrom   string
@@ -192,6 +197,39 @@ var versionTokens = map[string][]string{
 	"brave":   {`Chrome/[0-9][0-9.]*`},
 	"firefox": {`rv:[0-9][0-9.]*`, `Firefox/[0-9][0-9.]*`, `FxiOS/[0-9][0-9.]*`},
 	"safari":  {`Version/[0-9][0-9.]*`},
+}
+
+// newSelfRewriter returns the Rewriter for a Safari profile's own captures.
+// Its refresh in place keeps those it cannot take again (clicks, proxy
+// credentials) from an earlier patch version: the profile's whole user agent
+// with another Version/27.x becomes the profile's. Any other user agent stays,
+// as another client's in the page. Nil for other browsers, whose refreshes
+// take every scenario.
+func newSelfRewriter(p *profile.Spec) *Rewriter {
+	if p.Browser != "safari" {
+		return nil
+	}
+
+	ua := headerValue(p, "user-agent")
+
+	before, after, ok := strings.Cut(ua, " Version/")
+	if !ok {
+		return nil
+	}
+
+	major, rest, ok := strings.Cut(after, ".")
+	if !ok {
+		return nil
+	}
+
+	tail := strings.TrimLeft(rest, "0123456789.")
+
+	return &Rewriter{
+		patch:    regexp.MustCompile(regexp.QuoteMeta(before+" Version/"+major+".") + "[0-9.]+" + regexp.QuoteMeta(tail)),
+		patchTo:  ua,
+		fromName: p.Name,
+		toName:   p.Name,
+	}
 }
 
 // NewRewriter returns the Rewriter from the captures of from to to's
@@ -295,6 +333,10 @@ func (r *Rewriter) Value(s string) string {
 
 			return m
 		})
+	}
+
+	if r.patch != nil {
+		s = r.patch.ReplaceAllLiteralString(s, r.patchTo)
 	}
 
 	return s

@@ -1017,7 +1017,6 @@ func mapEach[S, T any](in []S, f func(S) T) []T {
 // labels it): the feature is not compared. A listed gap that no longer
 // appears fails.
 var h3Gaps = map[string]string{
-	"safari-27-macos/h3-page TCP www.h3-a.test #2 goaway": "not the page's traffic: a second TCP connection repeating GET /h3/kinds.so with another user agent (Mac OS X 10_11_1), no referer and sec-fetch-site none, another system client (report http3-2026-10-25, section 4)",
 	"firefox-159-ios/rules h3-page sample 1 connection 1 (www.h3-a.test): padding: datagram 3 carries an Initial packet in 1038 bytes, not 1200": "the iPhone's Initial probe (iosProbes): the server's first flight reached Firefox over Wi-Fi too late, so 35 ms in it resent its ClientHello as a 1038-byte unpadded datagram and a 1200-byte one; every other Initial of its h3-discovery and h3-page samples is 1200 bytes (h3gen's sampleGaps pins the same datagram)",
 	"firefox-158-linux/client-hints transport /h3/sub.nav #1":                                                                                    firefoxSubSplit,
 	"firefox-158-linux/client-hints transport /h3/sub.fetch #1":                                                                                  firefoxSubSplit,
@@ -1031,8 +1030,8 @@ var h3Gaps = map[string]string{
 // firefoxSubSplit is Firefox's client-hints gap (h3Gaps).
 const firefoxSubSplit = "Firefox sent the navigation to sub.ch-a.test, and what followed it there, on a second HTTP/2 connection, 1.6 s after the first, which carried the page's subresource fetches (3 of 3 samples; 1 of firefox-159-linux's 3); mimicry reuses the first. Which requests Firefox groups on a connection is a known gap (decision 0011)"
 
-// iosBeacon is the iPhone's beacon gap (h3Gaps).
-const iosBeacon = "the iPhone sent the beacon over HTTP/3, on a QUIC connection of its own beside the page's HTTP/2 one (3 of 3); Safari's kinds other than fetch() are not measured over HTTP/3, so mimicry keeps it on TCP"
+// iosBeacon is Safari 27.2's beacon gap (h3Gaps), on iOS and macOS.
+const iosBeacon = "Safari 27.2 sent the beacon over HTTP/3, on a QUIC connection of its own beside the page's HTTP/2 one (3 of 3 on iOS and macOS); Safari's kinds other than fetch() are not measured over HTTP/3, so mimicry keeps it on TCP"
 
 // braveLinuxLateMarkup: Brave 159 in the Linux capture container sent the
 // page's first subresources 34-87 ms after its request for the page, where

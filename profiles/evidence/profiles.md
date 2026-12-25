@@ -438,6 +438,18 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - Markup images and their hops at `u=1` in 4 to 5 of 6 `redirects2` samples.
   - The replay's scheduling on `h3-resume-table` and the fast fallback.
 
+## safari-27-macos
+
+- **Captured:** 2026-12-24, Safari 27.2 on macOS 27.2.1, on the second Mac, every scenario a refresh can take there ([report](../../internal/harness/reports/refresh-safari-27-macos-2026-12-24.md), whose check failures are from before the pins below). The proxy scenarios ran apart, since Safari uses no HTTP/3 while macOS has a proxy script. First captured as Safari 27.0.1.
+- **Kept from 27.0.1:** what a refresh over ssh cannot take: clicks and proxy credentials. Their version tokens are read as 27.2's (`capture.newSelfRewriter`).
+- **27.2 against 27.0.1:**
+  - **Connections:** credential-less requests on connections of their own (`context.anonymousConnections`), as on iOS.
+  - **QPACK:** `huffman` `shorter`. The encoder stream opens on the server's SETTINGS and sets a capacity, but nothing is ever inserted, so `http3.qpack.resumed` is empty.
+  - **QUIC:** the ACK delay a constant 9–24 ms (27–29), and one more transport parameter, 9 for 8.
+  - **Plain HTTP:** a typed navigation sends Upgrade-Insecure-Requests, Accept, User-Agent, where 27.0.1 and Safari 27.3.1 on iOS send User-Agent first.
+  - Measured delays.
+- **Pinned gaps new with 27.2:** the beacon on the credential-less connection (`partitionGaps`) and over HTTP/3 (`h3Gaps`), as on iOS; and a connection credit step one or two frames above mimicry's 5 MiB (`safariConnCredit`).
+
 ## safari-27-ios
 
 - **Captured:** 2026-12-24, Safari 27.3.1 on an iPhone 15 Pro, iOS 27.3.1, over Wi-Fi ([report](../../internal/harness/reports/refresh-safari-27-ios-2026-12-24.md); [decision 0051](../../docs/decisions/0051-ios-safari-over-the-network.md)). First on 2026-11-01, Safari 27.2 ([report](../../internal/harness/reports/refresh-safari-27-ios-2026-11-01.md)).
@@ -538,7 +550,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - The CONNECT head, HTTP/1.1 upload records (head apart, 3 of 3) and HTTP/2 upload records.
   - One difference: with the `http://` page of `proxy-plain` it sent no CONNECT to the capture host (Safari on the iPhone: four per sample).
 - **Inherited / copied:**
-  - `I: from safari-27-macos`: `cookies-edge`, `cookies-edge2`, `nav-redirect-{so,ss,cs,http}` and their twins, `set-cookie` and `slow-idle`. That is Safari of its WebKit generation, whose header order Chrome's own captures show (`internal/platform.Engine`).
+  - `I: from safari-27-ios`: `cookies-edge2`, `nav-redirect-{so,ss,cs,http}` and their twins, `set-cookie`, `slow-idle` and `urls` (from `safari-27-macos` until 2026-12-24). `I: from safari-27-macos`: `cookies-edge`. That is Safari of its WebKit generation, whose header order Chrome's own captures show (`internal/platform.Engine`).
   - **C: from safari-27-ios** (the profile it was derived from): the fallback's timing, `quic.ack` and `quic.credit`. Also the hand-written cookie, redirect, connection, WebSocket and proxy sections, each checked against Chrome's own captures where the iPhone set reaches.
   - **Not measured:** rows from any other scenario, as for `safari-27-ios`. Also as for `safari-27-ios`: the rest of QUIC loss, key update, 0-RTT, dial delays, the proxy 407 flow.
 - **Pinned gaps:**
@@ -572,7 +584,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - The CONNECT head and the HTTP/1.1 and HTTP/2 upload records.
   - `quic.ackDelay` is its own (h3gen).
 - **Inherited / copied:**
-  - The same 12 scenarios as `chrome-157-ios`, `I: from safari-27-macos`.
+  - The same scenarios as `chrome-157-ios`, from the same profiles.
   - **C: from safari-27-ios**, as for `chrome-157-ios`.
 - **Pinned gaps:**
   - Three first connections whose navigation devicectl handed Firefox in the preface's millisecond (`lateNavigation`).

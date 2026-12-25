@@ -173,9 +173,9 @@ func h3FamilyRules() []gaprule.Rule {
 		)
 	}
 
-	// The iPhone's beacon gap (Safari 27, Chrome and Firefox on iOS; Safari
-	// 26's capture shows none).
-	for _, p := range []string{"safari-27-ios", "chrome-*-ios", "firefox-*-ios"} {
+	// Safari 27.2's beacon gap on macOS and iOS (Chrome and Firefox on iOS
+	// too; Safari 26's capture shows none).
+	for _, p := range []string{"safari-27-macos", "safari-27-ios", "chrome-*-ios", "firefox-*-ios"} {
 		out = append(out,
 			gaprule.Rule{
 				Profile: p,
@@ -283,6 +283,13 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 			Max:     1,
 		},
 	)
+
+	out = append(out, gaprule.Rule{
+		Profile: "safari-*-macos",
+		Pattern: "safari-*-macos/h3-resume-table edge QUIC www.h3-a.test #5 trigger",
+		Why:     "Safari made pair-b 1 ms after pair-a and started their connection 127-160 ms later; mimicry's replay makes both in the same millisecond, so which counts as the trigger is this process's scheduling",
+		Max:     1,
+	})
 
 	// h3-resume-table's pair: pair-b went in 1-RTT after pair-a's resumed
 	// handshake finished; the replay makes both in the same millisecond.

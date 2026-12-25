@@ -91,7 +91,7 @@ func capturePath(t testing.TB, p *profile.Spec, scenario, rest string) (string, 
 		file = source + "." + scenario + rest
 	}
 
-	if rw != nil {
+	if source != p.Name {
 		t.Logf("%s: %s inherited, versions rewritten %s", scenario, file, rw)
 	}
 
@@ -400,13 +400,13 @@ var missingCaptures = withClientCertMissing(withTwinsMissing(map[string]string{
 	"safari-26-macos.client-hints.pagetrace.json.gz":                "client-hints was captured with Safari 27 only (2026-11-03); not yet on the macOS 26 Mac",
 	// h3-resume-table (2026-11-06) was captured from Chrome, Edge and
 	// Firefox on every platform, Firefox 158 from Mozilla's archive
-	// (decision 0060); Safari never uses a QPACK table, so it shows
-	// nothing for it. Chrome 155's is its testing build's, which only
-	// http3.qpack.resumed reads (capture.TestingPages).
+	// (decision 0060); Safari 26 never uses a QPACK table, so it shows
+	// nothing for it; Safari 27.2 opens the encoder stream once the server
+	// allows a table, so it has the capture. Chrome 155's is its testing
+	// build's, which only http3.qpack.resumed reads (capture.TestingPages).
 	"chrome-155-macos.h3-resume-table.pagetrace.json.gz":               "h3-resume-table came after Chrome 155, no longer installable as branded Chrome; Chrome for Testing 155's capture feeds http3.qpack.resumed alone",
 	testprofiles.InheritingName + ".h3-resume-table.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
-	"safari-26-macos.h3-resume-table.pagetrace.json.gz":                "h3-resume-table measures QPACK's table on resumption, which Safari never uses",
-	"safari-27-macos.h3-resume-table.pagetrace.json.gz":                "h3-resume-table measures QPACK's table on resumption, which Safari never uses",
+	"safari-26-macos.h3-resume-table.pagetrace.json.gz":                "h3-resume-table measures QPACK's table on resumption, which Safari 26 never uses",
 	// urls (2026-11-04) came after Chrome 155; Chrome for Testing 155's
 	// capture feeds tls.trailingDotSni alone (the network stack's), so
 	// chrome-155-macos has no urls rules.
