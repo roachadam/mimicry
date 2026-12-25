@@ -33,6 +33,9 @@ type Conn struct {
 	msgc  chan any
 	donec chan struct{} // closed when conn loop exits
 
+	sendBuffer  atomic.Int64 // mimicry: what sizeSendBuffer allows the bulk streams
+	bulkStreams atomic.Int64 // mimicry: how many there are (Stream.setBulk)
+
 	w           packetWriter
 	acks        [numberSpaceCount]ackState // indexed by number space
 	lifetime    lifetimeState

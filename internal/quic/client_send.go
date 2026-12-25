@@ -35,15 +35,27 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 
 	defer func() {
 		c.loss.cc.setUnderutilized(c.log, underutilized)
+
+		if underutilized {
+			c.loss.pacer.stopCatchUp()
+		}
 	}()
+
+	// Upstream credits the pacer with time only when the loop's timer fires.
+	// Acknowledgements closer together than the pacer's delays keep
+	// rescheduling that timer, so a bulk sender stood still until they
+	// stopped, then sent its whole window at once.
+	c.loss.pacer.advance(now, c.loss.cc.congestionWindow, c.loss.rtt.smoothedRTT)
 
 	for {
 		limit, next := c.loss.sendLimit(now)
 		if limit == ccBlocked {
+			c.loss.pacer.stopCatchUp()
 			return next
 		}
 
 		if !c.sendOK(now) {
+			c.loss.pacer.stopCatchUp()
 			return time.Time{}
 		}
 
@@ -53,6 +65,7 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 
 		if c.corkHolds() {
 			c.corkMu.Unlock()
+			c.loss.pacer.stopCatchUp()
 			// Uncork wakes the loop.
 			return time.Time{}
 		}

@@ -71,6 +71,7 @@ type Stream struct {
 	outwin       int64           // maximum MAX_STREAM_DATA received from the peer
 	outmaxsent   int64           // maximum data offset we've sent to the peer
 	outmaxbuf    int64           // maximum amount of data we will buffer
+	bulk         bool            // mimicry: a Write has filled the buffer (setBulk)
 	outunsent    rangeset[int64] // ranges buffered but not yet sent (only flushed data)
 	outacked     rangeset[int64] // ranges sent and acknowledged
 	outopened    sentVal         // set if we should open the stream
@@ -430,6 +431,7 @@ func (s *Stream) Write(b []byte) (n int, err error) {
 		// the loop we are always write blocked.
 		if len(b) > 0 && !canWrite {
 			// Our send buffer is full. Wait for the peer to ack some data.
+			s.setBulk(true) // mimicry
 			s.outUnlock()
 			if err := s.outgate.waitAndLock(s.outctx); err != nil {
 				return n, err
@@ -447,10 +449,10 @@ func (s *Stream) Write(b []byte) (n int, err error) {
 		}
 		// Write limit is our send buffer limit.
 		// This is a stream offset.
-		lim := s.out.start + s.outmaxbuf
+		lim := s.out.start + s.sendBufferSize()
 		// Amount to write is min(the full buffer, data up to the write limit).
 		// This is a number of bytes.
-		nn := min(int64(len(b)), lim-s.out.end)
+		nn := min(int64(len(b)), max(lim-s.out.end, 0)) // mimicry: the limit may have shrunk
 		// Copy the data into the output buffer.
 		s.out.writeAt(b[:nn], s.out.end)
 		b = b[nn:]
@@ -479,7 +481,7 @@ func (s *Stream) Write(b []byte) (n int, err error) {
 		// If we have bytes left to send, we're blocked.
 		canWrite = false
 	}
-	if lim := s.out.start + s.outmaxbuf - s.out.end - 1; lim > 0 {
+	if lim := s.out.start + s.sendBufferSize() - s.out.end - 1; lim > 0 {
 		// If s.out has space allocated and available to be written into,
 		// then reference it in s.outbuf for fast-path writes.
 		//
@@ -872,6 +874,10 @@ func (s *Stream) outUnlockNoQueue() streamState {
 
 	isDone := s.outclosed.isReceived() && s.outacked.isrange(0, s.out.end) || // all data acked
 		s.outreset.isSet() // reset locally
+	if s.outreset.isSet() || s.out.start == s.out.end { // mimicry
+		s.setBulk(false)
+	}
+
 	if isDone {
 		select {
 		case <-s.outdone:
@@ -881,7 +887,7 @@ func (s *Stream) outUnlockNoQueue() streamState {
 			}
 		}
 	}
-	lim := s.out.start + s.outmaxbuf
+	lim := s.out.start + s.sendBufferSize()
 	canWrite := lim > s.out.end || // available send buffer
 		s.outclosed.isSet() || // closed locally
 		s.outreset.isSet() // reset locally

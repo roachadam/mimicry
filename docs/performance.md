@@ -221,6 +221,11 @@ back to back, so mimicry keeps Chrome's way
 connection loop's CPU savings (#38) raised 10 MB one at a time to
 238 MB/s.
 
+Those numbers are over loopback, faster than most networks. Over a
+simulated 25 MB/s link, uploads since got 1.4 to 1.9 times as fast
+([decision 0073](decisions/0073-cubic-and-send-pacing.md)); the loopback
+run was not repeated.
+
 ## How it was measured
 
 The run used a Linux host with an Intel Core i5-13500. The client ran in

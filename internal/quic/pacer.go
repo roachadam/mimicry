@@ -38,6 +38,14 @@ type pacerState struct {
 	timerGranularity time.Duration
 	lastUpdate       time.Time
 	nextSend         time.Time
+
+	// mimicry: catchUp has a sender the pacer held back send what it could
+	// have since, however late its timer woke it, as Chromium's does
+	// (PacingSender: "make up for lost time since pacing throttles the
+	// sending"); without it a late timer's time is lost beyond maxBucket.
+	// held is set while the pacer holds it back.
+	catchUp bool
+	held    bool
 }
 
 func (p *pacerState) init(now time.Time, maxBurst int, timerGranularity time.Duration) {
@@ -93,7 +101,25 @@ func (p *pacerState) advance(now time.Time, congestionWindow int, rtt time.Durat
 	}
 	// Refill the bucket.
 	delta := pacerBytesForInterval(elapsed, congestionWindow, rtt)
-	p.bucket = min(p.bucket+delta, p.maxBucket)
+	limit := p.maxBucket
+	if p.catchUp { // mimicry
+		if p.held {
+			limit = max(limit, delta)
+		}
+
+		// Nor is a catch-up under way cut short (stopCatchUp).
+		limit = max(limit, p.bucket)
+		p.held = false
+	}
+
+	p.bucket = min(p.bucket+delta, limit)
+}
+
+// stopCatchUp drops what is left of a catch-up: something else than the
+// pacer stopped the sender (mimicry).
+func (p *pacerState) stopCatchUp() {
+	p.bucket = min(p.bucket, p.maxBucket)
+	p.held = false
 }
 
 // packetSent is called to record transmission of a packet.
@@ -123,6 +149,7 @@ func (p *pacerState) packetSent(now time.Time, size, congestionWindow int, rtt t
 func (p *pacerState) canSend(now time.Time) (canSend bool, next time.Time) {
 	// If the next send time is within the timer granularity, send immediately.
 	if p.nextSend.After(now.Add(p.timerGranularity)) {
+		p.held = true // mimicry
 		return false, p.nextSend
 	}
 	return true, time.Time{}

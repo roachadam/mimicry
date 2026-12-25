@@ -164,6 +164,8 @@ func (c *Conn) clientInitLoss(now time.Time) {
 	cc.started = now
 	cc.probedThrough = -1
 	c.loss.ptoAckDelay = cc.loss.ackDelay
+	c.loss.cc.cubic = &cubicState{}
+	c.loss.pacer.catchUp = true
 
 	switch {
 	case cc.loss.cachedRTT > 0:

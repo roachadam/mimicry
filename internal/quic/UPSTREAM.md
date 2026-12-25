@@ -701,6 +701,16 @@ each pass's range).
     and control messages included, adding each read's datagram sizes and
     each written datagram's to the socket's counter; closing it closes the
     counted socket, which folds its counts into the meter.
+30. **CUBIC, and a pacer that keeps up** (new `congestion_cubic.go`; decision
+    0073). For client connections, `ccReno` holds a `cubicState` that grows
+    and cuts the window and ends slow start (`growCubic`, `reduce`), and a
+    connection's bulk streams buffer twice the window between them
+    (`sizeSendBuffer`, `sendBufferSize`, `setBulk`; `stream.go`'s Write
+    allows for the limit having shrunk).
+    `client_send.go` credits the pacer on each pass: upstream does so only
+    when the loop's timer fires, which acknowledgements keep rescheduling.
+    `pacer.go`'s `catchUp` lets a sender the pacer held back send what it
+    could have since.
 
 ## Sockets
 
