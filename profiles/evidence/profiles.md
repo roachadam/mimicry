@@ -441,7 +441,10 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 ## safari-27-macos
 
 - **Captured:** 2026-12-24, Safari 27.2 on macOS 27.2.1, on the second Mac, every scenario a refresh can take there ([report](../../internal/harness/reports/refresh-safari-27-macos-2026-12-24.md), whose check failures are from before the pins below). The proxy scenarios ran apart, since Safari uses no HTTP/3 while macOS has a proxy script. First captured as Safari 27.0.1.
-- **Kept from 27.0.1:** what a refresh over ssh cannot take: clicks and proxy credentials. Their version tokens are read as 27.2's (`capture.newSelfRewriter`).
+- **Refreshed:** 2026-12-26, quick, Safari 27.3.1 on macOS 27.3.1 ([report](../../internal/harness/reports/refresh-safari-27-macos-2026-12-26.md), whose one test failure is from before the pin below): the scenarios it lists. The others stay 27.2's, their version tokens read as 27.3.1's.
+- **27.3.1 against 27.2:** the version token and the constant ACK delay, 18–32 ms in these samples; no other profile value. `realcheck` found no difference.
+- **Pinned gap:** the page loaded twice on `h3-page` (`safariSecondLoad`), in 2 of 3 samples of 27.2 and 3 of 3 of 27.3.1.
+- **Kept from 27.0.1:** what a refresh over ssh cannot take: clicks and proxy credentials. Their version tokens are read as 27.3.1's (`capture.newSelfRewriter`).
 - **27.2 against 27.0.1:**
   - **Connections:** credential-less requests on connections of their own (`context.anonymousConnections`), as on iOS.
   - **QPACK:** `huffman` `shorter`. The encoder stream opens on the server's SETTINGS and sets a capacity, but nothing is ever inserted, so `http3.qpack.resumed` is empty.

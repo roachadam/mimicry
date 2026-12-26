@@ -222,6 +222,14 @@ Known differences from the browsers, and behaviour no capture measured, with no 
   - **To close**: Not planned, intentionally ([0042,
     amendments](../../docs/decisions/0042-http2-opening-records.md#amendment-2026-11-04-counted-kept-not-planned),
     [#80](https://github.com/roachadam/mimicry/issues/80)).
+- **Safari's page loaded twice**
+  - **Browsers**: Safari 27 on macOS and iOS.
+  - **What differs**: On the `h3-page` capture's script navigation, Safari requested the new page on
+    the open connection and again on a new HTTP/2 connection that carried nothing else (macOS 27.2:
+    2 of 3 samples, 27.3.1: 3 of 3; iOS 27.3.1: 1 of 3; Safari 26: 0 of 6). Not captured why.
+    mimicry requests it once.
+  - **Detection**: Low to medium (a server that sees both requests).
+  - **To close**: Find what sets it off, with captures of navigations over HTTP/2 alone.
 - **Chrome on Windows's ACK in the same millisecond**
   - **Browsers**: Chrome on Windows.
   - **What differs**: On 953 of 1552 connections after a page's first, the SETTINGS ACK went before
