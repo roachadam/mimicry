@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command nightly refreshes, unattended, the profiles a browser release has
 // left behind: it asks cmd/releasewatch what is newer than the profiles,
 // runs cmd/refresh -pr for what the machines can capture tonight, which
