@@ -252,7 +252,7 @@ func (c *config) checkOrigin(ctx context.Context) error {
 		return fmt.Errorf("reading the clone's configuration: %w", err)
 	}
 
-	for _, name := range strings.FieldsSeq(string(names)) {
+	for name := range strings.FieldsSeq(string(names)) {
 		if !cloneConfig.MatchString(name) {
 			return fmt.Errorf("the clone's git configuration sets %s: use a fresh clone", name)
 		}
