@@ -26,6 +26,11 @@
   - With none, closing the first sample's tab closes its window, and the next sample opened nothing.
   - Seen 2026-10-30, Safari 27: "no request within 1m30s".
   - A sample cut short that way can leave its cookies for the next run.
+- **Visible window:** nothing may cover it, and the screen may not be locked.
+  - macOS suspends a hidden page's timers, so a scenario can stall or record other behaviour.
+  - The tool checks before the first scenario and after each one, and stops with "the browser's window is hidden".
+  - A window covered only while a scenario runs, and clear again after it, goes unnoticed.
+  - After a macOS update, finish Setup Assistant first: it opens in front of everything.
 - **No extensions:** no content blocker or other extension may be enabled while capturing.
   They block requests and strip cookies.
 - **Privacy:** default privacy settings.

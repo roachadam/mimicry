@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -166,6 +167,7 @@ const (
 	failCaptureMachineUnreachable = "capture: machine unreachable"
 	failCaptureBrowserNotStarted  = "capture: browser did not start"
 	failCaptureScenarioIncomplete = "capture: scenario incomplete"
+	failCaptureHidden             = "capture: browser window hidden"
 	failCaptureVersionDrift       = "capture: version drift"
 	failGenerator                 = "generator"
 	failTests                     = "tests"
@@ -177,7 +179,7 @@ const (
 // capture categories (or other).
 func validCaptureCategory(category string) bool {
 	switch category {
-	case failCaptureLockLost, failCaptureMachineUnreachable, failCaptureBrowserNotStarted, failCaptureScenarioIncomplete, failCaptureVersionDrift, failOther:
+	case failCaptureLockLost, failCaptureMachineUnreachable, failCaptureBrowserNotStarted, failCaptureScenarioIncomplete, failCaptureHidden, failCaptureVersionDrift, failOther:
 		return true
 	default:
 		return false
@@ -192,6 +194,10 @@ func classifyCaptureError(err error, r *refreshRun) string {
 
 	if err == nil {
 		return failOther
+	}
+
+	if errors.Is(err, errHidden) {
+		return failCaptureHidden
 	}
 
 	msg := strings.ToLower(err.Error())
@@ -211,6 +217,13 @@ func classifyCaptureError(err error, r *refreshRun) string {
 		return failOther
 	}
 }
+
+// captureExitHidden is cmd/capture's exit status when the browser's window
+// was hidden (its exitHidden).
+const captureExitHidden = 3
+
+// errHidden is a capture stopped because the browser's window was hidden.
+var errHidden = errors.New("the browser's window was hidden: clear the machine's screen (a dialog, Setup Assistant after a macOS update, a locked screen) and capture again")
 
 // noRetryError marks a capture failure retrying cannot fix.
 type noRetryError struct {
@@ -442,6 +455,10 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		}
 
 		removePolicy()
+
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == captureExitHidden {
+			err = &noRetryError{err: errHidden}
+		}
 
 		if p.Host != "" {
 			// Whatever was written comes back, even after a failure.

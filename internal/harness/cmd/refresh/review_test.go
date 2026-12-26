@@ -261,6 +261,7 @@ func TestFailureCategories(t *testing.T) {
 		{errors.New("browser did not start"), failCaptureBrowserNotStarted},
 		{errors.New("captures in staging refused: no capture of page"), failCaptureScenarioIncomplete},
 		{errors.New("browser updated during the run; capture again"), failCaptureVersionDrift},
+		{&noRetryError{err: errHidden}, failCaptureHidden},
 		{errors.New("something unexpected"), failOther},
 	} {
 		if got := classifyCaptureError(tc.err, nil); got != tc.want {
