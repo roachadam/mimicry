@@ -723,6 +723,10 @@ func chromeArgs(dir string, t Target, headless bool) ([]string, error) {
 		"--host-resolver-rules=" + strings.Join(rules, ","),
 		// Certificate checks happen after the ClientHello and do not change it.
 		"--ignore-certificate-errors",
+		// A window covered by another (Setup Assistant after a macOS update)
+		// otherwise makes its page hidden, which stops its timers (Chrome,
+		// Edge and Brave 159 on macOS, 2026-12-26).
+		"--disable-backgrounding-occluded-windows",
 	}
 	if t.Proxy != nil {
 		if t.Proxy.Scheme == "socks4a" {

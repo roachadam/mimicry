@@ -41,6 +41,9 @@ func firefoxProfile(dir string, t Target, headless bool) ([]string, error) {
 		`user_pref("browser.aboutwelcome.enabled", false);`,
 		`user_pref("datareporting.policy.dataSubmissionEnabled", false);`,
 		`user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);`,
+		// On Windows a covered window's page is otherwise hidden (2026-12-26),
+		// as in chromeArgs; on macOS Firefox 162 keeps it visible.
+		`user_pref("widget.windows.window_occlusion_tracking.enabled", false);`,
 	}
 	if t.trustsCA() {
 		prefs = append(prefs, `user_pref("security.enterprise_roots.enabled", true);`)

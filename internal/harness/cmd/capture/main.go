@@ -499,15 +499,16 @@ func run() error {
 // captureBrowser captures each scenario. Every scenario's first request is
 // compared with the default scenario's: a browser that varies it with server
 // behaviour is a finding. For the iPhone it asks for the Wi-Fi proxy
-// setting each scenario needs when it changes. Safari on this Mac shows its
-// pages in the user's own window, so it must be visible before the first
-// scenario and after each one, whose capture is dropped otherwise.
+// setting each scenario needs when it changes. The browser's
+// window must be visible before the first scenario. Safari on this Mac shows
+// its pages in the user's own window, where anything can cover them, so it
+// is checked after each scenario too, whose capture is dropped otherwise;
+// the others are launched so that a covered window stays visible.
 func captureBrowser(ctx context.Context, b *browser.Browser, opts options) error {
 	phone := newIPhoneProxy(b, opts.addr)
 	defer phone.finish()
 
-	onScreen := b.Shared && !b.OnIPhone()
-	if onScreen {
+	if !opts.headless && !b.OnIPhone() {
 		if err := checkVisible(ctx, b, opts); err != nil {
 			return err
 		}
@@ -537,7 +538,7 @@ func captureBrowser(ctx context.Context, b *browser.Browser, opts options) error
 		}
 
 		// Also after a failure, which a hidden window may explain.
-		if onScreen && ctx.Err() == nil {
+		if b.Shared && !b.OnIPhone() && ctx.Err() == nil {
 			err = errors.Join(err, checkVisible(ctx, b, opts))
 		}
 
