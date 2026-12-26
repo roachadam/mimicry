@@ -453,6 +453,12 @@ func TestParseChromeRollout(t *testing.T) {
 			{"version": "160.0.8195.60", "fraction": 0.45},
 			{"version": "159.0.8154.113", "fraction": 0.45}
 		]}`, "160.0.8195.60"},
+		{"an older group listed too", `{"releases": [
+			{"version": "160.0.8195.44", "fraction": 0.1, "fractionGroup": "200"},
+			{"version": "160.0.8195.19", "fraction": 0.45, "fractionGroup": "199"},
+			{"version": "159.0.8154.113", "fraction": 0.9, "fractionGroup": "200"},
+			{"version": "159.0.8154.109", "fraction": 0.55, "fractionGroup": "199"}
+		]}`, "159.0.8154.113"},
 		{"none", `{"releases": [{"version": "160.0.8195.44", "fraction": 0.005}]}`, ""},
 		{"empty", `{}`, ""},
 		{"not a version", `{"releases": [{"version": "160; rm", "fraction": 1}]}`, ""},

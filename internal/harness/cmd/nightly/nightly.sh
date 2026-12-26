@@ -9,15 +9,17 @@ main() {
 	config=$1
 	cd "$(dirname "$0")/../.."
 
-	git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
+	# The repository is public: no credentials, and none asked for.
+	export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+	git -c credential.helper= -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 \
+		fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
 	git reset --quiet --hard
 	git clean --quiet -fd
 	git switch --quiet --detach origin/main
 
-	bin=$(mktemp -d)
-	trap 'rm -rf "$bin"' EXIT
-	go build -o "$bin/nightly" ./cmd/nightly
-	"$bin/nightly" -config "$config"
+	bin="$(git rev-parse --absolute-git-dir)/nightly"
+	go build -o "$bin" ./cmd/nightly
+	exec "$bin" -config "$config"
 }
 
 main "$@"

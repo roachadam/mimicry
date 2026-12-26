@@ -190,6 +190,8 @@ func parseChromeRollout(data []byte) (string, error) {
 	type served struct {
 		Version  string  `json:"version"`
 		Fraction float64 `json:"fraction"`
+		// Group is the releases whose fractions add up to all users.
+		Group string `json:"fractionGroup"`
 	}
 
 	var history struct {
@@ -205,9 +207,8 @@ func parseChromeRollout(data []byte) (string, error) {
 		}
 	}
 
-	releases := slices.DeleteFunc(history.Releases, func(r served) bool {
-		return r.Fraction <= 0
-	})
+	releases := history.Releases
+
 	slices.SortFunc(releases, func(a, b served) int {
 		c, _ := compareVersions(b.Version, a.Version)
 
@@ -217,6 +218,12 @@ func parseChromeRollout(data []byte) (string, error) {
 	newest, share := "", 0.0
 
 	for _, r := range releases {
+		// The newest release's group: an older one can still be listed
+		// beside it, and would count its users twice.
+		if r.Fraction <= 0 || r.Group != releases[0].Group {
+			continue
+		}
+
 		if major(r.Version) != major(newest) {
 			newest = r.Version
 		}
@@ -506,7 +513,7 @@ func report(stale []behind, diffs []anchorDiff) string {
 
 	var b strings.Builder
 
-	b.WriteString("Found by the weekly release watch (`.github/workflows/release-watch.yml`, which runs `go run ./cmd/releasewatch` in `internal/harness/`). " +
+	b.WriteString("Found by the daily release watch (`.github/workflows/release-watch.yml`, which runs `go run ./cmd/releasewatch` in `internal/harness/`). " +
 		"It never changes a profile: a refresh needs a capture of the new release (decision 0003). See `docs/refreshing-profiles.md`. " +
 		"The watch rewrites this description while it finds something, and closes the issue once it finds nothing.\n")
 

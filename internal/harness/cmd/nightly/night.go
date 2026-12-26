@@ -109,7 +109,7 @@ func (n *night) run(ctx context.Context) error {
 		}
 
 		if state[t.key()] >= maxAttempts {
-			problems = append(problems, fmt.Sprintf("`%s`: tried on %d nights without a pull request; run the refresh by hand", t.profile(), maxAttempts))
+			problems = append(problems, fmt.Sprintf("`%s`: tried on %d nights and no pull request is open; run the refresh by hand", t.profile(), maxAttempts))
 
 			continue
 		}
@@ -178,7 +178,7 @@ func (n *night) run(ctx context.Context) error {
 
 		for _, t := range targets {
 			if !slices.ContainsFunc(open, func(title string) bool { return names(title, t.profile()) }) {
-				problems = append(problems, fmt.Sprintf("`%s`: the refresh opened no pull request (night %d of %d); the log is on the machine that ran it", t.profile(), state[t.key()], maxAttempts))
+				problems = append(problems, fmt.Sprintf("`%s`: the refresh left no open pull request (night %d of %d); the log is on the machine that ran it", t.profile(), state[t.key()], maxAttempts))
 			}
 		}
 	}

@@ -101,11 +101,13 @@ It signs in as a GitHub App installed on this repository alone, with Contents,
 Issues and Pull requests read and write, and no webhook. Every `gh` it or
 `cmd/refresh` runs is `cmd/nightly` itself, which makes a token good for an
 hour and passes it to the real `gh`; git takes its credentials from there. The
-machine's own `gh` login and git configuration are not read.
+machine's own `gh` login and the user's git configuration are not read, and a
+clone whose origin is not the repository over https is refused.
 
 ### Setting it up
 
-1. A clone used for nothing else: every run discards its changes.
+1. An https clone used for nothing else: every run discards its uncommitted
+   changes.
 2. ssh from that Mac to each capture machine without a prompt, itself
    included (`-mini` is an alias too).
 3. The configuration, kept out of the repository, readable by its user only:

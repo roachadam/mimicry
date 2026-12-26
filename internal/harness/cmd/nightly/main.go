@@ -98,6 +98,11 @@ func loadConfig(path string) (*config, error) {
 		}
 	}
 
+	// By name, or in the state directory, it would be this program again.
+	if rel, err := filepath.Rel(c.State, c.GH); !filepath.IsAbs(c.GH) || err == nil && filepath.IsLocal(rel) {
+		return nil, fmt.Errorf("%s: gh %q: want the real gh's absolute path", path, c.GH)
+	}
+
 	return &c, nil
 }
 
@@ -134,6 +139,10 @@ func run() error {
 		return err
 	}
 
+	if err := c.checkOrigin(ctx); err != nil {
+		return err
+	}
+
 	n := &night{
 		config:  c,
 		dryRun:  *dryRun,
@@ -166,7 +175,9 @@ func lock(path string) (func(), error) {
 
 // environment makes every command this process runs, cmd/refresh's gh and
 // git included, sign in to GitHub as the app and never as the user: gh is
-// this program (runGH), and gh's and git's configurations are its own.
+// this program (runGH) with a configuration of its own, and git reads no
+// configuration but the clone's, whose identity and credential helpers the
+// environment overrides.
 func (c *config) environment(path string) error {
 	self, err := os.Executable()
 	if err != nil {
@@ -193,21 +204,24 @@ func (c *config) environment(path string) error {
 		return err
 	}
 
-	gitConfig := filepath.Join(c.State, "gitconfig")
-
-	text := fmt.Sprintf("[user]\n\tname = %q\n\temail = %q\n[credential]\n\thelper = \"!gh auth git-credential\"\n", c.GitName, c.GitEmail)
-	if err := os.WriteFile(gitConfig, []byte(text), 0o600); err != nil {
-		return err
-	}
-
 	for k, v := range map[string]string{
 		"PATH":                bin + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"GH_CONFIG_DIR":       filepath.Join(c.State, "gh"),
 		"GH_REPO":             c.Repo,
-		"GIT_CONFIG_GLOBAL":   gitConfig,
+		"GIT_CONFIG_GLOBAL":   os.DevNull,
 		"GIT_CONFIG_NOSYSTEM": "1",
 		"GIT_TERMINAL_PROMPT": "0",
-		configEnv:             path,
+		"GIT_AUTHOR_NAME":     c.GitName,
+		"GIT_AUTHOR_EMAIL":    c.GitEmail,
+		"GIT_COMMITTER_NAME":  c.GitName,
+		"GIT_COMMITTER_EMAIL": c.GitEmail,
+		// An empty helper clears the ones configured before it.
+		"GIT_CONFIG_COUNT":   "2",
+		"GIT_CONFIG_KEY_0":   "credential.helper",
+		"GIT_CONFIG_VALUE_0": "",
+		"GIT_CONFIG_KEY_1":   "credential.helper",
+		"GIT_CONFIG_VALUE_1": "!gh auth git-credential",
+		configEnv:            path,
 	} {
 		if err := os.Setenv(k, v); err != nil {
 			return err
@@ -218,6 +232,22 @@ func (c *config) environment(path string) error {
 		if err := os.Unsetenv(k); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+// checkOrigin refuses a clone that pushes anywhere but to the repository
+// over https: over ssh it would sign in with the user's key.
+func (c *config) checkOrigin(ctx context.Context) error {
+	out, err := exec.CommandContext(ctx, "git", "remote", "get-url", "--push", "origin").Output()
+	if err != nil {
+		return fmt.Errorf("reading the clone's origin: %w", err)
+	}
+
+	want := "https://github.com/" + c.Repo
+	if got := strings.TrimSuffix(strings.TrimSpace(string(out)), ".git"); got != want {
+		return fmt.Errorf("the clone's origin is %s: want %s", got, want)
 	}
 
 	return nil
