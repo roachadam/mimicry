@@ -45,12 +45,14 @@ IPv4 address on that network with `-listen`.
 
 ## Knowing when to refresh
 
-A weekly workflow, [Release watch](../.github/workflows/release-watch.yml)
+A daily workflow, [Release watch](../.github/workflows/release-watch.yml)
 (also run by hand from the Actions tab), runs `go run ./cmd/releasewatch` in
 `internal/harness/` and reports two things the profiles fall behind on:
 
 - A stable release newer than the newest profile of its browser on its
-  platform: Chrome on macOS, Windows and iOS (a new major; chromiumdash),
+  platform: Chrome on macOS, Windows and Linux (a new major once at least half
+  of its users are served it; Google's version history) and on iOS (a new
+  major; chromiumdash),
   Edge on macOS, Windows and Linux (a new major; Microsoft's update feed,
   `edgeupdates.microsoft.com/api/products`, its Stable releases),
   Brave on macOS, Windows and Linux (a new Chromium major; Brave's feed,
@@ -72,6 +74,59 @@ finds nothing. It never changes a profile: refresh as below, and the next
 run closes the issue. A feed it cannot read fails the run, which GitHub
 reports like any failed scheduled workflow. Run the command locally to see
 the same report on stdout.
+
+Chrome's desktop releases wait for half of the users because Google serves a
+new major to a few first: 160 stayed at 0.5% for weeks from 9 December 2026,
+and a profile of it would have stood out more than 159's.
+
+## Nightly refreshes
+
+`cmd/nightly` runs unattended on the second Mac. Each night it
+
+1. asks `releasewatch -json` what is newer than the profiles; Safari counts
+   by the version installed on that Mac, and the iPhone is left out;
+2. leaves out a profile with an open refresh pull request, a machine that
+   does not answer, and a release already tried on three nights;
+3. runs `cmd/refresh -pr` for the rest, in quick mode, which opens a **draft**
+   pull request;
+4. keeps one issue, "Nightly refresh: could not refresh every profile", open
+   while something is left, naming profiles only.
+
+It never merges. A new browser behaviour fails a test and marks the pull
+request "needs a look".
+
+### GitHub access
+
+It signs in as a GitHub App installed on this repository alone, with Contents,
+Issues and Pull requests read and write, and no webhook. Every `gh` it or
+`cmd/refresh` runs is `cmd/nightly` itself, which makes a token good for an
+hour and passes it to the real `gh`; git takes its credentials from there. The
+machine's own `gh` login and git configuration are not read.
+
+### Setting it up
+
+1. A clone used for nothing else: every run discards its changes.
+2. ssh from that Mac to each capture machine without a prompt, itself
+   included (`-mini` is an alias too).
+3. The configuration, kept out of the repository, readable by its user only:
+
+   ```json
+   {
+     "appId": "123456", "appKey": "/Users/example/.config/mimicry/github-app.pem",
+     "repo": "roachadam/mimicry", "gh": "/opt/homebrew/bin/gh",
+     "gitName": "example[bot]", "gitEmail": "1+example[bot]@users.noreply.github.com",
+     "state": "/Users/example/.local/state/mimicry-nightly",
+     "mini": "mac.example", "windows": "windows.example",
+     "linux": "windows.example", "wsl": "Ubuntu", "wslUser": "capture"
+   }
+   ```
+
+4. A launchd agent (not a daemon: the browsers need the logged-in screen)
+   that runs `internal/harness/cmd/nightly/nightly.sh <configuration>` of that
+   clone, with Go and the usual tools in `PATH`.
+
+`go run ./cmd/nightly -config <configuration> -dry-run` says what a night
+would do.
 
 ## Two modes
 

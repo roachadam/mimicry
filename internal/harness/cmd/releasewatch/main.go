@@ -6,20 +6,26 @@
 //
 //	go run ./cmd/releasewatch   # in internal/harness/
 //
-// It reads chromiumdash (Chrome on macOS, Windows and iOS), Microsoft's
+// It reads Chrome's version history (Chrome on macOS, Windows and Linux: the
+// newest major at least half of its users are served, since a profile of one
+// few people run would stand out), chromiumdash (Chrome on iOS), Microsoft's
 // Edge update feed (Edge on macOS, Windows and Linux), Brave's version
 // feed (Brave on macOS, Windows and Linux), Mozilla's product-details
 // (Firefox on macOS and Windows; it has no Firefox for iOS version),
 // Apple's Safari release notes (Safari on macOS and iOS) and
 // Chromium's root_store.textproto at each platform's stable tag. It writes
 // the findings as an issue body in Markdown to stdout, nothing when there
-// are none, and what it read to stderr; it fails when a feed does.
-// .github/workflows/release-watch.yml runs it weekly and keeps one issue
+// are none, and what it read to stderr; it fails when a feed does. With
+// -json it writes them as JSON instead, for cmd/nightly, without the trust
+// anchors.
+// .github/workflows/release-watch.yml runs it daily and keeps one issue
 // up to date with its output.
 package main
 
 import (
 	"context"
+	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,6 +44,10 @@ const extTrustAnchors profile.Code = 0xca34
 
 // rootStoreURL is Chromium's root store at a tag, on GitHub's mirror.
 const rootStoreURL = "https://raw.githubusercontent.com/chromium/chromium/%s/net/data/ssl/chrome_root_store/root_store.textproto"
+
+// chromeRolloutURL is the releases Chrome's stable channel serves now on a
+// desktop platform, with the share of its users each goes to.
+const chromeRolloutURL = "https://versionhistory.googleapis.com/v1/chrome/platforms/%s/channels/stable/versions/all/releases?filter=endtime=none"
 
 // edgeUpdatesURL is Microsoft's Edge update feed: every channel's current
 // releases, per platform and architecture.
@@ -60,20 +70,20 @@ var feeds = []feed{
 	{
 		browser:   "chrome",
 		platforms: []string{"macos"},
-		url:       "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=1",
-		parse:     parseChrome,
+		url:       fmt.Sprintf(chromeRolloutURL, "mac"),
+		parse:     parseChromeRollout,
 	},
 	{
 		browser:   "chrome",
 		platforms: []string{"windows"},
-		url:       "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Windows&num=1",
-		parse:     parseChrome,
+		url:       fmt.Sprintf(chromeRolloutURL, "win64"),
+		parse:     parseChromeRollout,
 	},
 	{
 		browser:   "chrome",
 		platforms: []string{"linux"},
-		url:       "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Linux&num=1",
-		parse:     parseChrome,
+		url:       fmt.Sprintf(chromeRolloutURL, "linux"),
+		parse:     parseChromeRollout,
 	},
 	{
 		browser:   "chrome",
@@ -127,6 +137,10 @@ func main() {
 }
 
 func run() error {
+	asJSON := flag.Bool("json", false, "write the newest profiles and the releases newer than them as JSON (cmd/nightly)")
+
+	flag.Parse()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
@@ -174,6 +188,10 @@ func run() error {
 		return err
 	}
 
+	if *asJSON {
+		return writeJSON(os.Stdout, builtins, stale)
+	}
+
 	diffs, err := checkAnchors(ctx, client, releases, builtins)
 	if err != nil {
 		return err
@@ -183,6 +201,35 @@ func run() error {
 	fmt.Print(report(stale, diffs))
 
 	return nil
+}
+
+// writeJSON writes the newest profiles and what is newer than them.
+func writeJSON(w io.Writer, builtins []builtin, stale []behind) error {
+	type entry struct {
+		Browser  string `json:"browser"`
+		Platform string `json:"platform"`
+		Version  string `json:"version"`
+	}
+
+	out := struct {
+		// Profiles are the newest profile of each browser on each platform.
+		Profiles []entry `json:"profiles"`
+		// Behind are the stable releases newer than theirs.
+		Behind []entry `json:"behind"`
+	}{
+		Profiles: []entry{},
+		Behind:   []entry{},
+	}
+
+	for _, b := range builtins {
+		out.Profiles = append(out.Profiles, entry{b.browser, b.platform, b.version})
+	}
+
+	for _, b := range stale {
+		out.Behind = append(out.Behind, entry{b.release.browser, b.release.platform, b.release.version})
+	}
+
+	return json.NewEncoder(w).Encode(out)
 }
 
 // checkAnchors compares each newest Chrome profile sending trust anchors

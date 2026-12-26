@@ -1,4 +1,4 @@
-# Weekly, and by hand: cmd/releasewatch (internal/harness/) compares the
+# Daily, and by hand: cmd/releasewatch (internal/harness/) compares the
 # browsers' stable releases with the newest built-in profiles (Safari's
 # minor version included), and Chromium's root store at Chrome's stable tag
 # with the newest Chrome profiles' trust anchors (0xca34). While it finds
@@ -11,7 +11,7 @@ name: Release watch
 
 on:
   schedule:
-    - cron: '29 7 * * 1'
+    - cron: '29 7 * * *'
   workflow_dispatch:
 
 permissions:

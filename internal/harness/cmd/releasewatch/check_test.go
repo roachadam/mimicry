@@ -428,3 +428,38 @@ func TestTrustAnchors(t *testing.T) {
 		}
 	}
 }
+
+// Chrome's desktop release is the newest major at least half of its users
+// are served, not one still being tried on a few.
+func TestParseChromeRollout(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		data string
+		want string
+	}{
+		{"as on 2026-12-26", `{"releases": [
+			{"version": "160.0.8195.45", "fraction": 0},
+			{"version": "160.0.8195.44", "fraction": 0.005},
+			{"version": "159.0.8154.113", "fraction": 0.99},
+			{"version": "159.0.8154.109", "fraction": 0.005}
+		]}`, "159.0.8154.113"},
+		{"half reached by two builds, unordered", `{"releases": [
+			{"version": "159.0.8154.113", "fraction": 0.5},
+			{"version": "160.0.8195.44", "fraction": 0.2},
+			{"version": "160.0.8195.60", "fraction": 0.3}
+		]}`, "160.0.8195.60"},
+		{"reached with the major after it", `{"releases": [
+			{"version": "161.0.1.1", "fraction": 0.1},
+			{"version": "160.0.8195.60", "fraction": 0.45},
+			{"version": "159.0.8154.113", "fraction": 0.45}
+		]}`, "160.0.8195.60"},
+		{"none", `{"releases": [{"version": "160.0.8195.44", "fraction": 0.005}]}`, ""},
+		{"empty", `{}`, ""},
+		{"not a version", `{"releases": [{"version": "160; rm", "fraction": 1}]}`, ""},
+	} {
+		got, err := parseChromeRollout([]byte(tc.data))
+		if got != tc.want || (err == nil) != (tc.want != "") {
+			t.Errorf("%s: %q, %v; want %q", tc.name, got, err, tc.want)
+		}
+	}
+}

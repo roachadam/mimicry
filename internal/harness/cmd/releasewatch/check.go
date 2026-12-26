@@ -178,6 +178,64 @@ func parseChrome(data []byte) (string, error) {
 	return releases[0].Version, nil
 }
 
+// rolloutShare is the share of Chrome's users a major must be served to
+// before its profile is wanted: 160 stayed at 0.5% of macOS and Windows for
+// weeks after its first stable release (December 2026).
+const rolloutShare = 0.5
+
+// parseChromeRollout reads Chrome's version history (chromeRolloutURL): the
+// highest version, among those served to anyone, of the newest major that
+// with the majors after it reaches rolloutShare of the users.
+func parseChromeRollout(data []byte) (string, error) {
+	type served struct {
+		Version  string  `json:"version"`
+		Fraction float64 `json:"fraction"`
+	}
+
+	var history struct {
+		Releases []served `json:"releases"`
+	}
+	if err := json.Unmarshal(data, &history); err != nil {
+		return "", fmt.Errorf("chrome version history: %w", err)
+	}
+
+	for _, r := range history.Releases {
+		if !chromeVersion.MatchString(r.Version) {
+			return "", fmt.Errorf("chrome version history: version %q is not a Chrome version", r.Version)
+		}
+	}
+
+	releases := slices.DeleteFunc(history.Releases, func(r served) bool {
+		return r.Fraction <= 0
+	})
+	slices.SortFunc(releases, func(a, b served) int {
+		c, _ := compareVersions(b.Version, a.Version)
+
+		return c
+	})
+
+	newest, share := "", 0.0
+
+	for _, r := range releases {
+		if major(r.Version) != major(newest) {
+			newest = r.Version
+		}
+
+		if share += r.Fraction; share >= rolloutShare {
+			return newest, nil
+		}
+	}
+
+	return "", errors.New("chrome version history: no major reaches half of the users")
+}
+
+// major is a dotted version's first number.
+func major(version string) string {
+	m, _, _ := strings.Cut(version, ".")
+
+	return m
+}
+
 // dottedVersion is a version of dot-separated numbers.
 var dottedVersion = regexp.MustCompile(`^\d+(?:\.\d+)*$`)
 
