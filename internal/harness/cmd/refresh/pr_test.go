@@ -900,6 +900,45 @@ func TestPRRecreatesMissingBranchAtRecordedCommit(t *testing.T) {
 	}
 }
 
+// A run stopped by the private check has made its branch but no commit.
+// Resumed from origin/main, which has moved on, it commits there.
+func TestPRResumesBeforeCommit(t *testing.T) {
+	fx := newGitFixture(t)
+	gh := newFakeGH()
+	client := &githubPRClient{dir: fx.repo, gh: gh}
+	o := runOutcome()
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+
+	files := addRunFiles(t, fx.repo)
+	writeRepoFile(t, fx.repo, files[0], "/Users/"+"somebody/profile\n")
+
+	if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err == nil || r.PRCommit != "" {
+		t.Fatalf("openPR: %v, commit %q; want the private check to stop it", err, r.PRCommit)
+	}
+
+	gitRun(t, fx.repo, "reset", "--hard")
+	gitRun(t, fx.repo, "clean", "-fd")
+	gitRun(t, fx.repo, "switch", "main")
+	writeRepoFile(t, fx.repo, "moved.txt", "main moved\n")
+	gitRun(t, fx.repo, "add", "moved.txt")
+	gitRun(t, fx.repo, "commit", "-m", "main moved")
+	gitRun(t, fx.repo, "push", "origin", "main")
+
+	addRunFiles(t, fx.repo)
+
+	if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+		t.Fatal(err)
+	}
+
+	if parent, base := gitRun(t, fx.repo, "rev-parse", "refresh/stamp^"), gitRun(t, fx.repo, "rev-parse", "main"); parent != base || r.PRBase != base {
+		t.Errorf("committed on %s, base %s; want main's %s", parent, r.PRBase, base)
+	}
+
+	if len(gh.created) != 1 {
+		t.Errorf("created %d pull requests; want 1", len(gh.created))
+	}
+}
+
 // A run whose pull request could not be opened has already pushed its
 // commit. Resumed from origin/main, which may have moved on, it installs
 // its files again and ends with that branch and one pull request.

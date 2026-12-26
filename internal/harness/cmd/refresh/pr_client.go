@@ -159,7 +159,8 @@ func (c *githubPRClient) currentBranch(ctx context.Context) string {
 
 // PrepareBranch creates the run's branch or reuses it only when its head is
 // exactly the commit this run recorded (recordedCommit). A branch without a
-// recorded commit, or with any other head, is refused. The worktree's
+// recorded commit, or with any other head, is refused, unless the run made
+// it (runBase) and it holds nothing yet. The worktree's
 // uncommitted changes, what a resumed run installed again, move to the
 // branch (carry).
 func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recordedCommit, runBase string) error {
@@ -195,6 +196,16 @@ func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recor
 
 		if err := c.carry(ctx, "-c", branch, recordedCommit); err != nil {
 			return fmt.Errorf("recreating branch %s at recorded commit %s: %w", branch, recordedCommit, err)
+		}
+
+		return nil
+	}
+
+	// The run recorded a base, so it made this branch, and stopped before
+	// its commit (the private check found something): start it again here.
+	if recordedCommit == "" && runBase != "" && remoteHead == "" && c.isAncestor(ctx, localHead, "HEAD") {
+		if _, err := c.git(ctx, "switch", "-C", branch); err != nil {
+			return fmt.Errorf("starting branch %s again: %w", branch, err)
 		}
 
 		return nil
