@@ -250,7 +250,7 @@ func (r *refreshRun) prBody(outcomes []*outcome, needsLook bool) string {
 		fmt.Fprintf(&b, "**%s** (from `%s`):\n\n", name, o.p.Previous)
 
 		if text, ok := o.profileDiff(); ok {
-			b.WriteString(text)
+			b.WriteString(shortenDiff(text, maxPRDiffs/len(outcomes)))
 			b.WriteString("\n")
 		} else {
 			b.WriteString("Not obtained: the profile diff was not produced.\n\n")
@@ -465,6 +465,22 @@ func (o *outcome) profileDiff() (string, bool) {
 	}
 
 	return b.String(), true
+}
+
+// maxPRDiffs is how many bytes of profile changes a PR body holds in all:
+// GitHub takes 65536 characters, and the other sections need the rest.
+const maxPRDiffs = 40000
+
+// shortenDiff cuts a profile diff (writeProfileDiff's lines) to the whole
+// lines that fit in limit bytes, saying how many it left out.
+func shortenDiff(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+
+	end := strings.LastIndexByte(text[:limit], '\n') + 1
+
+	return text[:end] + fmt.Sprintf("\n%d more lines are in the committed report.\n", strings.Count(text[end:], "\n"))
 }
 
 // resultText is one verification result for the PR body from typed facts,
