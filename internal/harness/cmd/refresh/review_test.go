@@ -417,3 +417,21 @@ func TestLoadRunValidatesCaptureCategory(t *testing.T) {
 		t.Errorf("unknown category became %q; want %q", got.Plans[1].CaptureCategory, failOther)
 	}
 }
+
+// A profile diff too long for a pull request is cut at a line, and the
+// lines left out are counted.
+func TestShortenDiff(t *testing.T) {
+	const text = "- one\n- two\n- three\n"
+
+	if got := shortenDiff(text, len(text)); got != text {
+		t.Errorf("a diff that fits became %q", got)
+	}
+
+	if got, want := shortenDiff(text, 14), "- one\n- two\n\n1 more lines are in the committed report.\n"; got != want {
+		t.Errorf("got %q; want %q", got, want)
+	}
+
+	if got, want := shortenDiff(text, 3), "\n3 more lines are in the committed report.\n"; got != want {
+		t.Errorf("got %q; want %q", got, want)
+	}
+}
