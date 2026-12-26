@@ -134,7 +134,7 @@ func (c *githubPRClient) Preflight(ctx context.Context) error {
 	}
 
 	if head != originMain {
-		return fmt.Errorf("worktree HEAD is not current origin/main; fetch and rebase or merge origin/main first")
+		return errors.New("worktree HEAD is not current origin/main: fetch, then `git switch --detach origin/main` (also to resume a run that already made its branch)")
 	}
 
 	if err := c.gh.AuthStatus(ctx); err != nil {
@@ -159,7 +159,9 @@ func (c *githubPRClient) currentBranch(ctx context.Context) string {
 
 // PrepareBranch creates the run's branch or reuses it only when its head is
 // exactly the commit this run recorded (recordedCommit). A branch without a
-// recorded commit, or with any other head, is refused.
+// recorded commit, or with any other head, is refused. The worktree's
+// uncommitted changes, what a resumed run installed again, move to the
+// branch (carry).
 func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recordedCommit, runBase string) error {
 	localHead, localExists, err := c.headOf(ctx, "refs/heads/"+branch)
 	if err != nil {
@@ -191,7 +193,7 @@ func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recor
 			return fmt.Errorf("recorded commit %s is not a child of the run's base %s; refusing to recreate %s", recordedCommit, runBase, branch)
 		}
 
-		if _, err := c.git(ctx, "switch", "-c", branch, recordedCommit); err != nil {
+		if err := c.carry(ctx, "-c", branch, recordedCommit); err != nil {
 			return fmt.Errorf("recreating branch %s at recorded commit %s: %w", branch, recordedCommit, err)
 		}
 
@@ -219,7 +221,7 @@ func (c *githubPRClient) PrepareBranch(ctx context.Context, branch string, recor
 			return fmt.Errorf("fetching origin/%s: %w", branch, err)
 		}
 
-		if _, err := c.git(ctx, "switch", "-c", branch, "--track", "origin/"+branch); err != nil {
+		if err := c.carry(ctx, "-c", branch, "--track", "origin/"+branch); err != nil {
 			return fmt.Errorf("checking out origin/%s: %w", branch, err)
 		}
 
@@ -238,11 +240,89 @@ func (c *githubPRClient) switchTo(ctx context.Context, branch string) error {
 		return nil
 	}
 
-	if _, err := c.git(ctx, "switch", branch); err != nil {
+	if err := c.carry(ctx, branch); err != nil {
 		return fmt.Errorf("switching to %s: %w", branch, err)
 	}
 
 	return nil
+}
+
+// carry runs git switch with args and the worktree's uncommitted changes
+// set aside, then writes each changed file on the new
+// branch as it was: git refuses to switch over them, and applying them as a
+// patch would conflict with the same files already committed there. When it
+// fails, the changes stay in, or return from, git's stash. An ignored file
+// the branch tracks fails it rather than being overwritten.
+func (c *githubPRClient) carry(ctx context.Context, args ...string) error {
+	args = append([]string{"switch", "--no-overwrite-ignore"}, args...)
+
+	changed, err := c.ChangedFiles(ctx)
+	if err != nil {
+		return err
+	}
+
+	if len(changed) == 0 {
+		_, err := c.git(ctx, args...)
+
+		return err
+	}
+
+	before, _, err := c.headOf(ctx, "refs/stash")
+	if err != nil {
+		return err
+	}
+
+	if _, err := c.git(ctx, "stash", "push", "--include-untracked", "--message", "cmd/refresh"); err != nil {
+		return err
+	}
+
+	stash, _, err := c.headOf(ctx, "refs/stash")
+	if err != nil {
+		return fmt.Errorf("%w (the run's files are in git's stash)", err)
+	}
+
+	if stash == before {
+		return errors.New("git stashed none of the run's files")
+	}
+
+	if _, err := c.git(ctx, args...); err != nil {
+		if _, perr := c.git(ctx, "stash", "pop"); perr != nil {
+			return errors.Join(err, perr)
+		}
+
+		return err
+	}
+
+	for _, file := range changed {
+		if err := c.unstash(ctx, stash, file); err != nil {
+			return fmt.Errorf("%w (the run's files are in git stash %s)", err, stash)
+		}
+	}
+
+	_, err = c.git(ctx, "stash", "drop")
+
+	return err
+}
+
+// unstash writes file as stash commit stash holds it: in its tree if git
+// tracked the file, in its third parent's if not, and removed if in neither.
+func (c *githubPRClient) unstash(ctx context.Context, stash, file string) error {
+	for _, tree := range []string{stash, stash + "^3"} {
+		if _, err := c.runIn(ctx, "cat-file", "-e", tree+":"+file); err != nil {
+			continue
+		}
+
+		_, err := c.git(ctx, "restore", "--source", tree, "--worktree", "--", ":(top,literal)"+file)
+
+		return err
+	}
+
+	err := os.Remove(filepath.Join(c.dir, file))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	return err
 }
 
 func (c *githubPRClient) ChangedFiles(ctx context.Context) ([]string, error) {
@@ -627,7 +707,11 @@ func (r *refreshRun) openPR(ctx context.Context, cfg config, outcomes []*outcome
 	}
 
 	r.PRBranch = branch
-	r.PRBase = base
+
+	if r.PRCommit == "" {
+		// The recorded commit's base stays what it was made on.
+		r.PRBase = base
+	}
 
 	if err := r.save(); err != nil {
 		return err

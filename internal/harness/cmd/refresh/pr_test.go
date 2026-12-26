@@ -900,6 +900,104 @@ func TestPRRecreatesMissingBranchAtRecordedCommit(t *testing.T) {
 	}
 }
 
+// A run whose pull request could not be opened has already pushed its
+// commit. Resumed from origin/main, which may have moved on, it installs
+// its files again and ends with that branch and one pull request.
+func TestPRResumesAfterCommit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// again changes the files installed by the resumed run.
+		again func(t *testing.T, repo string)
+		// pruned is the branch gone locally, on origin only.
+		pruned   bool
+		moved    bool
+		recommit bool
+	}{
+		{name: "same files"},
+		{name: "same files, main moved", moved: true},
+		{name: "same files, branch on origin only", pruned: true},
+		{name: "a file changed", recommit: true, again: func(t *testing.T, repo string) {
+			t.Helper()
+			writeRepoFile(t, repo, "profiles/data/chrome-157-macos.json", "derived again\n")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newGitFixture(t)
+			gh := newFakeGH()
+			client := &githubPRClient{dir: fx.repo, gh: gh}
+			o := runOutcome()
+			r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+
+			addRunFiles(t, fx.repo)
+
+			gh.createErr = errors.New("Body is too long")
+
+			if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err == nil {
+				t.Fatal("openPR succeeded without a pull request")
+			}
+
+			gh.createErr = nil
+
+			recorded, base := r.PRCommit, r.PRBase
+			want := gitRun(t, fx.repo, "ls-tree", "-r", recorded)
+
+			gitRun(t, fx.repo, "switch", "main")
+
+			if tc.moved {
+				writeRepoFile(t, fx.repo, "moved.txt", "main moved\n")
+				gitRun(t, fx.repo, "add", "moved.txt")
+				gitRun(t, fx.repo, "commit", "-m", "main moved")
+				gitRun(t, fx.repo, "push", "origin", "main")
+			}
+
+			if tc.pruned {
+				gitRun(t, fx.repo, "branch", "-D", "refresh/stamp")
+			}
+
+			addRunFiles(t, fx.repo)
+
+			if tc.again != nil {
+				tc.again(t, fx.repo)
+			}
+
+			if err := r.openPR(t.Context(), config{pr: true, prClient: client}, []*outcome{o}); err != nil {
+				t.Fatal(err)
+			}
+
+			if len(gh.created) != 1 {
+				t.Errorf("created %d pull requests; want 1", len(gh.created))
+			}
+
+			head := gitRun(t, fx.repo, "rev-parse", "refresh/stamp")
+			if (head != recorded) != tc.recommit {
+				t.Errorf("branch head %s after recorded %s; want a new commit: %v", head, recorded, tc.recommit)
+			}
+
+			if !tc.recommit && gitRun(t, fx.repo, "ls-tree", "-r", "HEAD") != want {
+				t.Error("the branch's files changed")
+			}
+
+			if tc.recommit {
+				if got := gitRun(t, fx.repo, "show", "HEAD:profiles/data/chrome-157-macos.json"); got != "derived again" {
+					t.Errorf("committed profile %q", got)
+				}
+			}
+
+			if r.PRBase != base {
+				t.Errorf("base %s; want the recorded commit's %s", r.PRBase, base)
+			}
+
+			if out := gitRun(t, fx.repo, "stash", "list"); out != "" {
+				t.Errorf("left in the stash: %s", out)
+			}
+
+			if out := gitRun(t, fx.repo, "ls-remote", "--heads", "origin", "refresh/stamp"); !strings.Contains(out, head) {
+				t.Errorf("origin's branch %q; want %s", out, head)
+			}
+		})
+	}
+}
+
 // A recorded commit that is missing locally or is not a child of the run's
 // base is refused rather than starting a fresh branch at origin/main.
 func TestPRRefusesRecreateInvalidCommit(t *testing.T) {
