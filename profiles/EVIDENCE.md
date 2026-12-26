@@ -43,6 +43,7 @@ Where each was captured:
 - **Linux:** Chrome 157.0.8103.38, Firefox 159.0.1, Edge 157.0.4341.60, 158.0.4370.61 and 159.0.4402.72, and Brave 1.99.55.
   - Google's, Mozilla's, Microsoft's and Brave's own builds.
   - In WSL2 (Ubuntu 24.04) on that Windows PC.
+- **Chrome 160** on macOS, Windows and Linux: 160.0.8195.19 from Google's beta channel ([profiles.md](evidence/profiles.md#chrome-160-on-macos-windows-and-linux)).
 - **iOS:**
   - Chrome 157.0.8103.24 and Firefox 159.1 on an iPhone on iOS 27.2; Safari 27.3.1, Chrome 160.0.8195.43 and Firefox 162.1.1 on iOS 27.3.1.
   - Safari 26.6.2 on a second iPhone on iOS 26.7.1.
