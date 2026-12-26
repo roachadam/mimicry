@@ -23,7 +23,7 @@ var errHidden = errors.New("the browser's window is hidden: something covers it,
 
 // visibleWait is how long a page may take to report itself visible: a new
 // tab can start hidden, and several browsers may be launching at once.
-const visibleWait = 20 * time.Second
+const visibleWait = 45 * time.Second
 
 // visiblePage reports its visibility at once and on every change.
 const visiblePage = `<!doctype html><title>mimicry visibility check</title><script>

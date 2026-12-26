@@ -6,7 +6,7 @@
 - It writes new captures to `testdata/captures/`.
 - It never overwrites. Delete a capture to retake it.
 - Use visible windows for captures you commit. Headless Chrome reports `HeadlessChrome` in its user agent.
-- Each browser first opens a small page that reports whether it is visible, and the run stops if it is not: a hidden page's timers are throttled or stopped.
+- Each desktop browser with a window (not `-headless`) first opens a small page that reports whether it is visible, and the run stops if it is not: a hidden page's timers are throttled or stopped.
   - Chrome, Edge, Brave and Firefox are launched so that a covered window stays visible (`--disable-backgrounding-occluded-windows`, `widget.windows.window_occlusion_tracking.enabled`).
   - [Safari](browser-setup.md#safari) cannot be, so it is checked after each scenario too.
 - On Linux with no display (a server, WSL), the tool starts Xvfb for the browsers' windows. The browsers run windowed there, not headless.
