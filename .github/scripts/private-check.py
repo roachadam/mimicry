@@ -15,6 +15,10 @@ import re
 import subprocess
 import sys
 
+# A name, since Python before 3.12 (macOS has 3.9) takes no backslash in an
+# f-string expression.
+NEWLINE = b"\n"
+
 # Directories whose Docker networks use made-up private addresses.
 MADE_UP = ("internal/bench/", "internal/harness/cmd/interop/")
 
@@ -49,7 +53,7 @@ def check(path):
         return []
     # The line and kind only: printing the match would publish it in the log.
     return [
-        f"::error file={path},line={data.count(b'\n', 0, m.start()) + 1}::holds a {kind}"
+        f"::error file={path},line={data.count(NEWLINE, 0, m.start()) + 1}::holds a {kind}"
         for kind, pattern in PATTERNS.items()
         if not kind.startswith("private") or not path.endswith("_test.go") and not path.startswith(MADE_UP)
         if any(literal in data for literal in LITERALS[kind])
