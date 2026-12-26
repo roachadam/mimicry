@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -216,11 +217,13 @@ func (c *config) environment(path string) error {
 		"GIT_COMMITTER_NAME":  c.GitName,
 		"GIT_COMMITTER_EMAIL": c.GitEmail,
 		// An empty helper clears the ones configured before it.
-		"GIT_CONFIG_COUNT":   "2",
+		"GIT_CONFIG_COUNT":   "3",
 		"GIT_CONFIG_KEY_0":   "credential.helper",
 		"GIT_CONFIG_VALUE_0": "",
 		"GIT_CONFIG_KEY_1":   "credential.helper",
 		"GIT_CONFIG_VALUE_1": "!gh auth git-credential",
+		"GIT_CONFIG_KEY_2":   "core.hooksPath",
+		"GIT_CONFIG_VALUE_2": os.DevNull,
 		configEnv:            path,
 	} {
 		if err := os.Setenv(k, v); err != nil {
@@ -237,9 +240,24 @@ func (c *config) environment(path string) error {
 	return nil
 }
 
-// checkOrigin refuses a clone that pushes anywhere but to the repository
-// over https: over ssh it would sign in with the user's key.
+// cloneConfig are the settings git itself writes into a clone.
+var cloneConfig = regexp.MustCompile(`^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)|remote\.origin\.(url|fetch)|branch\..*)$`)
+
+// checkOrigin refuses a clone that is not of the repository over https, or
+// that was configured further: a rewritten URL, an added header, an ssh
+// command or a signing key would sign in, or sign, as the user.
 func (c *config) checkOrigin(ctx context.Context) error {
+	names, err := exec.CommandContext(ctx, "git", "config", "--local", "--name-only", "--list").Output()
+	if err != nil {
+		return fmt.Errorf("reading the clone's configuration: %w", err)
+	}
+
+	for _, name := range strings.FieldsSeq(string(names)) {
+		if !cloneConfig.MatchString(name) {
+			return fmt.Errorf("the clone's git configuration sets %s: use a fresh clone", name)
+		}
+	}
+
 	out, err := exec.CommandContext(ctx, "git", "remote", "get-url", "--push", "origin").Output()
 	if err != nil {
 		return fmt.Errorf("reading the clone's origin: %w", err)

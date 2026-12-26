@@ -207,10 +207,14 @@ func parseChromeRollout(data []byte) (string, error) {
 		}
 	}
 
-	releases := history.Releases
-
+	releases := slices.DeleteFunc(history.Releases, func(r served) bool {
+		return r.Fraction <= 0
+	})
 	slices.SortFunc(releases, func(a, b served) int {
 		c, _ := compareVersions(b.Version, a.Version)
+		if c == 0 {
+			c, _ = compareVersions(b.Group, a.Group)
+		}
 
 		return c
 	})
@@ -220,7 +224,7 @@ func parseChromeRollout(data []byte) (string, error) {
 	for _, r := range releases {
 		// The newest release's group: an older one can still be listed
 		// beside it, and would count its users twice.
-		if r.Fraction <= 0 || r.Group != releases[0].Group {
+		if r.Group != releases[0].Group {
 			continue
 		}
 

@@ -19,7 +19,7 @@ func TestEnvironmentOverridesTheClone(t *testing.T) {
 	for _, k := range []string{
 		"PATH", "GH_CONFIG_DIR", "GH_REPO", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT",
 		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_CONFIG_COUNT",
-		"GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", configEnv, "GH_TOKEN", "GITHUB_TOKEN",
+		"GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "GIT_CONFIG_KEY_2", "GIT_CONFIG_VALUE_2", configEnv, "GH_TOKEN", "GITHUB_TOKEN",
 	} {
 		t.Setenv(k, os.Getenv(k))
 	}
@@ -73,8 +73,15 @@ func TestEnvironmentOverridesTheClone(t *testing.T) {
 		t.Errorf("credentials %q, %v; want the app's", out, err)
 	}
 
-	if err := c.checkOrigin(t.Context()); err == nil {
-		t.Error("an ssh origin was accepted")
+	if err := c.checkOrigin(t.Context()); err == nil || !strings.Contains(err.Error(), "user.name") {
+		t.Errorf("a configured clone: %v; want it refused for user.name", err)
+	}
+
+	git("config", "--local", "--remove-section", "user")
+	git("config", "--local", "--remove-section", "credential")
+
+	if err := c.checkOrigin(t.Context()); err == nil || !strings.Contains(err.Error(), "origin is") {
+		t.Errorf("an ssh origin: %v; want it refused", err)
 	}
 
 	git("remote", "set-url", "origin", "https://github.com/owner/name.git")
