@@ -16,14 +16,14 @@ import (
 // cmd/refresh reports as such.
 const exitHidden = 3
 
-// errHidden is Safari's page being hidden: another window covers it, or the
-// screen is locked. macOS suspends a hidden page's timers (Safari 27.3.1
+// errHidden is the browser's page being hidden: another window covers it, or
+// the screen is locked. macOS suspends a hidden page's timers (Safari 27.3.1
 // behind Setup Assistant never ended h3-discovery's idle spell).
 var errHidden = errors.New("the browser's window is hidden: something covers it, or the screen is locked")
 
 // visibleWait is how long a page may take to report itself visible: a new
-// tab can start hidden.
-const visibleWait = 10 * time.Second
+// tab can start hidden, and several browsers may be launching at once.
+const visibleWait = 20 * time.Second
 
 // visiblePage reports its visibility at once and on every change.
 const visiblePage = `<!doctype html><title>mimicry visibility check</title><script>
