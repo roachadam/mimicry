@@ -551,6 +551,7 @@ var h3Gaps = func() map[string]string {
 		"firefox-158-linux/client-hints transport /h3/r-ach-land.nav #1": firefoxSubSplit,
 		"firefox-158-linux/client-hints transport /h3/r-ach.fetch #1":    firefoxSubSplit,
 		// Safari's kinds over HTTP/3 are measured for fetch() only.
+		"safari-27-macos/h3-page TCP www.h3-a.test #2 goaway": safariSecondLoad,
 	}
 	maps.Copy(gaps, h3gap.E2EPins())
 
@@ -559,6 +560,9 @@ var h3Gaps = func() map[string]string {
 
 // firefoxSubSplit is Firefox's client-hints gap (h3Gaps).
 const firefoxSubSplit = "Firefox sent the navigation to sub.ch-a.test, and what followed it there, on a second HTTP/2 connection, 1.6 s after the first, which carried the page's subresource fetches (3 of 3 samples; 1 of firefox-159-linux's 3); mimicry reuses the first. Which requests Firefox groups on a connection is a known gap (decision 0011)"
+
+// safariSecondLoad is Safari 27's page loaded twice (h3Gaps).
+const safariSecondLoad = "Safari 27 also requested the page it navigated to on a second HTTP/2 connection (macOS 27.2: 2 of 3 samples, 27.3.1: 3 of 3; iOS 27.3.1: 1 of 3; Safari 26: none), not captured why; mimicry requests it once (profiles/evidence/gaps.md: Safari's page loaded twice)"
 
 // iosBeacon is Safari 27.2's beacon gap (h3Gaps), on iOS and macOS.
 const iosBeacon = "Safari 27.2 sent the beacon over HTTP/3, on a QUIC connection of its own beside the page's HTTP/2 one (3 of 3 on iOS and macOS); Safari's kinds other than fetch() are not measured over HTTP/3, so mimicry keeps it on TCP"

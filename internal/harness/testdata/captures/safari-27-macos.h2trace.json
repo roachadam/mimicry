@@ -19,42 +19,42 @@
         "length": 0
       },
       {
-        "ms": 44,
+        "ms": 45,
         "type": "HEADERS",
         "stream": 1,
         "flags": 5,
-        "length": 265
+        "length": 267
       },
       {
-        "ms": 49,
+        "ms": 96,
         "type": "HEADERS",
         "stream": 3,
         "flags": 5,
         "length": 92
       },
       {
-        "ms": 49,
+        "ms": 96,
         "type": "HEADERS",
         "stream": 5,
         "flags": 5,
         "length": 128
       },
       {
-        "ms": 49,
+        "ms": 96,
         "type": "HEADERS",
         "stream": 7,
         "flags": 5,
         "length": 30
       },
       {
-        "ms": 51,
+        "ms": 99,
         "type": "HEADERS",
         "stream": 9,
         "flags": 5,
         "length": 35
       },
       {
-        "ms": 56,
+        "ms": 105,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
@@ -62,7 +62,7 @@
         "sentBefore": 2097152
       },
       {
-        "ms": 56,
+        "ms": 105,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
@@ -70,392 +70,392 @@
         "sentBefore": 2097152
       },
       {
-        "ms": 57,
+        "ms": 105,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 2818048
+        "sentBefore": 2195456
       },
       {
-        "ms": 57,
+        "ms": 105,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 2834432
+        "sentBefore": 2195456
       },
       {
-        "ms": 61,
+        "ms": 106,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 4128759
+        "sentBefore": 2605056
       },
       {
-        "ms": 61,
+        "ms": 108,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 4128759
+        "sentBefore": 3276800
       },
       {
-        "ms": 61,
+        "ms": 108,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 4145143
+        "sentBefore": 3604480
       },
       {
-        "ms": 61,
+        "ms": 109,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 4145143
+        "sentBefore": 4145152
       },
       {
-        "ms": 63,
+        "ms": 111,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 4653056
+      },
+      {
+        "ms": 112,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 5111808
+      },
+      {
+        "ms": 113,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5243605
+      },
+      {
+        "ms": 114,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 5636096
+      },
+      {
+        "ms": 116,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 6193152
+      },
+      {
+        "ms": 117,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 6701056
+      },
+      {
+        "ms": 120,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 7913472
+      },
+      {
+        "ms": 120,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 7913472
+      },
+      {
+        "ms": 120,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 8208384
+      },
+      {
+        "ms": 122,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 8847360
+      },
+      {
+        "ms": 123,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 9371648
+      },
+      {
+        "ms": 124,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 9846784
+      },
+      {
+        "ms": 125,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 10420224
+      },
+      {
+        "ms": 125,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5242880
+      },
+      {
+        "ms": 125,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 10780672
+      },
+      {
+        "ms": 126,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 11354112
+      },
+      {
+        "ms": 127,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 11812864
+      },
+      {
+        "ms": 130,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 13778935
+      },
+      {
+        "ms": 130,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 13778935
+      },
+      {
+        "ms": 131,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 13975543
+      },
+      {
+        "ms": 131,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 13975543
+      },
+      {
+        "ms": 133,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5324791
+      },
+      {
+        "ms": 133,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507895,
-        "sentBefore": 4603895
+        "sentBefore": 15810551
       },
       {
-        "ms": 66,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5276364
-      },
-      {
-        "ms": 66,
+        "ms": 133,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 5390327
+        "sentBefore": 15810551
       },
       {
-        "ms": 71,
+        "ms": 133,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 7176174
+        "sentBefore": 16072695
       },
       {
-        "ms": 71,
+        "ms": 133,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 7176174
+        "sentBefore": 16072695
       },
       {
-        "ms": 74,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 7913454
-      },
-      {
-        "ms": 74,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 7913454
-      },
-      {
-        "ms": 76,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507895,
-        "sentBefore": 8683502
-      },
-      {
-        "ms": 76,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 8683502
-      },
-      {
-        "ms": 80,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 10223589
-      },
-      {
-        "ms": 80,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 10223589
-      },
-      {
-        "ms": 83,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5963758
-      },
-      {
-        "ms": 83,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 11239397
-      },
-      {
-        "ms": 83,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 11239397
-      },
-      {
-        "ms": 83,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507895,
-        "sentBefore": 11386853
-      },
-      {
-        "ms": 83,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 11386853
-      },
-      {
-        "ms": 84,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 11878373
-      },
-      {
-        "ms": 88,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 13156325
-      },
-      {
-        "ms": 88,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 13156325
-      },
-      {
-        "ms": 91,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 14188517
-      },
-      {
-        "ms": 91,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 14188517
-      },
-      {
-        "ms": 92,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 14483429
-      },
-      {
-        "ms": 93,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 14925797
-      },
-      {
-        "ms": 94,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 15794149
-      },
-      {
-        "ms": 95,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 16465893
-      },
-      {
-        "ms": 96,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5455872
-      },
-      {
-        "ms": 107,
+        "ms": 143,
         "type": "HEADERS",
         "stream": 11,
         "flags": 4,
-        "length": 58
+        "length": 59
       },
       {
-        "ms": 107,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 108,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 143,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 2
       },
       {
-        "ms": 108,
+        "ms": 144,
+        "type": "DATA",
+        "stream": 11,
+        "length": 16374
+      },
+      {
+        "ms": 144,
+        "type": "DATA",
+        "stream": 11,
+        "length": 16374
+      },
+      {
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 16372
       },
       {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 108,
-        "type": "DATA",
-        "stream": 11,
-        "length": 16374
-      },
-      {
-        "ms": 108,
-        "type": "DATA",
-        "stream": 11,
-        "length": 16374
-      },
-      {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 108,
+        "ms": 144,
         "type": "DATA",
         "stream": 11,
         "flags": 1,
         "length": 3395
       },
       {
-        "ms": 110,
+        "ms": 145,
         "type": "HEADERS",
         "stream": 13,
         "flags": 5,
         "length": 39
       },
       {
-        "ms": 113,
+        "ms": 148,
         "type": "HEADERS",
         "stream": 15,
         "flags": 5,
         "length": 39
       },
       {
-        "ms": 120,
+        "ms": 170,
         "type": "HEADERS",
         "stream": 17,
         "flags": 5,
-        "length": 46
+        "length": 47
       }
     ],
     "requests": [
       {
         "stream": 1,
         "path": "/",
-        "block": "8287419320eb4db6157a4d498967a5d25426e36075c6bf84408a4148b4a549275a42a13f8690e4b692d49f7ad8d07f66a281b0dae053fad0321aa49d13fda992a49685340c8a6adca7e28104416e277fb521aeba0bc8b1e63258700dae15c2da9fd66c7bf467fa5283752a988a4ea7fed4e25b1063d4c09d5c4a6e1ca3b0cc3806d70ae16f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f86a87dcd30d25f518b2d4b70ddf45abefb4005df4086aec31ec327d785b6007d286f50929bd9abfa5242cb40d25fa523b3e94f684c9f",
+        "block": "8287419320eb4db6157a4d498967a5d25426e36d3ef3ff84408a4148b4a549275a42a13f8690e4b692d49f7adad07f66a281b0dae053fad0321aa49d13fda992a49685340c8a6adca7e28104416e277fb521aeba0bc8b1e63258700dae15c2da9fd66c7bf467fa5283752a988a4ea7fed4e25b1063d4c09d5d95c2a6e1ca3b0cc3806d70ae16ff53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f86a87dcd30d25f518b2d4b70ddf45abefb4005df4086aec31ec327d785b6007d286f50929bd9abfa5242cb40d25fa523b3e94f684c9f",
         "instructions": [
           {
             "rep": "indexed",
@@ -473,7 +473,7 @@
             "rep": "incremental",
             "index": 1,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764",
+            "value": "capture.mimicry.test:54989",
             "huffmanValue": true
           },
           {
@@ -493,7 +493,7 @@
             "rep": "incremental",
             "index": 58,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15",
             "huffmanValue": true
           },
           {
@@ -543,7 +543,7 @@
       {
         "stream": 3,
         "path": "/style.css",
-        "block": "8287c604876109f5415722117f0684427d505fc5538e497ca582211f5f2c7cfdf6800b8773999d29ad17186083ad36d855e93526259e9749509b8d81d71a637f068840e92ac7b0d31aaf7f0685a8eb10f623c57f0585b600fd286fc4",
+        "block": "8287c604876109f5415722117f0684427d505fc5538e497ca582211f5f2c7cfdf6800b8773999d29ad17186083ad36d855e93526259e9749509b8db4fbcfb17f068840e92ac7b0d31aaf7f0685a8eb10f623c57f0585b600fd286fc4",
         "instructions": [
           {
             "rep": "indexed",
@@ -561,7 +561,7 @@
             "rep": "indexed",
             "index": 70,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -581,7 +581,7 @@
             "rep": "indexed",
             "index": 69,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -594,7 +594,7 @@
             "rep": "incremental",
             "index": 51,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/",
+            "value": "https://capture.mimicry.test:54989/",
             "huffmanValue": true
           },
           {
@@ -653,7 +653,7 @@
             "rep": "indexed",
             "index": 76,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -673,7 +673,7 @@
             "rep": "indexed",
             "index": 75,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -686,7 +686,7 @@
             "rep": "indexed",
             "index": 67,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/"
+            "value": "https://capture.mimicry.test:54989/"
           },
           {
             "rep": "indexed",
@@ -742,7 +742,7 @@
             "rep": "indexed",
             "index": 79,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -762,7 +762,7 @@
             "rep": "indexed",
             "index": 78,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -774,7 +774,7 @@
             "rep": "indexed",
             "index": 70,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/"
+            "value": "https://capture.mimicry.test:54989/"
           },
           {
             "rep": "indexed",
@@ -829,7 +829,7 @@
             "rep": "indexed",
             "index": 81,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -849,7 +849,7 @@
             "rep": "indexed",
             "index": 80,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -861,7 +861,7 @@
             "rep": "indexed",
             "index": 71,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/"
+            "value": "https://capture.mimicry.test:54989/"
           },
           {
             "rep": "indexed",
@@ -900,7 +900,7 @@
       {
         "stream": 11,
         "path": "/upload",
-        "block": "8387d4048562dae838e4c140853d8698d57f989d29ad17186083ad36d855e93526259e9749509b8d81d71ac9c0d3cac10f0d8410000003cfbfcd",
+        "block": "8387d4048562dae838e4c140853d8698d57f999d29ad17186083ad36d855e93526259e9749509b8db4fbcfffc9c0d3cac10f0d8410000003cfbfcd",
         "instructions": [
           {
             "rep": "indexed",
@@ -918,7 +918,7 @@
             "rep": "indexed",
             "index": 84,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -936,7 +936,7 @@
           {
             "rep": "incremental",
             "name": "origin",
-            "value": "https://capture.mimicry.test:50764",
+            "value": "https://capture.mimicry.test:54989",
             "huffmanName": true,
             "huffmanValue": true
           },
@@ -956,13 +956,13 @@
             "rep": "indexed",
             "index": 83,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
             "index": 74,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/"
+            "value": "https://capture.mimicry.test:54989/"
           },
           {
             "rep": "indexed",
@@ -1018,7 +1018,7 @@
             "rep": "indexed",
             "index": 85,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -1055,13 +1055,13 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
             "index": 75,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/"
+            "value": "https://capture.mimicry.test:54989/"
           },
           {
             "rep": "indexed",
@@ -1110,7 +1110,7 @@
             "rep": "indexed",
             "index": 86,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -1129,7 +1129,7 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -1141,7 +1141,7 @@
             "rep": "indexed",
             "index": 75,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/"
+            "value": "https://capture.mimicry.test:54989/"
           },
           {
             "rep": "indexed",
@@ -1192,7 +1192,7 @@
       {
         "stream": 17,
         "path": "/done",
-        "block": "8287d604846243d45fc2d4c3739b9d29ad17186083ad36d855e93526259e9749509b8d81d71a62a1f7cbc2d1c1cf",
+        "block": "8287d604846243d45fc2d4c3739c9d29ad17186083ad36d855e93526259e9749509b8db4fbcfb150fbffcbc2d1c1cf",
         "instructions": [
           {
             "rep": "indexed",
@@ -1210,7 +1210,7 @@
             "rep": "indexed",
             "index": 86,
             "name": ":authority",
-            "value": "capture.mimicry.test:50764"
+            "value": "capture.mimicry.test:54989"
           },
           {
             "rep": "without",
@@ -1229,7 +1229,7 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -1241,7 +1241,7 @@
             "rep": "incremental",
             "index": 51,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50764/nav",
+            "value": "https://capture.mimicry.test:54989/nav",
             "huffmanValue": true
           },
           {
@@ -1293,7 +1293,7 @@
         ]
       },
       {
-        "size": 274,
+        "size": 276,
         "frames": [
           3
         ]
@@ -1337,16 +1337,26 @@
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          12,
+          12
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           13
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          14,
+          14
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           15
         ]
       },
@@ -1357,31 +1367,15 @@
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          17,
+          17
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           18
-        ]
-      },
-      {
-        "size": 26,
-        "frames": [
-          19,
-          20
-        ]
-      },
-      {
-        "size": 26,
-        "frames": [
-          21,
-          22
-        ]
-      },
-      {
-        "size": 26,
-        "frames": [
-          23,
-          24
         ]
       }
     ]
@@ -1406,35 +1400,35 @@
         "length": 0
       },
       {
-        "ms": 38,
+        "ms": 39,
         "type": "HEADERS",
         "stream": 1,
         "flags": 5,
-        "length": 265
+        "length": 267
       },
       {
-        "ms": 43,
+        "ms": 44,
         "type": "HEADERS",
         "stream": 3,
         "flags": 5,
         "length": 92
       },
       {
-        "ms": 43,
+        "ms": 45,
         "type": "HEADERS",
         "stream": 5,
         "flags": 5,
         "length": 128
       },
       {
-        "ms": 44,
+        "ms": 45,
         "type": "HEADERS",
         "stream": 7,
         "flags": 5,
         "length": 30
       },
       {
-        "ms": 46,
+        "ms": 48,
         "type": "HEADERS",
         "stream": 9,
         "flags": 5,
@@ -1446,7 +1440,23 @@
         "stream": 9,
         "length": 4,
         "increment": 507895,
-        "sentBefore": 1228800
+        "sentBefore": 1015808
+      },
+      {
+        "ms": 51,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 1310720
+      },
+      {
+        "ms": 52,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 1687552
       },
       {
         "ms": 53,
@@ -1454,15 +1464,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 2605047
-      },
-      {
-        "ms": 53,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 2605047
+        "sentBefore": 2146304
       },
       {
         "ms": 54,
@@ -1470,23 +1472,31 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 2850807
+        "sentBefore": 2637824
       },
       {
-        "ms": 54,
+        "ms": 55,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 2850807
+        "sentBefore": 3129344
       },
       {
-        "ms": 54,
+        "ms": 55,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
-        "increment": 507895,
-        "sentBefore": 3244023
+        "increment": 507904,
+        "sentBefore": 3637248
+      },
+      {
+        "ms": 57,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 4292608
       },
       {
         "ms": 58,
@@ -1494,45 +1504,21 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 5144558
-      },
-      {
-        "ms": 58,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 5144558
-      },
-      {
-        "ms": 58,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 5324782
-      },
-      {
-        "ms": 58,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 5324782
-      },
-      {
-        "ms": 59,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5358275
+        "sentBefore": 4653056
       },
       {
         "ms": 59,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
-        "increment": 507895,
-        "sentBefore": 5898222
+        "increment": 507904,
+        "sentBefore": 5144576
+      },
+      {
+        "ms": 59,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5259989
       },
       {
         "ms": 60,
@@ -1540,7 +1526,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 6176750
+        "sentBefore": 5668864
       },
       {
         "ms": 61,
@@ -1548,7 +1534,15 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 6668270
+        "sentBefore": 6160384
+      },
+      {
+        "ms": 62,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 6684672
       },
       {
         "ms": 63,
@@ -1556,7 +1550,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 7225326
+        "sentBefore": 7274496
       },
       {
         "ms": 64,
@@ -1564,15 +1558,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 8093678
-      },
-      {
-        "ms": 65,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 9093102
+        "sentBefore": 7733248
       },
       {
         "ms": 66,
@@ -1580,7 +1566,15 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 10223589
+        "sentBefore": 8339456
+      },
+      {
+        "ms": 66,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 8732672
       },
       {
         "ms": 67,
@@ -1588,45 +1582,13 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 10731493
-      },
-      {
-        "ms": 68,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 10944485
-      },
-      {
-        "ms": 69,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 11632613
-      },
-      {
-        "ms": 69,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5275639
-      },
-      {
-        "ms": 69,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507895,
-        "sentBefore": 12255205
+        "sentBefore": 9289728
       },
       {
         "ms": 70,
         "type": "WINDOW_UPDATE",
-        "stream": 9,
         "length": 4,
-        "increment": 507904,
-        "sentBefore": 12615653
+        "increment": 5570560
       },
       {
         "ms": 71,
@@ -1634,23 +1596,23 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 13271004
+        "sentBefore": 11239415
       },
       {
-        "ms": 72,
+        "ms": 71,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 13778908
+        "sentBefore": 11239415
       },
       {
-        "ms": 72,
+        "ms": 71,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 13778908
+        "sentBefore": 11239415
       },
       {
         "ms": 73,
@@ -1658,7 +1620,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 14008284
+        "sentBefore": 12763127
       },
       {
         "ms": 73,
@@ -1666,15 +1628,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507895,
-        "sentBefore": 14008284
-      },
-      {
-        "ms": 73,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 14663644
+        "sentBefore": 12763127
       },
       {
         "ms": 75,
@@ -1682,7 +1636,15 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 15744988
+        "sentBefore": 13778926
+      },
+      {
+        "ms": 75,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 13778926
       },
       {
         "ms": 76,
@@ -1690,13 +1652,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 16744412
-      },
-      {
-        "ms": 76,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5308398
+        "sentBefore": 14794734
       },
       {
         "ms": 76,
@@ -1704,134 +1660,156 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 16777216
+        "sentBefore": 14794734
       },
       {
-        "ms": 83,
+        "ms": 77,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507895,
+        "sentBefore": 15138798
+      },
+      {
+        "ms": 77,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 15138798
+      },
+      {
+        "ms": 80,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5947392
+      },
+      {
+        "ms": 89,
         "type": "HEADERS",
         "stream": 11,
         "flags": 4,
         "length": 58
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 83,
+        "ms": 89,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 83,
+        "ms": 90,
         "type": "DATA",
         "stream": 11,
         "length": 2
       },
       {
-        "ms": 83,
+        "ms": 90,
+        "type": "DATA",
+        "stream": 11,
+        "length": 16374
+      },
+      {
+        "ms": 90,
         "type": "DATA",
         "stream": 11,
         "length": 16372
       },
       {
-        "ms": 84,
+        "ms": 90,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 84,
+        "ms": 90,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 84,
-        "type": "DATA",
-        "stream": 11,
-        "length": 16374
-      },
-      {
-        "ms": 84,
+        "ms": 90,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 84,
+        "ms": 90,
         "type": "DATA",
         "stream": 11,
         "flags": 1,
         "length": 3395
       },
       {
-        "ms": 85,
+        "ms": 91,
         "type": "HEADERS",
         "stream": 13,
         "flags": 5,
         "length": 39
       },
       {
-        "ms": 87,
+        "ms": 117,
         "type": "HEADERS",
         "stream": 15,
         "flags": 5,
         "length": 39
       },
       {
-        "ms": 92,
+        "ms": 122,
         "type": "HEADERS",
         "stream": 17,
         "flags": 5,
@@ -1842,7 +1820,7 @@
       {
         "stream": 1,
         "path": "/",
-        "block": "8287419320eb4db6157a4d498967a5d25426e36075c73f84408a4148b4a549275a42a13f8690e4b692d49f7ad8d07f66a281b0dae053fad0321aa49d13fda992a49685340c8a6adca7e28104416e277fb521aeba0bc8b1e63258700dae15c2da9fd66c7bf467fa5283752a988a4ea7fed4e25b1063d4c09d5c4a6e1ca3b0cc3806d70ae16f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f86a87dcd30d25f518b2d4b70ddf45abefb4005df4086aec31ec327d785b6007d286f50929bd9abfa5242cb40d25fa523b3e94f684c9f",
+        "block": "8287419320eb4db6157a4d498967a5d25426e36d3ef8bf84408a4148b4a549275a42a13f8690e4b692d49f7adad07f66a281b0dae053fad0321aa49d13fda992a49685340c8a6adca7e28104416e277fb521aeba0bc8b1e63258700dae15c2da9fd66c7bf467fa5283752a988a4ea7fed4e25b1063d4c09d5d95c2a6e1ca3b0cc3806d70ae16ff53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f86a87dcd30d25f518b2d4b70ddf45abefb4005df4086aec31ec327d785b6007d286f50929bd9abfa5242cb40d25fa523b3e94f684c9f",
         "instructions": [
           {
             "rep": "indexed",
@@ -1860,7 +1838,7 @@
             "rep": "incremental",
             "index": 1,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766",
+            "value": "capture.mimicry.test:54992",
             "huffmanValue": true
           },
           {
@@ -1880,7 +1858,7 @@
             "rep": "incremental",
             "index": 58,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15",
             "huffmanValue": true
           },
           {
@@ -1930,7 +1908,7 @@
       {
         "stream": 3,
         "path": "/style.css",
-        "block": "8287c604876109f5415722117f0684427d505fc5538e497ca582211f5f2c7cfdf6800b8773999d29ad17186083ad36d855e93526259e9749509b8d81d71c637f068840e92ac7b0d31aaf7f0685a8eb10f623c57f0585b600fd286fc4",
+        "block": "8287c604876109f5415722117f0684427d505fc5538e497ca582211f5f2c7cfdf6800b8773999d29ad17186083ad36d855e93526259e9749509b8db4fbe2637f068840e92ac7b0d31aaf7f0685a8eb10f623c57f0585b600fd286fc4",
         "instructions": [
           {
             "rep": "indexed",
@@ -1948,7 +1926,7 @@
             "rep": "indexed",
             "index": 70,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -1968,7 +1946,7 @@
             "rep": "indexed",
             "index": 69,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -1981,7 +1959,7 @@
             "rep": "incremental",
             "index": 51,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/",
+            "value": "https://capture.mimicry.test:54992/",
             "huffmanValue": true
           },
           {
@@ -2040,7 +2018,7 @@
             "rep": "indexed",
             "index": 76,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2060,7 +2038,7 @@
             "rep": "indexed",
             "index": 75,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -2073,7 +2051,7 @@
             "rep": "indexed",
             "index": 67,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/"
+            "value": "https://capture.mimicry.test:54992/"
           },
           {
             "rep": "indexed",
@@ -2129,7 +2107,7 @@
             "rep": "indexed",
             "index": 79,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2149,7 +2127,7 @@
             "rep": "indexed",
             "index": 78,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -2161,7 +2139,7 @@
             "rep": "indexed",
             "index": 70,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/"
+            "value": "https://capture.mimicry.test:54992/"
           },
           {
             "rep": "indexed",
@@ -2216,7 +2194,7 @@
             "rep": "indexed",
             "index": 81,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2236,7 +2214,7 @@
             "rep": "indexed",
             "index": 80,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -2248,7 +2226,7 @@
             "rep": "indexed",
             "index": 71,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/"
+            "value": "https://capture.mimicry.test:54992/"
           },
           {
             "rep": "indexed",
@@ -2287,7 +2265,7 @@
       {
         "stream": 11,
         "path": "/upload",
-        "block": "8387d4048562dae838e4c140853d8698d57f989d29ad17186083ad36d855e93526259e9749509b8d81d71cc9c0d3cac10f0d8410000003cfbfcd",
+        "block": "8387d4048562dae838e4c140853d8698d57f989d29ad17186083ad36d855e93526259e9749509b8db4fbe2c9c0d3cac10f0d8410000003cfbfcd",
         "instructions": [
           {
             "rep": "indexed",
@@ -2305,7 +2283,7 @@
             "rep": "indexed",
             "index": 84,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2323,7 +2301,7 @@
           {
             "rep": "incremental",
             "name": "origin",
-            "value": "https://capture.mimicry.test:50766",
+            "value": "https://capture.mimicry.test:54992",
             "huffmanName": true,
             "huffmanValue": true
           },
@@ -2343,13 +2321,13 @@
             "rep": "indexed",
             "index": 83,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
             "index": 74,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/"
+            "value": "https://capture.mimicry.test:54992/"
           },
           {
             "rep": "indexed",
@@ -2405,7 +2383,7 @@
             "rep": "indexed",
             "index": 85,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2442,13 +2420,13 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
             "index": 75,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/"
+            "value": "https://capture.mimicry.test:54992/"
           },
           {
             "rep": "indexed",
@@ -2497,7 +2475,7 @@
             "rep": "indexed",
             "index": 86,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2516,7 +2494,7 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -2528,7 +2506,7 @@
             "rep": "indexed",
             "index": 75,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/"
+            "value": "https://capture.mimicry.test:54992/"
           },
           {
             "rep": "indexed",
@@ -2579,7 +2557,7 @@
       {
         "stream": 17,
         "path": "/done",
-        "block": "8287d604846243d45fc2d4c3739b9d29ad17186083ad36d855e93526259e9749509b8d81d71c62a1f7cbc2d1c1cf",
+        "block": "8287d604846243d45fc2d4c3739b9d29ad17186083ad36d855e93526259e9749509b8db4fbe262a1f7cbc2d1c1cf",
         "instructions": [
           {
             "rep": "indexed",
@@ -2597,7 +2575,7 @@
             "rep": "indexed",
             "index": 86,
             "name": ":authority",
-            "value": "capture.mimicry.test:50766"
+            "value": "capture.mimicry.test:54992"
           },
           {
             "rep": "without",
@@ -2616,7 +2594,7 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -2628,7 +2606,7 @@
             "rep": "incremental",
             "index": 51,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50766/nav",
+            "value": "https://capture.mimicry.test:54992/nav",
             "huffmanValue": true
           },
           {
@@ -2680,7 +2658,7 @@
         ]
       },
       {
-        "size": 274,
+        "size": 276,
         "frames": [
           3
         ]
@@ -2716,16 +2694,26 @@
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          9,
+          9
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           10
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          11,
+          11
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           12
         ]
       },
@@ -2736,36 +2724,21 @@
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          14,
+          14
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           15
         ]
       },
       {
-        "size": 26,
-        "frames": [
-          16,
-          17
-        ]
-      },
-      {
-        "size": 26,
-        "frames": [
-          18,
-          19
-        ]
-      },
-      {
         "size": 13,
         "frames": [
-          20
-        ]
-      },
-      {
-        "size": 13,
-        "frames": [
-          21
+          16
         ]
       }
     ]
@@ -2790,133 +2763,47 @@
         "length": 0
       },
       {
-        "ms": 38,
+        "ms": 45,
         "type": "HEADERS",
         "stream": 1,
         "flags": 5,
-        "length": 265
+        "length": 267
       },
       {
-        "ms": 43,
+        "ms": 49,
         "type": "HEADERS",
         "stream": 3,
         "flags": 5,
         "length": 92
       },
       {
-        "ms": 43,
+        "ms": 50,
         "type": "HEADERS",
         "stream": 5,
         "flags": 5,
         "length": 128
       },
       {
-        "ms": 43,
+        "ms": 50,
         "type": "HEADERS",
         "stream": 7,
         "flags": 5,
         "length": 30
       },
       {
-        "ms": 45,
+        "ms": 53,
         "type": "HEADERS",
         "stream": 9,
         "flags": 5,
         "length": 35
       },
       {
-        "ms": 49,
+        "ms": 59,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507895,
-        "sentBefore": 1589248
-      },
-      {
-        "ms": 49,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 1753088
-      },
-      {
-        "ms": 49,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 1753088
-      },
-      {
-        "ms": 54,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 3620855
-      },
-      {
-        "ms": 54,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 3620855
-      },
-      {
-        "ms": 56,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 4636663
-      },
-      {
-        "ms": 56,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 4636663
-      },
-      {
-        "ms": 56,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507895,
-        "sentBefore": 4866039
-      },
-      {
-        "ms": 56,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 4866039
-      },
-      {
-        "ms": 57,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5276364
-      },
-      {
-        "ms": 57,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 5570551
-      },
-      {
-        "ms": 58,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 5750775
+        "sentBefore": 851968
       },
       {
         "ms": 59,
@@ -2924,7 +2811,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 6176759
+        "sentBefore": 1359872
       },
       {
         "ms": 60,
@@ -2932,7 +2819,23 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 6684663
+        "sentBefore": 1654784
+      },
+      {
+        "ms": 61,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 2179072
+      },
+      {
+        "ms": 62,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 2686976
       },
       {
         "ms": 63,
@@ -2940,15 +2843,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 8404983
-      },
-      {
-        "ms": 63,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 8404983
+        "sentBefore": 3194880
       },
       {
         "ms": 64,
@@ -2956,15 +2851,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 9551863
-      },
-      {
-        "ms": 64,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 9551863
+        "sentBefore": 3620864
       },
       {
         "ms": 65,
@@ -2972,21 +2859,15 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 10076151
+        "sentBefore": 4177920
       },
       {
-        "ms": 65,
+        "ms": 66,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 10092535
-      },
-      {
-        "ms": 67,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5292032
+        "sentBefore": 4669440
       },
       {
         "ms": 67,
@@ -2994,31 +2875,13 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 11386871
+        "sentBefore": 5226496
       },
       {
         "ms": 67,
         "type": "WINDOW_UPDATE",
-        "stream": 9,
         "length": 4,
-        "increment": 507904,
-        "sentBefore": 11862007
-      },
-      {
-        "ms": 69,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 12763118
-      },
-      {
-        "ms": 69,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 12763118
+        "increment": 5276373
       },
       {
         "ms": 70,
@@ -3026,7 +2889,7 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 13565934
+        "sentBefore": 7176183
       },
       {
         "ms": 70,
@@ -3034,23 +2897,31 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 14221294
+        "sentBefore": 7176183
       },
       {
-        "ms": 71,
+        "ms": 70,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 7340023
+      },
+      {
+        "ms": 70,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 7340023
+      },
+      {
+        "ms": 73,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507895,
-        "sentBefore": 14794734
-      },
-      {
-        "ms": 72,
-        "type": "WINDOW_UPDATE",
-        "stream": 9,
-        "length": 4,
-        "increment": 507904,
-        "sentBefore": 15089646
+        "sentBefore": 9207799
       },
       {
         "ms": 73,
@@ -3058,175 +2929,285 @@
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 15810533
+        "sentBefore": 9207799
       },
       {
-        "ms": 73,
+        "ms": 75,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 15810533
+        "sentBefore": 10223598
       },
       {
-        "ms": 74,
-        "type": "WINDOW_UPDATE",
-        "length": 4,
-        "increment": 5324782
-      },
-      {
-        "ms": 74,
+        "ms": 75,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 16777216
+        "sentBefore": 10223598
       },
       {
-        "ms": 74,
+        "ms": 76,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5472238
+      },
+      {
+        "ms": 76,
         "type": "WINDOW_UPDATE",
         "stream": 9,
         "length": 4,
         "increment": 507904,
-        "sentBefore": 16777216
+        "sentBefore": 11239406
       },
       {
-        "ms": 79,
+        "ms": 76,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 11239406
+      },
+      {
+        "ms": 78,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507895,
+        "sentBefore": 12255214
+      },
+      {
+        "ms": 78,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 12255214
+      },
+      {
+        "ms": 78,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 12566510
+      },
+      {
+        "ms": 78,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 12566510
+      },
+      {
+        "ms": 81,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 14286821
+      },
+      {
+        "ms": 81,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 14286821
+      },
+      {
+        "ms": 82,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 15302629
+      },
+      {
+        "ms": 82,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 15302629
+      },
+      {
+        "ms": 84,
+        "type": "WINDOW_UPDATE",
+        "length": 4,
+        "increment": 5570551
+      },
+      {
+        "ms": 84,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507895,
+        "sentBefore": 16318437
+      },
+      {
+        "ms": 84,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 16318437
+      },
+      {
+        "ms": 84,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 16482277
+      },
+      {
+        "ms": 84,
+        "type": "WINDOW_UPDATE",
+        "stream": 9,
+        "length": 4,
+        "increment": 507904,
+        "sentBefore": 16482277
+      },
+      {
+        "ms": 92,
         "type": "HEADERS",
         "stream": 11,
         "flags": 4,
-        "length": 58
+        "length": 59
       },
       {
-        "ms": 80,
+        "ms": 92,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 92,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 92,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 92,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 92,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 39
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 2
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
-        "length": 16372
+        "length": 16374
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
-        "length": 39
+        "length": 37
       },
       {
-        "ms": 80,
+        "ms": 93,
         "type": "DATA",
         "stream": 11,
         "flags": 1,
         "length": 3395
       },
       {
-        "ms": 81,
+        "ms": 95,
         "type": "HEADERS",
         "stream": 13,
         "flags": 5,
         "length": 39
       },
       {
-        "ms": 85,
+        "ms": 118,
         "type": "HEADERS",
         "stream": 15,
         "flags": 5,
         "length": 39
       },
       {
-        "ms": 89,
+        "ms": 123,
         "type": "HEADERS",
         "stream": 17,
         "flags": 5,
-        "length": 46
+        "length": 47
       }
     ],
     "requests": [
       {
         "stream": 1,
         "path": "/",
-        "block": "8287419320eb4db6157a4d498967a5d25426e36075c7bf84408a4148b4a549275a42a13f8690e4b692d49f7ad8d07f66a281b0dae053fad0321aa49d13fda992a49685340c8a6adca7e28104416e277fb521aeba0bc8b1e63258700dae15c2da9fd66c7bf467fa5283752a988a4ea7fed4e25b1063d4c09d5c4a6e1ca3b0cc3806d70ae16f53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f86a87dcd30d25f518b2d4b70ddf45abefb4005df4086aec31ec327d785b6007d286f50929bd9abfa5242cb40d25fa523b3e94f684c9f",
+        "block": "8287419320eb4db6157a4d498967a5d25426e36d3efb5f84408a4148b4a549275a42a13f8690e4b692d49f7adad07f66a281b0dae053fad0321aa49d13fda992a49685340c8a6adca7e28104416e277fb521aeba0bc8b1e63258700dae15c2da9fd66c7bf467fa5283752a988a4ea7fed4e25b1063d4c09d5d95c2a6e1ca3b0cc3806d70ae16ff53b0497ca589d34d1f43aeba0c41a4c7a98f33a69a3fdf9a68fa1d75d0620d263d4c79a68fbed00177febe58f9fbed00177b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f86a87dcd30d25f518b2d4b70ddf45abefb4005df4086aec31ec327d785b6007d286f50929bd9abfa5242cb40d25fa523b3e94f684c9f",
         "instructions": [
           {
             "rep": "indexed",
@@ -3244,7 +3225,7 @@
             "rep": "incremental",
             "index": 1,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768",
+            "value": "capture.mimicry.test:54994",
             "huffmanValue": true
           },
           {
@@ -3264,7 +3245,7 @@
             "rep": "incremental",
             "index": 58,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15",
             "huffmanValue": true
           },
           {
@@ -3314,7 +3295,7 @@
       {
         "stream": 3,
         "path": "/style.css",
-        "block": "8287c604876109f5415722117f0684427d505fc5538e497ca582211f5f2c7cfdf6800b8773999d29ad17186083ad36d855e93526259e9749509b8d81d71e637f068840e92ac7b0d31aaf7f0685a8eb10f623c57f0585b600fd286fc4",
+        "block": "8287c604876109f5415722117f0684427d505fc5538e497ca582211f5f2c7cfdf6800b8773999d29ad17186083ad36d855e93526259e9749509b8db4fbed317f068840e92ac7b0d31aaf7f0685a8eb10f623c57f0585b600fd286fc4",
         "instructions": [
           {
             "rep": "indexed",
@@ -3332,7 +3313,7 @@
             "rep": "indexed",
             "index": 70,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3352,7 +3333,7 @@
             "rep": "indexed",
             "index": 69,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -3365,7 +3346,7 @@
             "rep": "incremental",
             "index": 51,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/",
+            "value": "https://capture.mimicry.test:54994/",
             "huffmanValue": true
           },
           {
@@ -3424,7 +3405,7 @@
             "rep": "indexed",
             "index": 76,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3444,7 +3425,7 @@
             "rep": "indexed",
             "index": 75,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -3457,7 +3438,7 @@
             "rep": "indexed",
             "index": 67,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/"
+            "value": "https://capture.mimicry.test:54994/"
           },
           {
             "rep": "indexed",
@@ -3513,7 +3494,7 @@
             "rep": "indexed",
             "index": 79,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3533,7 +3514,7 @@
             "rep": "indexed",
             "index": 78,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "incremental",
@@ -3545,7 +3526,7 @@
             "rep": "indexed",
             "index": 70,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/"
+            "value": "https://capture.mimicry.test:54994/"
           },
           {
             "rep": "indexed",
@@ -3600,7 +3581,7 @@
             "rep": "indexed",
             "index": 81,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3620,7 +3601,7 @@
             "rep": "indexed",
             "index": 80,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -3632,7 +3613,7 @@
             "rep": "indexed",
             "index": 71,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/"
+            "value": "https://capture.mimicry.test:54994/"
           },
           {
             "rep": "indexed",
@@ -3671,7 +3652,7 @@
       {
         "stream": 11,
         "path": "/upload",
-        "block": "8387d4048562dae838e4c140853d8698d57f989d29ad17186083ad36d855e93526259e9749509b8d81d71ec9c0d3cac10f0d8410000003cfbfcd",
+        "block": "8387d4048562dae838e4c140853d8698d57f999d29ad17186083ad36d855e93526259e9749509b8db4fbed7fc9c0d3cac10f0d8410000003cfbfcd",
         "instructions": [
           {
             "rep": "indexed",
@@ -3689,7 +3670,7 @@
             "rep": "indexed",
             "index": 84,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3707,7 +3688,7 @@
           {
             "rep": "incremental",
             "name": "origin",
-            "value": "https://capture.mimicry.test:50768",
+            "value": "https://capture.mimicry.test:54994",
             "huffmanName": true,
             "huffmanValue": true
           },
@@ -3727,13 +3708,13 @@
             "rep": "indexed",
             "index": 83,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
             "index": 74,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/"
+            "value": "https://capture.mimicry.test:54994/"
           },
           {
             "rep": "indexed",
@@ -3789,7 +3770,7 @@
             "rep": "indexed",
             "index": 85,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3826,13 +3807,13 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
             "index": 75,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/"
+            "value": "https://capture.mimicry.test:54994/"
           },
           {
             "rep": "indexed",
@@ -3881,7 +3862,7 @@
             "rep": "indexed",
             "index": 86,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -3900,7 +3881,7 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -3912,7 +3893,7 @@
             "rep": "indexed",
             "index": 75,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/"
+            "value": "https://capture.mimicry.test:54994/"
           },
           {
             "rep": "indexed",
@@ -3963,7 +3944,7 @@
       {
         "stream": 17,
         "path": "/done",
-        "block": "8287d604846243d45fc2d4c3739b9d29ad17186083ad36d855e93526259e9749509b8d81d71e62a1f7cbc2d1c1cf",
+        "block": "8287d604846243d45fc2d4c3739c9d29ad17186083ad36d855e93526259e9749509b8db4fbed3150fbffcbc2d1c1cf",
         "instructions": [
           {
             "rep": "indexed",
@@ -3981,7 +3962,7 @@
             "rep": "indexed",
             "index": 86,
             "name": ":authority",
-            "value": "capture.mimicry.test:50768"
+            "value": "capture.mimicry.test:54994"
           },
           {
             "rep": "without",
@@ -4000,7 +3981,7 @@
             "rep": "indexed",
             "index": 84,
             "name": "user-agent",
-            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3.1 Safari/605.1.15"
           },
           {
             "rep": "indexed",
@@ -4012,7 +3993,7 @@
             "rep": "incremental",
             "index": 51,
             "name": "referer",
-            "value": "https://capture.mimicry.test:50768/nav",
+            "value": "https://capture.mimicry.test:54994/nav",
             "huffmanValue": true
           },
           {
@@ -4064,7 +4045,7 @@
         ]
       },
       {
-        "size": 274,
+        "size": 276,
         "frames": [
           3
         ]
@@ -4100,56 +4081,51 @@
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          9,
+          9
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           10
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          11,
+          11
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           12
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          13,
+          13
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           14
         ]
       },
       {
-        "size": 26,
+        "size": 13,
         "frames": [
-          15,
+          15
+        ]
+      },
+      {
+        "size": 13,
+        "frames": [
           16
-        ]
-      },
-      {
-        "size": 26,
-        "frames": [
-          17,
-          18
-        ]
-      },
-      {
-        "size": 13,
-        "frames": [
-          19
-        ]
-      },
-      {
-        "size": 13,
-        "frames": [
-          20
-        ]
-      },
-      {
-        "size": 13,
-        "frames": [
-          21
         ]
       }
     ]
