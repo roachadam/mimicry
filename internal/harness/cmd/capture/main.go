@@ -43,6 +43,11 @@ import (
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "capture:", err)
+
+		if errors.Is(err, errHidden) {
+			os.Exit(exitHidden)
+		}
+
 		os.Exit(1)
 	}
 }
@@ -322,6 +327,8 @@ func run() error {
 	}
 
 	failed := 0
+
+	var hidden error
 	for _, b := range browsers {
 		bopts := opts
 		refused := 0
@@ -473,13 +480,17 @@ func run() error {
 			log.Printf("%s: %v", b.Name, err)
 
 			failed++
+
+			if errors.Is(err, errHidden) {
+				hidden = errHidden
+			}
 		} else if refused > 0 {
 			failed++
 		}
 	}
 
 	if failed > 0 {
-		return errors.Join(fmt.Errorf("%d of %d browsers failed", failed, len(browsers)), skipped)
+		return errors.Join(fmt.Errorf("%d of %d browsers failed", failed, len(browsers)), hidden, skipped)
 	}
 
 	return skipped
@@ -488,10 +499,19 @@ func run() error {
 // captureBrowser captures each scenario. Every scenario's first request is
 // compared with the default scenario's: a browser that varies it with server
 // behaviour is a finding. For the iPhone it asks for the Wi-Fi proxy
-// setting each scenario needs when it changes.
+// setting each scenario needs when it changes. Safari on this Mac shows its
+// pages in the user's own window, so it must be visible before the first
+// scenario and after each one, whose capture is dropped otherwise.
 func captureBrowser(ctx context.Context, b *browser.Browser, opts options) error {
 	phone := newIPhoneProxy(b, opts.addr)
 	defer phone.finish()
+
+	onScreen := b.Shared && !b.OnIPhone()
+	if onScreen {
+		if err := checkVisible(ctx, b, opts); err != nil {
+			return err
+		}
+	}
 
 	var base *capture.Capture
 	for _, sc := range opts.scenarios {
@@ -514,6 +534,11 @@ func captureBrowser(ctx context.Context, b *browser.Browser, opts options) error
 			log.Printf("%s: scenario %s: %v; delete it to capture again", b.Name, sc.Name, err)
 
 			continue
+		}
+
+		// Also after a failure, which a hidden window may explain.
+		if onScreen && ctx.Err() == nil {
+			err = errors.Join(err, checkVisible(ctx, b, opts))
 		}
 
 		if err != nil {
