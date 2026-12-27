@@ -448,7 +448,7 @@ func giveUp(q *profile.QUIC, us []unanswered, feature string, s *edgeSet, e *col
 	)
 
 	for _, u := range us {
-		if s.set.hasPin(u.at() + ": " + feature) {
+		if _, ok := sampleGaps[u.at()+": "+feature]; ok {
 			var pe collector
 
 			g := attemptGaveUp(u, idle, &pe)
@@ -474,21 +474,26 @@ func giveUp(q *profile.QUIC, us []unanswered, feature string, s *edgeSet, e *col
 	case silent > 0:
 		edgeErr(e, s.set.name, "%s: %d attempts closed, %d ended silently", feature, len(closes), silent)
 	default:
-		out = closes[0].give
+		// The middle one by its time, so one odd attempt is refused, not
+		// the others by it.
+		slices.SortStableFunc(closes, func(x, y gaveUp) int { return cmp.Compare(x.at, y.at) })
 
-		first := math.Inf(1)
+		middle := closes[(len(closes)-1)/2]
 
+		out = middle.give
+
+		out.AfterMillis = roundTo(middle.at, 100)
 		for _, c := range closes {
-			first = min(first, c.at)
-		}
-
-		out.AfterMillis = roundTo(first, 100)
-		for _, c := range closes {
-			if g := c.give; !sameClose(g, out) {
-				edgeErrPin(e, c.u.at(), feature, "%s: closed %+v, others %+v", feature, g, out)
+			closed, timed := sameClose(c.give, out), inWindow(c, out)
+			if closed && timed || s.gap(c.u.at(), feature) {
+				continue
 			}
 
-			if !inWindow(c, out) {
+			if !closed {
+				edgeErrPin(e, c.u.at(), feature, "%s: closed %+v, others %+v", feature, c.give, out)
+			}
+
+			if !timed {
 				edgeErrPin(e, c.u.at(), feature, "%s: gave up %.1f ms in, not within %.0f ms of %d", feature, c.at, 20+c.u.p.slack, out.AfterMillis)
 			}
 		}

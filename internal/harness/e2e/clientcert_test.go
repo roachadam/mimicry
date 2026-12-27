@@ -168,7 +168,7 @@ func checkClientAuth(t *testing.T, source, scenario string, want [][]capture.Cli
 	}
 
 	if g := clientAuthCounts(got); !slices.Contains(samples, g) {
-		why, pinned := clientCertH1Resumes[source+"/"+scenario]
+		why, pinned := clientCertH1Resumes[gapScenario(clientCertH1Resumes, source, scenario)]
 		if pinned && slices.ContainsFunc(samples, func(s string) bool {
 			return withoutH1Resumes(s) == withoutH1Resumes(g)
 		}) {

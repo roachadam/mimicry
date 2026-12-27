@@ -185,6 +185,23 @@ func gapPage(gaps map[string]string, name string) string {
 	return name
 }
 
+// gapScenario is the key, "<source>/<scenario>", of gaps' entry for source's
+// capture of scenario: its own, or without one an older version's as
+// gapSource has it.
+func gapScenario[V any](gaps map[string]V, source, scenario string) string {
+	has := func(s string) bool {
+		_, ok := gaps[s+"/"+scenario]
+
+		return ok
+	}
+
+	if older := olderSource(source, has); !has(source) && older != "" {
+		return older + "/" + scenario
+	}
+
+	return source + "/" + scenario
+}
+
 // carriedGap is why gaps, a list keyed as gapPage's, has feature for name:
 // the entry of the page gapPage gives, or where that is an older version's
 // (or there is none) and name is a desktop Chromium's, an entry any of them
