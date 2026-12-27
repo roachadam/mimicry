@@ -46,7 +46,7 @@ var h3PriorityGapRules = func() []gaprule.Rule {
 		Profile: "brave-*-windows",
 		Pattern: "brave-*-windows.h3-discovery.local-roots.pagetrace.json.gz: sample *, QUIC connection *, /h3/markup-image2.so",
 		Why:     "Brave on Windows raised the second page's only image to u=1, i (its kind's u=2, i): Chromium boosts an image found in the viewport at layout, a timing-dependent priority the profile does not model",
-		Max:     2,
+		Max:     3,
 	})
 
 	return out

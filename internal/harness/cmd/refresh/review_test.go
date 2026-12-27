@@ -435,3 +435,20 @@ func TestShortenDiff(t *testing.T) {
 		t.Errorf("got %q; want %q", got, want)
 	}
 }
+
+// The body of a run of many targets fits a pull request.
+func TestPRBodyFitsManyTargets(t *testing.T) {
+	outcomes := make([]*outcome, 200)
+	for i := range outcomes {
+		outcomes[i] = runOutcome()
+	}
+
+	r := &refreshRun{Dir: t.TempDir(), Mode: modeQuick, Stamp: "stamp"}
+	if full := r.prBody(outcomes, false, maxPRDiffs); len(full) <= maxPRBody {
+		t.Fatalf("the full body is only %d bytes", len(full))
+	}
+
+	if _, body := r.prContent(outcomes); len(body) > 65536 {
+		t.Errorf("body of %d bytes; want at most GitHub's 65536", len(body))
+	}
+}
