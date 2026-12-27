@@ -235,6 +235,11 @@ func (s *Session) stop(kill bool) {
 	_ = exec.Command("taskkill.exe", "/T", "/F", "/PID", strconv.Itoa(s.proc.Pid)).Run() //nolint:noctx,gosec // must run after the caller's context ends; a fixed program and our own child's PID
 }
 
+// stopMain is stop: Windows has no signal asking a process to exit.
+func (s *Session) stopMain() {
+	s.stop(false)
+}
+
 // reap does nothing: stop's taskkill /T ends the helper processes too.
 func (s *Session) reap() {}
 

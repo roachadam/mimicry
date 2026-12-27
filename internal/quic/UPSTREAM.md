@@ -711,6 +711,13 @@ each pass's range).
     when the loop's timer fires, which acknowledgements keep rescheduling.
     `pacer.go`'s `catchUp` lets a sender the pacer held back send what it
     could have since.
+31. **A browser's close at exit** (`errors.go`'s `ClientClose`;
+    `conn_send.go`'s `appendFrames`, `appendConnectionCloseFrame`, and
+    `ackDelay`, shared with `appendAckFrame`). `Abort(&ClientClose{...})`
+    sends a transport close of NO_ERROR with the given reason, or an
+    application close, as `profile.HTTP3.Shutdown` says. With `Ack`, an ACK
+    of every packet received goes first in each close packet, even when
+    all were acknowledged already (Chrome).
 
 ## Sockets
 

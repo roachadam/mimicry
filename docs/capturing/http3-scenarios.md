@@ -72,6 +72,11 @@ So it needs the capture CA trusted by the system, as Safari does (the tool warns
   - Two bursts of 6 fetches are answered 300 ms late each, so the page waits on the limit.
   - It shows the browser's STREAMS_BLOCKED and where waiting requests go.
 
+- `h3-quit`: a warm-up and a fetch to each of two sites over HTTP/3, then the capture tool quits the browser.
+  - Only the main process is sent SIGTERM, so it shuts down its helpers itself, the way a quit does. Killing them all at once (as other scenarios end) sends nothing.
+  - The page's QUIC connections are recorded after the browser exits, so they hold its close.
+  - h3gen derives `http3.shutdown` from it; `TestH3QuitMatchesBrowser` replays it.
+
 ### What these scenarios share
 
 - Their steps start on a fixed schedule whatever the browser takes (`H3Step.NoWait`).

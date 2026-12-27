@@ -107,6 +107,10 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 			errs = append(errs, fmt.Errorf("http3.qpack.resumed: %w", err))
 		}
 
+		if p.HTTP3.Shutdown, err = deriveShutdown(dir, p); err != nil {
+			errs = append(errs, fmt.Errorf("http3.shutdown: %w", err))
+		}
+
 		if err := set.unusedGaps(); err != nil {
 			errs = append(errs, err)
 		}

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -214,6 +215,34 @@ func (s *Session) stop(kill bool) {
 
 	if err := syscall.Kill(-s.proc.Pid, signal); err != nil && !errors.Is(err, syscall.ESRCH) {
 		_ = s.proc.Kill()
+	}
+}
+
+// stopMain asks the browser's main process alone to exit (SIGTERM), which
+// shuts its helpers down itself. A browser started through open(1) is
+// found by its profile directory; its helpers are the processes with a
+// --type= (Chromium) or -contentproc (Firefox) argument.
+func (s *Session) stopMain() {
+	if !s.app {
+		_ = s.proc.Signal(syscall.SIGTERM)
+
+		return
+	}
+
+	out, err := exec.Command("pgrep", "-f", s.dir).Output() //nolint:noctx,gosec // must run after the caller's context ends; s.dir is our own temp directory
+	if err != nil {
+		return
+	}
+
+	for pid := range strings.FieldsSeq(string(out)) {
+		cmdline, err := exec.Command("ps", "-o", "command=", "-p", pid).Output() //nolint:noctx,gosec // a PID pgrep just listed
+		if err != nil || strings.Contains(string(cmdline), "--type=") || strings.Contains(string(cmdline), "-contentproc") {
+			continue
+		}
+
+		if n, err := strconv.Atoi(pid); err == nil {
+			_ = syscall.Kill(n, syscall.SIGTERM)
+		}
 	}
 }
 

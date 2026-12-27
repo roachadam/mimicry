@@ -1057,8 +1057,27 @@ func sample(ctx context.Context, b *browser.Browser, sc *server.Scenario, settle
 		log.Printf("%s: is the iPhone on the Mac's network with %s as its only DNS server, and the capture CA fully trusted there?", b.Name, opts.addr)
 	}
 
-	if closeErr := session.Close(); closeErr != nil {
+	closeSession := session.Close
+	if sc.QuitsBrowser() {
+		closeSession = func() error {
+			start := time.Now()
+			err := session.Quit(quitGrace)
+
+			log.Printf("%s: quit in %s", b.Name, time.Since(start).Round(time.Millisecond))
+
+			return err
+		}
+	}
+
+	if closeErr := closeSession(); closeErr != nil {
 		log.Printf("%s: cleaning up: %v", b.Name, closeErr)
+	}
+
+	if c != nil && c.Page != nil && sc.QuitsBrowser() {
+		// The browser's last datagrams are on their way to the server.
+		time.Sleep(quitSettle)
+
+		c.Page.QUIC = srv.RecordedQUIC()
 	}
 
 	if c != nil && px != nil {
@@ -1083,6 +1102,14 @@ func sample(ctx context.Context, b *browser.Browser, sc *server.Scenario, settle
 
 	return c, err
 }
+
+// quitGrace is how long a QuitsBrowser scenario's browser has to exit
+// before it is killed, and quitSettle how long its last datagrams have to
+// reach the server after it has.
+const (
+	quitGrace  = 10 * time.Second
+	quitSettle = 500 * time.Millisecond
+)
 
 // localRootsSuffix names the captures taken with -h3-local-roots.
 const localRootsSuffix = "local-roots"

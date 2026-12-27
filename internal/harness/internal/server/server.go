@@ -22,6 +22,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/internal/harness/internal/quictrace"
 	"github.com/roachadam/mimicry/internal/harness/internal/tlsflight"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -71,6 +72,18 @@ type Server struct {
 	flightKeys *tlsflight.KeyLog
 	// page is the page Serve is recording, for DNSQuery.
 	page atomic.Pointer[pageLog]
+}
+
+// RecordedQUIC returns the QUIC connections of the page Serve is
+// recording, decoded from every datagram so far: a QuitsBrowser scenario's
+// capture takes them once the browser has quit.
+func (s *Server) RecordedQUIC() []*quictrace.Conn {
+	l := s.page.Load()
+	if l == nil {
+		return nil
+	}
+
+	return l.quicConns()
 }
 
 // DNSQuery records, in the page Serve is recording, that the browser looked

@@ -45,6 +45,37 @@ var H3Discovery = &Scenario{
 	h3: &h3Server{},
 }
 
+// H3Quit is the h3-quit scenario: a fetch to each site over HTTP/3, then
+// the capture tool quits the browser, so the page's QUIC connections show
+// how the browser closes connections that are still open as it exits.
+var H3Quit = &Scenario{
+	Name: "h3-quit",
+	Doc:  "HTTP/3 at browser exit: a warm-up and a fetch to each of two sites, then the browser quits with both QUIC connections open: its CONNECTION_CLOSE (frame type, error code, reason) and whether an ACK goes with it",
+	multi: h3Page{
+		fixedHosts: fixedHosts{
+			names: []string{
+				h3Host,
+				h3CrossSite,
+			},
+			runFor: 15 * time.Second,
+		},
+		steps: H3QuitSteps,
+	},
+	h3:           &h3Server{},
+	quitsBrowser: true,
+}
+
+// H3QuitSteps lists the h3-quit page's requests: a warm-up to each site
+// (over TCP, which advertises HTTP/3), then a fetch to each over HTTP/3.
+func H3QuitSteps() []H3Step {
+	return []H3Step{
+		{Label: "warm.so", Kind: "fetch", Host: h3Host, Page: "/"},
+		{Label: "warm.cs", Kind: "fetch", Host: h3CrossSite, Mode: "no-cors", Credentials: "include", Page: "/"},
+		{Label: "fetch.so", Kind: "fetch", Host: h3Host, Page: "/", PauseMillis: 2000},
+		{Label: "fetch.cs", Kind: "fetch", Host: h3CrossSite, Mode: "no-cors", Credentials: "include", Page: "/", PauseMillis: 500},
+	}
+}
+
 // H3Page is the h3-page scenario: every request kind over HTTP/3 (see
 // H3PageSteps), for header lists, priorities and QPACK encoding. Its server
 // allows a 64 KiB QPACK dynamic table and 100 blocked streams (quiche's
@@ -83,6 +114,12 @@ func H3ProfileCaptures(dir string, p *profile.Spec) ([]capture.File, error) {
 // internal/harness/e2e check it.
 func H3EdgeCaptures(dir string, p *profile.Spec) ([]capture.File, error) {
 	return existingCaptures(dir, p, H3Blackhole, H3Broken, H3VN, H3Download, H3Early, H3TooEarly, H3StreamsBlocked)
+}
+
+// H3QuitCaptures is H3ProfileCaptures for h3-quit, which h3gen reads for
+// http3.shutdown alone.
+func H3QuitCaptures(dir string, p *profile.Spec) ([]capture.File, error) {
+	return existingCaptures(dir, p, H3Quit)
 }
 
 // H3ResumeTableCaptures is H3ProfileCaptures for h3-resume-table, which h3gen

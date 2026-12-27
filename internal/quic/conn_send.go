@@ -192,10 +192,18 @@ func (c *Conn) packetSent(now time.Time, space numberSpace, sent *sentPacket) {
 
 func (c *Conn) appendFrames(now time.Time, space numberSpace, pnum packetNumber, limit ccLimit) {
 	if c.lifetime.localErr != nil {
-		if errors.As(c.lifetime.localErr, new(closeReply)) {
+		var cc *ClientClose
+		switch {
+		case errors.As(c.lifetime.localErr, new(closeReply)):
 			// mimicry: a reply to the peer's close goes with an ACK
 			// (Firefox).
 			c.appendAckFrame(now, space)
+		case errors.As(c.lifetime.localErr, &cc) && cc.Ack:
+			// mimicry: every packet received, acknowledged or not
+			// (Chrome's close at exit).
+			if seen := c.acks[space].seen; len(seen) > 0 {
+				c.w.appendAckFrame(seen, c.ackDelay(now, space), c.acks[space].ecn)
+			}
 		}
 
 		c.appendConnectionCloseFrame(now, space, c.lifetime.localErr)
@@ -412,26 +420,45 @@ func (c *Conn) shouldMakePacketAckEliciting(space numberSpace) bool {
 }
 
 func (c *Conn) appendAckFrame(now time.Time, space numberSpace) bool {
-	seen, delay := c.acks[space].acksToSend(now)
+	seen, _ := c.acks[space].acksToSend(now)
 	if len(seen) == 0 {
 		return false
 	}
-	d := unscaledAckDelayFromDuration(delay, ackDelayExponent)
+
+	return c.w.appendAckFrame(seen, c.ackDelay(now, space), c.acks[space].ecn)
+}
+
+// ackDelay is an ACK frame's ACK Delay sent now in space.
+func (c *Conn) ackDelay(now time.Time, space numberSpace) unscaledAckDelay {
 	if c.client != nil && c.client.ackDelay >= 0 {
 		// mimicry: one ACK Delay value per connection for 1-RTT, zero
 		// before (Safari).
-		d = 0
 		if space == appDataSpace {
-			d = c.client.ackDelay
+			return c.client.ackDelay
 		}
+
+		return 0
 	}
 
-	return c.w.appendAckFrame(seen, d, c.acks[space].ecn)
+	// "[...] the delays intentionally introduced between the time the packet with the
+	// largest packet number is received and the time an acknowledgement is sent."
+	// https://www.rfc-editor.org/rfc/rfc9000#section-13.2.5-1
+	return unscaledAckDelayFromDuration(max(now.Sub(c.acks[space].maxRecvTime), 0), ackDelayExponent)
 }
 
 func (c *Conn) appendConnectionCloseFrame(now time.Time, space numberSpace, err error) {
 	c.sentConnectionClose(now)
 	switch e := err.(type) {
+	case *ClientClose:
+		switch {
+		case e.Transport:
+			c.w.appendConnectionCloseTransportFrame(errNo, 0, e.Reason)
+		case space != appDataSpace:
+			// As *ConnectionCloseError below (RFC 9000, 12.5).
+			c.w.appendConnectionCloseTransportFrame(errApplicationError, 0, "")
+		default:
+			c.w.appendConnectionCloseApplicationFrame(e.Code, e.Reason)
+		}
 	case closeReply:
 		// mimicry: NO_ERROR, naming the peer's CONNECTION_CLOSE frame.
 		c.w.appendConnectionCloseTransportFrame(errNo, e.frameType, "")

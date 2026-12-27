@@ -312,3 +312,30 @@ func testConnCloseUnblocksStreamClose(t *testing.T) {
 		return s.Close()
 	}, permissiveTransportParameters)
 }
+
+func TestConnCloseClientClose(t *testing.T) {
+	synctest.Test(t, testConnCloseClientClose)
+}
+func testConnCloseClientClose(t *testing.T) {
+	tc := newTestConn(t, clientSide)
+	tc.handshake()
+
+	// The peer's packet is acknowledged before the close: the close's ACK
+	// covers it again.
+	tc.writeFrames(packetType1RTT, debugFramePing{})
+	tc.advanceToTimer()
+	tc.wantFrameType("PING acknowledged", packetType1RTT, debugFrameAck{})
+	tc.wantIdle("nothing left to acknowledge")
+
+	tc.conn.Abort(&ClientClose{
+		Transport: true,
+		Reason:    "70:net error",
+		Ack:       true,
+	})
+	tc.wantFrameType("ACK first in the close's packet", packetType1RTT, debugFrameAck{})
+	tc.wantFrame("then CONNECTION_CLOSE NO_ERROR with the reason",
+		packetType1RTT, debugFrameConnectionCloseTransport{
+			code:   errNo,
+			reason: "70:net error",
+		})
+}

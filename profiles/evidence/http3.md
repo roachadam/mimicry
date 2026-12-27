@@ -242,6 +242,15 @@ Taken from every QUIC connection the server sent GOAWAY on, `h3-discovery` and `
   - No request was open on any.
 - **Safari 26:** W, as 27 (3 of 3).
 
+#### `http3.shutdown`
+
+Taken from `h3-quit`: the browser quits with a QUIC connection open to each of two sites. mimicry sends it from `CloseIdleConnections`.
+
+- **Chrome 159 (macOS):** W. A transport CONNECTION_CLOSE (0x1c) NO_ERROR, frame type 0, reason `70:net error`, after an ACK of every packet received, in one 1-RTT packet of 48–50 bytes (4 of 4). The ACK repeats ranges already acknowledged.
+- **Brave 157 (macOS):** W, as Chrome (4 of 4). On one connection an ACK-only packet followed the close.
+- **Firefox 162 (macOS):** not measured. It sent nothing as it quit (4 of 4 connections), so the profile keeps H3_NO_ERROR.
+- Other profiles: not captured yet; they keep H3_NO_ERROR.
+
 #### `http3.earlyStreamsWithRequest`
 
 A connection dialled for a 0-RTT request sends the control stream in its packet.

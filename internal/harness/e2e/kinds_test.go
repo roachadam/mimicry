@@ -553,6 +553,7 @@ func blockedBeacon(p *profile.Spec, label string) bool {
 // (Scenario.PlainPort), which the client reaches by URL port.
 type pageSession struct {
 	t         *testing.T
+	srv       *server.Server
 	client    *http.Client
 	port      string
 	plainPort string
@@ -670,6 +671,8 @@ func startPageOn(t *testing.T, p *profile.Spec, sc *server.Scenario, config func
 			close(ready)
 		}
 	}
+
+	s.srv = srv
 
 	done := make(chan error, 1)
 
