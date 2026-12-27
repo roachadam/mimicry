@@ -78,7 +78,35 @@ type night struct {
 	safari  func(ctx context.Context) (string, error)
 }
 
+// result is what a run tells .github/workflows/nightly-alert.yml.
+type result struct {
+	// refreshed are the profiles whose pull request the run opened,
+	// problems those it left to a person.
+	refreshed int
+	problems  int
+}
+
+// run does the night's work and reports its end, however it ended.
 func (n *night) run(ctx context.Context) error {
+	var res result
+
+	err := n.refresh(ctx, &res)
+	if n.dryRun {
+		return err
+	}
+
+	report, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
+
+	_, herr := n.command(report, "gh", "api", "repos/"+n.Repo+"/dispatches", "-f", "event_type=nightly-refresh",
+		"-F", fmt.Sprintf("client_payload[refreshed]=%d", res.refreshed),
+		"-F", fmt.Sprintf("client_payload[problems]=%d", res.problems),
+		"-F", fmt.Sprintf("client_payload[failed]=%t", err != nil))
+
+	return errors.Join(err, herr)
+}
+
+func (n *night) refresh(ctx context.Context, res *result) error {
 	due, err := n.due(ctx)
 	if err != nil {
 		return err
@@ -181,9 +209,13 @@ func (n *night) run(ctx context.Context) error {
 		for _, t := range targets {
 			if !slices.ContainsFunc(open, func(title string) bool { return names(title, t.profile()) }) {
 				problems = append(problems, fmt.Sprintf("`%s`: the refresh left no open pull request (night %d of %d); the log is on the machine that ran it", t.profile(), state[t.key()], maxAttempts))
+			} else {
+				res.refreshed++
 			}
 		}
 	}
+
+	res.problems = len(problems)
 
 	return errors.Join(refreshErr, n.report(ctx, problems))
 }

@@ -92,6 +92,12 @@ and a profile of it would have stood out more than 159's.
 4. keeps one issue, "Nightly refresh: could not refresh every profile", open
    while something is left, naming profiles only.
 
+5. reports its end to the [Nightly alert](../.github/workflows/nightly-alert.yml)
+   workflow, which posts to Discord (the `DISCORD_WEBHOOK` secret) when a pull
+   request waits, something needs a person or the run failed, and once a day
+   when no report came. GitHub stops scheduled workflows of a public
+   repository after 60 days without activity in it.
+
 It never merges. A new browser behaviour fails a test and marks the pull
 request "needs a look".
 
