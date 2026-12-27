@@ -11874,8 +11874,8 @@
     "ackBeforeFinished": true,
     "ackDelay": "constant",
     "ackDelayConstant": {
-      "min": 18,
-      "max": 32
+      "min": 17,
+      "max": 21
     },
     "spinBit": "spin",
     "tokens": true,
