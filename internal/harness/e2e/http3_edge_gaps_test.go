@@ -310,12 +310,14 @@ func edgeGapsFor(t *testing.T, name string, fast bool) (skip func(key string) bo
 	seen := map[string]bool{}
 	rules := gaprule.New(nil, h3ExtendedGapRules)
 
+	page, fastPage := gapPage(h3EdgeGaps, name), gapPage(h3EdgeFastGaps, name)
+
 	skip = func(key string) bool {
 		k := name + " " + key
-		why, ok := h3EdgeGaps[k]
+		why, ok := h3EdgeGaps[page+" "+key]
 
 		if !ok && fast {
-			why, ok = h3EdgeFastGaps[k]
+			why, ok = h3EdgeFastGaps[fastPage+" "+key]
 		}
 
 		if !ok {

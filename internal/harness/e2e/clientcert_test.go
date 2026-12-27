@@ -183,7 +183,7 @@ func checkClientAuth(t *testing.T, source, scenario string, want [][]capture.Cli
 		t.Errorf("%d connections dropped at the CertificateRequest after their host's first that carried requests; only the first may be", gotLate)
 	}
 
-	if clientCertSpeculative[source] {
+	if clientCertSpeculative[gapSource(clientCertSpeculative, source)] {
 		if len(gotDrops) > 0 {
 			t.Errorf("connections dropped at the CertificateRequest %v; the browser drops none it needs (its others are speculative)", gotDrops)
 		}
@@ -205,7 +205,7 @@ func checkClientAuth(t *testing.T, source, scenario string, want [][]capture.Cli
 			t.Errorf("sample %d dropped %d connections at the CertificateRequest after their host's first that carried requests, which mimicry never does", i+1, late)
 		}
 
-		for _, host := range clientCertPreconnects[source] {
+		for _, host := range clientCertPreconnects[gapSource(clientCertPreconnects, source)] {
 			if drops[host] != gotDrops[host]+1 {
 				t.Errorf("sample %d: %d connections to %s dropped at the CertificateRequest, mimicry's %d: the known gap (Chrome's preconnect, one more) no longer appears", i+1, drops[host], host, gotDrops[host])
 			}

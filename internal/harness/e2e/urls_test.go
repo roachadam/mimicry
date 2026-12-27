@@ -99,10 +99,14 @@ func TestURLsMatchBrowser(t *testing.T) {
 // urlKnown reports whether urlsKnown lists case id for every profile or
 // for src, the profile whose capture is compared.
 func urlKnown(src, id string) bool {
-	_, all := urlsKnown[id]
-	_, one := urlsKnown[src+"/"+id]
+	known := func(source string) bool {
+		_, ok := urlsKnown[source+"/"+id]
 
-	return all || one
+		return ok
+	}
+	_, all := urlsKnown[id]
+
+	return all || known(src) || olderSource(src, known) != ""
 }
 
 // runURLs has mimicry, as p, send every urls case (kind "m") and returns

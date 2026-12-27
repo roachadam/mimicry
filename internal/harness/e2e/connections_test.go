@@ -63,7 +63,7 @@ const unusedOpeningMillis = 50
 // request and opened within unusedOpeningMillis of the first, from its
 // connections and its HTTP/2 traces.
 func dropUnusedOpenings(p *profile.Spec, scenario string, pages []*capture.Page) {
-	if !unusedOpenings[capture.Source(p, scenario)] {
+	if !unusedOpenings[gapSource(unusedOpenings, capture.Source(p, scenario))] {
 		return
 	}
 
@@ -149,7 +149,7 @@ func TestConnectionsMatchBrowser(t *testing.T) {
 
 					got := s.finish(s.url(hosts[0], "/done"))
 					gotConns, gotGroups := connectionsSeen(got, nil), connectionsGrouping(got)
-					skip := connectionsPreconnects[capture.Source(p, "connections")]
+					skip := connectionsPreconnects[gapSource(connectionsPreconnects, capture.Source(p, "connections"))]
 
 					for i, w := range want {
 						wc, wg := connectionsSeen(w, skip), connectionsGrouping(w)
