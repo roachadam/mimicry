@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -150,6 +151,7 @@ func (r *refreshRun) retakeFailed(ctx context.Context, outcomes []*outcome) {
 	var (
 		failed, again []*outcome
 		plans         []*plan
+		firsts        []firstCapture
 	)
 
 	for _, o := range outcomes {
@@ -163,11 +165,18 @@ func (r *refreshRun) retakeFailed(ctx context.Context, outcomes []*outcome) {
 			continue
 		}
 
+		first := firstCapture{labels: labels, completed: slices.Clone(o.p.Completed), measured: slices.Clone(o.p.Measured), finished: o.p.Finished}
+
+		// Without it the new profile counts as another.
+		first.profile, _ = os.ReadFile(o.derived)
+
 		if err := r.setAside(o.p, labels); err != nil {
 			o.fail(failOther, err)
 
 			continue
 		}
+
+		firsts = append(firsts, first)
 
 		log.Printf("%s: tests failed on them, capturing once more: %s", o.p.Target, strings.Join(labels, " "))
 
@@ -207,14 +216,79 @@ func (r *refreshRun) retakeFailed(ctx context.Context, outcomes []*outcome) {
 		}
 
 		if !slices.Contains(installed, again[i]) {
+			if err := r.restore(o.p, firsts[i]); err != nil {
+				o.fail(failOther, err)
+			}
+
 			o.derived = filepath.Join(profilesDir, o.p.Name+".json")
 			o.rep.derived = o.derived
 
 			continue
 		}
 
+		// The new capture decides now, not running alone.
 		r.rerunAlone(ctx, o.p, o.rep.tests)
+
+		o.rep.tests.passedAlone = nil
+
+		if now, err := os.ReadFile(o.derived); o.rep.realcheck != nil && o.rep.realcheck.err == nil && (err != nil || !bytes.Equal(now, firsts[i].profile)) {
+			if o.rep.realcheck = r.runRealcheck(ctx, o.p); o.rep.realcheck.err != nil {
+				o.failRealcheck(o.rep.realcheck.realcheck, fmt.Errorf("realcheck failed: %w", o.rep.realcheck.err))
+			}
+		}
 	}
+}
+
+// firstCapture is a target before retakeFailed captured labels again.
+type firstCapture struct {
+	labels    []string
+	completed []scenarioProof
+	measured  []summaryLine
+	finished  time.Time
+	profile   []byte
+}
+
+// restore puts first's captures, set aside, back in p's staged ones, which
+// the repository's installed ones are.
+func (r *refreshRun) restore(p *plan, first firstCapture) error {
+	staged, aside := r.stagedCaptures(p), filepath.Join(r.Dir, p.Target, "questioned")
+
+	// A failed capture may have left out staged altogether.
+	if err := os.MkdirAll(staged, 0o750); err != nil {
+		return err
+	}
+
+	for _, label := range first.labels {
+		second, err := scenarioFiles(staged, p.Name, label)
+		if err != nil {
+			return err
+		}
+
+		for _, f := range second {
+			if err := os.Remove(filepath.Join(staged, f)); err != nil {
+				return err
+			}
+		}
+
+		files, err := scenarioFiles(aside, p.Name, label)
+		if err != nil {
+			return err
+		}
+
+		for _, f := range files {
+			if err := copyFile(filepath.Join(aside, f), filepath.Join(staged, f)); err != nil {
+				return err
+			}
+		}
+	}
+
+	r.update(func() {
+		p.Completed, p.Finished = first.completed, first.finished
+		p.CaptureErr, p.CaptureCategory, p.CaptureNoRetry = "", "", false
+		p.Retaken = slices.DeleteFunc(p.Retaken, func(l string) bool { return slices.Contains(first.labels, l) })
+	})
+
+	return r.saveRecorded(p, first.measured)
 }
 
 // testedBy are the labels of p's captures that failed e2e tests name as
@@ -229,11 +303,22 @@ func (p *plan) testedBy(tests []string) []string {
 		}
 
 		for part := range strings.SplitSeq(sub, "/") {
+			// "http1_sample_2", "h3-page.local-roots_sample_1_connection_1".
+			part, _, _ = strings.Cut(part, "_sample_")
+			part = strings.TrimSuffix(part, ".local-roots")
 			named[part] = true
 
-			// TestProxyMatchesBrowser's "plain-auth" reads proxy-plain-auth.
-			if strings.HasPrefix(t, "TestProxyMatchesBrowser/") {
+			// The proxy tests' subtests: "plain-auth-upfront" replays
+			// proxy-plain-auth, "h1-auth" proxy-https-h1-auth.
+			part = strings.TrimSuffix(part, "-upfront")
+
+			switch {
+			case strings.HasPrefix(t, "TestProxyMatchesBrowser/"):
 				named["proxy-"+part] = true
+			case strings.HasPrefix(t, "TestHTTPSProxyMatchesBrowser/") && part == "h2":
+				named["proxy-https"] = true
+			case strings.HasPrefix(t, "TestHTTPSProxyMatchesBrowser/"):
+				named["proxy-https-"+part] = true
 			}
 		}
 	}

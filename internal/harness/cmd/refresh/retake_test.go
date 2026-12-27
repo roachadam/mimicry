@@ -229,6 +229,10 @@ func TestTestedBy(t *testing.T) {
 			{Scenario: "kinds"},
 			{Scenario: "proxy-plain"},
 			{Scenario: "proxy-plain-auth"},
+			{Scenario: "proxy-https"},
+			{Scenario: "proxy-https-h1-auth"},
+			{Scenario: "http1"},
+			{Scenario: "h3-page", LocalRoots: true},
 			{Scenario: "h3-broken"},
 			{Scenario: "h3-broken", LocalRoots: true},
 		},
@@ -239,10 +243,14 @@ func TestTestedBy(t *testing.T) {
 		"TestKindsMatchBrowserTraces",
 		"TestKindsMatchBrowserTraces/brave-159-macos",
 		"TestKindsMatchBrowserTraces/brave-159-macos/kinds",
-		"TestProxyMatchesBrowser/brave-159-macos/plain-auth",
+		"TestProxyMatchesBrowser/brave-159-macos/plain-auth-upfront",
+		"TestHTTPSProxyMatchesBrowser/brave-159-macos/h2",
+		"TestHTTPSProxyMatchesBrowser/brave-159-macos/h1-auth",
+		"TestHPACKReproducesBrowserBlocks/brave-159-macos/http1_sample_2",
+		"TestQPACKReproducesBrowserSections/brave-159-macos/h3-page.local-roots_sample_1_connection_1",
 		"TestHTTP3EdgeMatchesBrowser/brave-159-macos/h3-broken/fast",
 	})
-	if want := []string{"kinds", "proxy-plain-auth", "h3-broken.local-roots"}; !slices.Equal(got, want) {
+	if want := []string{"kinds", "proxy-plain-auth", "proxy-https", "proxy-https-h1-auth", "http1", "h3-page.local-roots", "h3-broken.local-roots"}; !slices.Equal(got, want) {
 		t.Errorf("testedBy %v, want %v", got, want)
 	}
 }
@@ -311,17 +319,35 @@ func TestRetakeFailedKeepsFailure(t *testing.T) {
 	}
 }
 
-// A second capture the generators refuse leaves the first installed.
-func TestRetakeFailedRefused(t *testing.T) {
-	r, o, _ := failedRun(t, nil)
-	refuseKinds(t, 1)
-	r.retakeFailed(t.Context(), []*outcome{o})
+// A second capture that fails, or that the generators refuse, leaves the
+// first installed, staged and proven complete.
+func TestRetakeFailedKeepsFirst(t *testing.T) {
+	for name, breakIt := range map[string]func(*testing.T){
+		"refused": func(t *testing.T) {
+			t.Helper()
+			refuseKinds(t, 1)
+		},
+		"not captured": func(*testing.T) {
+			capturePlanFn = func(*refreshRun, context.Context, *plan) error { return errors.New("no request within 1m5s") }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, o, _ := failedRun(t, nil)
+			breakIt(t)
+			r.retakeFailed(t.Context(), []*outcome{o})
 
-	if o.rep.tests.err == nil || o.derived != filepath.Join(profilesDir, "chrome-159-macos.json") {
-		t.Errorf("tests %v, derived %q; want the first capture's failure and profile", o.rep.tests.err, o.derived)
-	}
+			if o.rep.tests.err == nil || o.derived != filepath.Join(profilesDir, "chrome-159-macos.json") || len(o.failures) != 1 {
+				t.Errorf("tests %v, derived %q, failures %+v; want the first capture's failure and profile, and why the second failed", o.rep.tests.err, o.derived, o.failures)
+			}
 
-	if len(o.failures) != 1 || o.failures[0].category != failGenerator {
-		t.Errorf("failures %+v, want the refusal", o.failures)
+			got, err := os.ReadFile(filepath.Join(r.stagedCaptures(o.p), "chrome-159-macos.kinds.h1trace.json"))
+			if err != nil || string(got) != "1" {
+				t.Errorf("staged capture %q (%v), want attempt 1's", got, err)
+			}
+
+			if _, _, proven := r.provenCompleted(o.p); !proven || !captureCompleted(o) {
+				t.Errorf("proven complete %t, completed %t; want the first captures whole", proven, captureCompleted(o))
+			}
+		})
 	}
 }
