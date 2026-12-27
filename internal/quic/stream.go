@@ -738,7 +738,9 @@ func (s *Stream) connHasClosed() {
 	if !s.inset.isrange(0, s.insize) && s.inresetcode == -1 {
 		if localClose && (!cause || s.inclosed.isSet()) {
 			s.inclosed.set()
-		} else {
+		} else if !s.inclosed.isSet() {
+			// mimicry: a local CloseRead keeps reporting it after the
+			// connection closes, as a local close's cause does (quic-go#6383).
 			s.inresetcode = streamResetByConnClose
 		}
 	}
@@ -753,7 +755,13 @@ func (s *Stream) connHasClosed() {
 		s.outclosed.set()
 		s.outreset.set()
 	} else {
-		s.outresetcode = streamResetByConnClose
+		// mimicry: a local Reset keeps reporting its code after the
+		// connection closes (quic-go#6383). A FIN still unacknowledged
+		// reports the connection's error, as upstream.
+		if !s.outreset.isSet() {
+			s.outresetcode = streamResetByConnClose
+		}
+
 		s.outreset.setReceived()
 	}
 

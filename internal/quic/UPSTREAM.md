@@ -509,9 +509,9 @@ the mechanical import rewrites.
     timeout" without a profile). A local close with a recorded cause
     (the timeout, `abort`'s error) now resets the stream with it as the
     peer's close does; a direction the caller closed first, and a close
-    without a cause (`Abort`, `Close`), report as before until the drain
-    period ends. Then the connection is done and `connHasClosed` runs
-    again as for a peer's close, upstream's too.
+    without a cause (`Abort`, `Close`), report as before; change 33 keeps
+    a direction the caller closed first reporting so at the drain
+    period's end too.
     Test: `stream_close_cause_test.go` (`TestStreamErrorAfterLocalClose`).
 
 21. **The server's `disable_active_migration`** (`conn.go`'s
@@ -723,6 +723,17 @@ each pass's range).
     arrived is ignored, so the reader still gets the data and `io.EOF`
     (RFC 9000, section 3.2 leaves it to the implementation; quic-go#6533).
     Upstream discarded the unread data and returned the reset.
+33. **A local close before the connection closes** (`stream.go`'s
+    `connHasClosed`). A read side closed by the caller kept its error only
+    when the connection itself was closing with a cause (change 20); a
+    peer's close, and the end of the drain period, overwrote it with the
+    connection error (`inresetcode` set to `streamResetByConnClose`). A
+    reset stream's local code was overwritten the same way. Now a closed
+    read side is left closed and a reset keeps its code, so blocked and
+    later operations return the local error, not the connection's
+    (quic-go#6383). A write side ended with a FIN still reports the
+    connection's error, as upstream. Test: `stream_test.go`
+    (`TestStreamLocalCloseBeforeConnectionClose`).
 
 ## Sockets
 

@@ -17,7 +17,8 @@ import (
 // timeout of a request sent before the handshake completed) reports that
 // cause, as a peer's close does; it read as a closed stream instead. A
 // direction the caller closed, or a close without a cause, reports as
-// before (until the drain period ends).
+// before (change 33 keeps the closed direction's error after the drain
+// period ends too).
 func TestStreamErrorAfterLocalClose(t *testing.T) {
 	const timeout = 5 * time.Second
 
