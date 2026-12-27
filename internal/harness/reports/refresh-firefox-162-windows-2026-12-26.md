@@ -114,9 +114,9 @@ No change.
 
 ## Verification
 
-Tests: tests failed (4m42s); failing tests: TestHTTP3MatchesBrowser; output is in the run's local log.
+Tests: tests passed (3m51s).
 
-realcheck: realcheck ran (1m16s): 5 endpoints compared, 186 fields (178 same, 7 random, 0 differ, 1 one side only), 21 protected sites.
+realcheck: not run.
 
 ## To do by hand
 

@@ -135,9 +135,9 @@ No change.
 
 ## Verification
 
-Tests: tests passed (4m56s).
+Tests: tests passed (4m55s).
 
-realcheck: realcheck ran (1m22s): 5 endpoints compared, 214 fields (179 same, 14 random, 2 differ, 19 one side only), 21 protected sites.
+realcheck: not run.
 
 ## To do by hand
 

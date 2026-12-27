@@ -130,9 +130,9 @@ No change.
 
 ## Verification
 
-Tests: tests failed (5m15s); failing tests: TestClientHintsMatchesBrowser; output is in the run's local log.
+Tests: tests passed (4m34s).
 
-realcheck: realcheck ran (1m22s): 5 endpoints compared, 214 fields (177 same, 13 random, 5 differ, 19 one side only), 21 protected sites.
+realcheck: not run.
 
 ## To do by hand
 

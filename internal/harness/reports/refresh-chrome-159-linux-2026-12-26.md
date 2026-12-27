@@ -132,9 +132,9 @@ No change.
 
 ## Verification
 
-Tests: tests passed (4m56s).
+Tests: tests passed (4m37s); passed when run alone: TestClientCertMatchesBrowser.
 
-realcheck: realcheck ran (1m23s): 5 endpoints compared, 194 fields (179 same, 15 random, 0 differ, 0 one side only), 21 protected sites.
+realcheck: not run.
 
 ## To do by hand
 

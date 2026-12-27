@@ -60,9 +60,9 @@ No change.
 
 ## Verification
 
-Tests: tests passed (5m48s); passed when run alone: TestHTTP3EdgeMatchesBrowser.
+Tests: tests passed (4m12s).
 
-realcheck: realcheck ran (1m22s): 5 endpoints compared, 186 fields (179 same, 7 random, 0 differ, 0 one side only), 21 protected sites.
+realcheck: not run.
 
 ## To do by hand
 
