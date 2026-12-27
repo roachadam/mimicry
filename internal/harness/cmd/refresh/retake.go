@@ -142,6 +142,113 @@ func (p *plan) questioned(output string) []string {
 	return out
 }
 
+// retakeFailed captures once more the scenarios that e2e tests failed on
+// twice, the second time alone, then derives and installs those targets
+// again and runs the same tests. A target whose second capture is refused
+// keeps the profile and captures installed from the first, and its failures.
+func (r *refreshRun) retakeFailed(ctx context.Context, outcomes []*outcome) {
+	var (
+		failed, again []*outcome
+		plans         []*plan
+	)
+
+	for _, o := range outcomes {
+		t := o.rep.tests
+		if t == nil || t.err == nil || !o.p.prepared || ctx.Err() != nil {
+			continue
+		}
+
+		labels := o.p.testedBy(t.failedAlone)
+		if len(labels) == 0 {
+			continue
+		}
+
+		if err := r.setAside(o.p, labels); err != nil {
+			o.fail(failOther, err)
+
+			continue
+		}
+
+		log.Printf("%s: tests failed on them, capturing once more: %s", o.p.Target, strings.Join(labels, " "))
+
+		failed = append(failed, o)
+		again = append(again, &outcome{p: o.p, rep: &report{plan: o.p, run: r}})
+		plans = append(plans, o.p)
+	}
+
+	if len(failed) == 0 {
+		return
+	}
+
+	err := r.captureAttempts(ctx, plans)
+
+	for _, a := range again {
+		if a.p.CaptureErr != "" {
+			a.capture = true
+			a.fail(a.p.CaptureCategory, errors.New(a.p.CaptureErr))
+		}
+	}
+
+	if err == nil {
+		err = r.deriveAll(ctx, again)
+	}
+
+	var installed []*outcome
+	if err == nil {
+		installed, err = r.installAll(ctx, again)
+	}
+
+	for i, o := range failed {
+		o.errs = append(o.errs, again[i].errs...)
+		o.failures = append(o.failures, again[i].failures...)
+
+		if err != nil {
+			o.fail(failOther, err)
+		}
+
+		if !slices.Contains(installed, again[i]) {
+			o.derived = filepath.Join(profilesDir, o.p.Name+".json")
+			o.rep.derived = o.derived
+
+			continue
+		}
+
+		r.rerunAlone(ctx, o.p, o.rep.tests)
+	}
+}
+
+// testedBy are the labels of p's captures that failed e2e tests name as
+// their subtest and that were not retaken yet, in p.Captures' order.
+func (p *plan) testedBy(tests []string) []string {
+	named := map[string]bool{}
+
+	for _, t := range tests {
+		_, sub, ok := strings.Cut(t, "/"+p.Name+"/")
+		if !ok {
+			continue
+		}
+
+		for part := range strings.SplitSeq(sub, "/") {
+			named[part] = true
+
+			// TestProxyMatchesBrowser's "plain-auth" reads proxy-plain-auth.
+			if strings.HasPrefix(t, "TestProxyMatchesBrowser/") {
+				named["proxy-"+part] = true
+			}
+		}
+	}
+
+	var out []string
+
+	for _, c := range p.Captures {
+		if named[c.Scenario] && !slices.Contains(p.Retaken, c.label()) {
+			out = append(out, c.label())
+		}
+	}
+
+	return out
+}
+
 // setAside moves the staged files of labels to the target's questioned
 // directory, so that the next capture takes only those scenarios, and notes
 // them as retaken. The target is incomplete from the start, so that -resume
@@ -198,5 +305,5 @@ func retakenText(o *outcome) string {
 		labels[i] = "`" + l + "`"
 	}
 
-	return fmt.Sprintf("  - Captured twice, because a generator refused a sample of the first capture: %s. The first ones are in the run's staging directory (`questioned`).\n", strings.Join(labels, ", "))
+	return fmt.Sprintf("  - Captured twice, because a generator refused a sample of the first capture or a test failed on it twice: %s. The first ones are in the run's staging directory (`questioned`).\n", strings.Join(labels, ", "))
 }

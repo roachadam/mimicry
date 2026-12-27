@@ -221,3 +221,107 @@ func TestSetAsideLeavesTargetIncomplete(t *testing.T) {
 		t.Errorf("%d incomplete targets saved, want the one set aside", len(got))
 	}
 }
+
+func TestTestedBy(t *testing.T) {
+	p := &plan{
+		Name: "brave-159-macos",
+		Captures: []planned{
+			{Scenario: "kinds"},
+			{Scenario: "proxy-plain"},
+			{Scenario: "proxy-plain-auth"},
+			{Scenario: "h3-broken"},
+			{Scenario: "h3-broken", LocalRoots: true},
+		},
+		Retaken: []string{"h3-broken"},
+	}
+
+	got := p.testedBy([]string{
+		"TestKindsMatchBrowserTraces",
+		"TestKindsMatchBrowserTraces/brave-159-macos",
+		"TestKindsMatchBrowserTraces/brave-159-macos/kinds",
+		"TestProxyMatchesBrowser/brave-159-macos/plain-auth",
+		"TestHTTP3EdgeMatchesBrowser/brave-159-macos/h3-broken/fast",
+	})
+	if want := []string{"kinds", "proxy-plain-auth", "h3-broken.local-roots"}; !slices.Equal(got, want) {
+		t.Errorf("testedBy %v, want %v", got, want)
+	}
+}
+
+// failedRun is retakeRun after its tests failed on kinds, with installing
+// left to a repository of its own and the tests' next run ending in err.
+func failedRun(t *testing.T, err error) (*refreshRun, *outcome, *[]string) {
+	t.Helper()
+
+	r, p, took := retakeRun(t)
+
+	repo := filepath.Join(t.TempDir(), "internal", "harness")
+	for _, dir := range []string{filepath.Join(repo, capturesDir), filepath.Join(repo, profilesDir), filepath.Join(r.Dir, "chrome", "overlay")} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Chdir(repo)
+
+	origDerive, origGenerate, origTest := deriveFn, generateProfilesFn, goTestFn
+
+	t.Cleanup(func() { deriveFn, generateProfilesFn, goTestFn = origDerive, origGenerate, origTest })
+
+	deriveFn = func(r *refreshRun, _ context.Context, p *plan, _ *report) (string, error) {
+		path := filepath.Join(r.Dir, p.Target, p.Name+".json")
+
+		return path, errors.Join(
+			os.RemoveAll(filepath.Join(r.Dir, p.Target, "overlay")),
+			os.CopyFS(filepath.Join(r.Dir, p.Target, "overlay"), os.DirFS(r.stagedCaptures(p))),
+			os.WriteFile(path, []byte("{}"), 0o600))
+	}
+	generateProfilesFn = func(*refreshRun, context.Context, *installTxn) error { return nil }
+	goTestFn = func(context.Context, *plan, string, string, []string) ([]byte, error) { return nil, err }
+
+	o := &outcome{p: p, derived: "first.json", rep: &report{plan: p, run: r, installed: true, tests: &result{
+		err:         errors.New("exit status 1"),
+		rerun:       []string{"TestKinds"},
+		failedAlone: []string{"TestKinds/chrome-159-macos/kinds"},
+	}}}
+
+	return r, o, took
+}
+
+func TestRetakeFailedPasses(t *testing.T) {
+	r, o, took := failedRun(t, nil)
+	r.retakeFailed(t.Context(), []*outcome{o})
+
+	if !slices.Equal(*took, []string{"kinds"}) || o.rep.tests.err != nil || len(o.errs) > 0 {
+		t.Errorf("captured %v, tests %v, errors %v; want kinds alone and a pass", *took, o.rep.tests.err, o.errs)
+	}
+
+	got, err := os.ReadFile(filepath.Join(capturesDir, "chrome-159-macos.kinds.h1trace.json"))
+	if err != nil || string(got) != "2" {
+		t.Errorf("installed capture %q (%v), want attempt 2's", got, err)
+	}
+}
+
+func TestRetakeFailedKeepsFailure(t *testing.T) {
+	r, o, took := failedRun(t, errors.New("exit status 1"))
+	r.retakeFailed(t.Context(), []*outcome{o})
+	r.retakeFailed(t.Context(), []*outcome{o})
+
+	if len(*took) != 1 || o.rep.tests.err == nil {
+		t.Errorf("captured %v, tests %v; want one retake and the failure", *took, o.rep.tests.err)
+	}
+}
+
+// A second capture the generators refuse leaves the first installed.
+func TestRetakeFailedRefused(t *testing.T) {
+	r, o, _ := failedRun(t, nil)
+	refuseKinds(t, 1)
+	r.retakeFailed(t.Context(), []*outcome{o})
+
+	if o.rep.tests.err == nil || o.derived != filepath.Join(profilesDir, "chrome-159-macos.json") {
+		t.Errorf("tests %v, derived %q; want the first capture's failure and profile", o.rep.tests.err, o.derived)
+	}
+
+	if len(o.failures) != 1 || o.failures[0].category != failGenerator {
+		t.Errorf("failures %+v, want the refusal", o.failures)
+	}
+}

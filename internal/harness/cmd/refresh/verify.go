@@ -39,6 +39,8 @@ type result struct {
 	rerun []string
 	// passedAlone are the tests of rerun once they passed.
 	passedAlone []string
+	// failedAlone are the tests and subtests that failed again alone.
+	failedAlone []string
 	// logFile is the staging log beside the target, never printed in commits.
 	logFile string
 	// command, output and summary are raw local detail for report-local.md,
@@ -140,6 +142,9 @@ func failedTestNames(out string) []string {
 	return outNames
 }
 
+// goTestFn is goTest; tests replace it.
+var goTestFn = goTest
+
 // goTest runs go with args in dir for p's profile, under caffeinate where
 // there is one, and appends its output to logFile.
 func goTest(ctx context.Context, p *plan, dir, logFile string, args []string) ([]byte, error) {
@@ -163,6 +168,7 @@ func goTest(ctx context.Context, p *plan, dir, logFile string, args []string) ([
 
 var (
 	failedTest    = regexp.MustCompile(`(?m)^--- FAIL: (\S+) \(`)
+	failedSubtest = regexp.MustCompile(`(?m)^ *--- FAIL: (\S+) \(`)
 	failedPackage = regexp.MustCompile(`(?m)^FAIL\t(\S+)`)
 )
 
@@ -203,12 +209,17 @@ func (r *refreshRun) rerunAlone(ctx context.Context, p *plan, res *result) {
 
 	start := time.Now()
 
-	out, err := goTest(ctx, p, ".", res.logFile, args)
+	out, err := goTestFn(ctx, p, ".", res.logFile, args)
 
 	res.duration += time.Since(start)
 
 	if err != nil {
 		res.failedTests = safeNames(append(res.failedTests, failedTestNames(string(out))...))
+
+		res.failedAlone = nil
+		for _, m := range failedSubtest.FindAllStringSubmatch(string(out), -1) {
+			res.failedAlone = append(res.failedAlone, m[1])
+		}
 
 		res.summary += "again, alone:\n" + failures(string(out))
 

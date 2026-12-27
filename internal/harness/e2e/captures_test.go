@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -171,15 +172,7 @@ func olderSource(source string, has func(string) bool) string {
 // all appear.
 func gapPage(gaps map[string]string, name string) string {
 	source, page, _ := strings.Cut(name, "/")
-	has := func(s string) bool {
-		for k := range gaps {
-			if strings.HasPrefix(k, s+"/"+page+" ") {
-				return true
-			}
-		}
-
-		return false
-	}
+	has := func(s string) bool { return hasPage(gaps, s+"/"+page) }
 
 	if has(source) {
 		return name
@@ -190,6 +183,49 @@ func gapPage(gaps map[string]string, name string) string {
 	}
 
 	return name
+}
+
+// carriedGap is why gaps, a list keyed as gapPage's, has feature for name:
+// the entry of the page gapPage gives, or where that is an older version's
+// (or there is none) and name is a desktop Chromium's, an entry any of them
+// has for the page, since which of the engine's gaps every sample shows is
+// chance.
+func carriedGap(gaps map[string]string, name, feature string) (string, bool) {
+	page := gapPage(gaps, name)
+	if why, ok := gaps[page+" "+feature]; ok || page == name && hasPage(gaps, name) {
+		return why, ok
+	}
+
+	source, scenario, _ := strings.Cut(name, "/")
+	if !desktopChromium(source) {
+		return "", false
+	}
+
+	for _, k := range slices.Sorted(maps.Keys(gaps)) {
+		s, rest, _ := strings.Cut(k, "/")
+		if desktopChromium(s) && rest == scenario+" "+feature {
+			return gaps[k], true
+		}
+	}
+
+	return "", false
+}
+
+// hasPage reports whether gaps has an entry of its own for page name.
+func hasPage(gaps map[string]string, name string) bool {
+	for k := range gaps {
+		if strings.HasPrefix(k, name+" ") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// desktopChromium reports whether source names a desktop Chrome, Edge or
+// Brave profile.
+func desktopChromium(source string) bool {
+	return slices.ContainsFunc(chromiumDesktops, func(p string) bool { return gaprule.Match(p, source) })
 }
 
 // desktopFirefox reports whether source names a Firefox profile but the

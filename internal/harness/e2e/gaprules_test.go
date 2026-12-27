@@ -14,6 +14,14 @@ import (
 // name; iOS has WebKit networking and only the explicit iOS rules below.
 var desktopPlatforms = []string{"macos", "windows", "linux"}
 
+// chromiumDesktops are the desktop Chromium profiles, which share an engine
+// and so its gaps.
+var chromiumDesktops = []string{
+	"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
+	"edge-*-macos", "edge-*-windows", "edge-*-linux",
+	"brave-*-macos", "brave-*-windows", "brave-*-linux",
+}
+
 // h3GapRules are the recurring per-version h3Gaps pins, independent of the
 // browser version. The bounds are the historical ones of the pins they
 // replaced, per browser and platform, so a real behaviour change still
@@ -239,27 +247,26 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 	// too: one definition in h3gap bounds them for both.
 	out = append(out, h3gap.E2ERules()...)
 
-	// The h3-early pair's POST trigger and streams: Chrome and Firefox on
-	// Windows, Chrome on Linux's h3-too-early, Safari on macOS.
+	// The h3-early pair's POST trigger and streams, where every sample made
+	// the two in the same order: the Chromium browsers and Safari on macOS.
+	for _, p := range chromiumDesktops {
+		out = append(out,
+			gaprule.Rule{
+				Profile: p,
+				Pattern: p + "/h3-*early edge QUIC www.h3-a.test #6 trigger",
+				Why:     "the browser made the pair's POST 4–6 ms after its GET, whose resumed connection had started at once and, on loopback, finished its handshake by then: the GET is the trigger and the POST went in 1-RTT or held for the Finished; mimicry's replay makes both in the same millisecond (this process's scheduling)",
+				Max:     1,
+			},
+			gaprule.Rule{
+				Profile: p,
+				Pattern: p + "/h3-*early edge request /h3/pair-post.so streams",
+				Why:     "as the trigger: mimicry's replay makes both requests in the same millisecond, so its POST is held for the handshake and is the later trigger as this process schedules the two",
+				Max:     1,
+			},
+		)
+	}
+
 	out = append(out,
-		gaprule.Rule{
-			Profile: "chrome-*-windows",
-			Pattern: "chrome-*-windows/h3-*early edge QUIC www.h3-a.test #6 trigger",
-			Why:     "Chrome on Windows made the pair's POST 4–6 ms after its GET, whose resumed connection had started at once and, on loopback, finished its handshake by then: the GET is the trigger and the POST went in 1-RTT; mimicry's replay makes both in the same millisecond (this process's scheduling)",
-			Max:     1,
-		},
-		gaprule.Rule{
-			Profile: "chrome-*-windows",
-			Pattern: "chrome-*-windows/h3-*early edge request /h3/pair-post.so streams",
-			Why:     "as the trigger: mimicry's replay makes both requests in the same millisecond, so its POST is held for the handshake and is the later trigger as this process schedules the two",
-			Max:     1,
-		},
-		gaprule.Rule{
-			Profile: "chrome-*-linux",
-			Pattern: "chrome-*-linux/h3-too-early edge QUIC www.h3-a.test #6 trigger",
-			Why:     "as chrome-156-windows's: Chrome on Linux made the pair's POST 4–5 ms after its GET, so the GET is the trigger and the POST went in 1-RTT or held for the Finished; mimicry's replay makes both in the same millisecond (this process's scheduling)",
-			Max:     1,
-		},
 		gaprule.Rule{
 			Profile: "safari-*-macos",
 			Pattern: "safari-*-macos/h3-*early edge QUIC www.h3-a.test #6 trigger",
@@ -277,10 +284,7 @@ var h3ExtendedGapRules = func() []gaprule.Rule {
 
 	// h3-resume-table's pair: pair-b went in 1-RTT after pair-a's resumed
 	// handshake finished; the replay makes both in the same millisecond.
-	for _, p := range []string{
-		"chrome-*-macos", "chrome-*-windows", "chrome-*-linux",
-		"edge-*-macos", "edge-*-windows", "edge-*-linux",
-	} {
+	for _, p := range chromiumDesktops {
 		out = append(out,
 			gaprule.Rule{
 				Profile: p,

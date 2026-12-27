@@ -646,11 +646,10 @@ func gapsFor(t *testing.T, name string) (skip func(key string) bool, unused func
 
 	seen := map[string]bool{}
 	rules := gaprule.New(nil, slices.Concat(h3GapRules, h3ExtendedGapRules))
-	page := gapPage(h3Gaps, name)
 
 	skip = func(key string) bool {
 		k := name + " " + key
-		if why, ok := h3Gaps[page+" "+key]; ok {
+		if why, ok := carriedGap(h3Gaps, name, key); ok {
 			mu.Lock()
 
 			seen[k] = true

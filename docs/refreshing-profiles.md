@@ -185,7 +185,13 @@ that scenario once more, all its samples, and derives again. The pull request
 lists the scenarios captured twice, and the first captures stay in the staging
 directory (`questioned`). A refusal that comes back is not retried: it is a
 new behaviour, or a rule to correct, and marks the pull request "needs a
-look". `-resume` retakes nothing unless it captures.
+look". The same goes for a scenario an e2e test fails on twice, the second
+time alone; refresh then installs again and repeats those tests. Each
+scenario is captured again once at most. `-resume` retakes nothing unless it
+captures.
+
+The tests' known gaps carry over: an entry for a version applies to newer
+versions' own captures, until those have entries for the page themselves.
 
 The risk of
 quick mode: a rule that changes in a quickly refreshed version goes

@@ -60,6 +60,8 @@ func checkResumption(t *testing.T, p *profile.Spec, sc *server.Scenario, want []
 		t.Errorf("known gap no longer appears: a browser sample's counts are %s", gap.mimicry)
 	case ok:
 		t.Logf("known gap: used connections per host %s, the browser's %q: %s", g, samples, gap.why)
+	case !slices.Contains(samples, g) && slices.Contains(preconnectUsed(p, sc, samples), g):
+		t.Logf("known gap: used connections per host %s, the browser's %q: Chrome's preconnect to the page's host (connectionsPreconnects) carried a request in every sample, so it was a second full handshake there", g, samples)
 	case !slices.Contains(samples, g):
 		t.Errorf("used connections per host (total/resumed):\n got %s\nwant one of %q", g, samples)
 	}
@@ -105,6 +107,29 @@ func checkResumption(t *testing.T, p *profile.Spec, sc *server.Scenario, want []
 			t.Errorf("connection %d's resumed ClientHello reuses the X25519 key across key shares: %v, the browser's %v", i+1, reused, browserReuse)
 		}
 	}
+}
+
+// preconnectUsed is samples as they are when Chrome's preconnect to the
+// page's host goes unused: one more connection resumed there. Which of the
+// two connections takes the page's first requests varies between samples
+// (Chrome 155 on macOS: the preconnect in 2 of 3). Nil for a browser without
+// a preconnect.
+func preconnectUsed(p *profile.Spec, sc *server.Scenario, samples []string) []string {
+	if len(connectionsPreconnects[gapSource(connectionsPreconnects, capture.Source(p, sc.Name))]) == 0 {
+		return nil
+	}
+
+	const used, unused = "www.kinds-a.test 5/3,", "www.kinds-a.test 5/4,"
+
+	out := make([]string, 0, len(samples))
+
+	for _, s := range samples {
+		if rest, ok := strings.CutPrefix(s, used); ok {
+			out = append(out, unused+rest)
+		}
+	}
+
+	return out
 }
 
 // resumeCount is a resumeCountGaps entry: the counts mimicry gives

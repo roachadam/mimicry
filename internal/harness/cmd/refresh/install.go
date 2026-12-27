@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -51,6 +52,69 @@ func (r *refreshRun) install(p *plan, derived string, tx *installTxn) error {
 
 	return tx.copy(derived, filepath.Join(profilesDir, p.Name+".json"))
 }
+
+// installAll copies each derived target's profile and captures into the
+// repository atomically, then regenerates profiles/profiles.gen.go once, and
+// returns the targets installed. A failed target rolls back only its own
+// changes; a failed generate restores all of them, and nothing is verified
+// against an inconsistent tree.
+func (r *refreshRun) installAll(ctx context.Context, outcomes []*outcome) ([]*outcome, error) {
+	tx, err := newInstallTxn(r.Dir)
+	if err != nil {
+		return nil, err
+	}
+
+	var installed []*outcome
+
+	for _, o := range outcomes {
+		if o.derived == "" {
+			continue
+		}
+
+		cp := tx.checkpoint()
+		if err := r.install(o.p, o.derived, tx); err != nil {
+			if rerr := tx.rollback(cp); rerr != nil {
+				log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
+			}
+
+			o.fail(failOther, err)
+			log.Printf("%s: %v", o.p.Target, err)
+
+			continue
+		}
+
+		installed = append(installed, o)
+	}
+
+	if len(installed) > 0 {
+		if err := generateProfilesFn(r, ctx, tx); err != nil {
+			if rerr := tx.rollback(0); rerr != nil {
+				log.Printf("rolling back installs: %v", rerr)
+			}
+
+			for _, o := range installed {
+				o.fail(failOther, err)
+				log.Printf("%s: %v", o.p.Target, err)
+			}
+
+			return nil, nil
+		}
+	}
+
+	if err := tx.commit(); err != nil {
+		log.Printf("removing install backup: %v", err)
+	}
+
+	for _, o := range installed {
+		o.rep.installed = true
+		log.Printf("%s: installed %s", o.p.Target, o.p.Name)
+	}
+
+	return installed, nil
+}
+
+// generateProfilesFn is generateProfiles; tests replace it.
+var generateProfilesFn = (*refreshRun).generateProfiles
 
 // generateProfiles regenerates the profiles package accessors once, after
 // every target's copies have succeeded.
