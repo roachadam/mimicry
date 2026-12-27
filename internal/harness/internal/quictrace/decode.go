@@ -714,8 +714,9 @@ func (c *connState) encryptedExtensions(p *Packet) {
 	c.serverDone = true
 	c.serverCrypto = cryptoStream{}
 
-	params, err := readEncryptedExtensions(msg)
+	params, early, err := readEncryptedExtensions(msg)
 	if err == nil {
+		c.conn.EarlyDataAccepted = early
 		c.conn.ServerTransportParameters, err = ParseTransportParameters(params)
 	}
 
@@ -794,6 +795,7 @@ type hello struct {
 const (
 	extServerName          = 0x0000
 	extPreSharedKey        = 0x0029
+	extEarlyData           = 0x002a
 	extTransportParameters = 0x0039
 )
 
@@ -858,8 +860,10 @@ func readHello(msg []byte) (hello, error) {
 }
 
 // readEncryptedExtensions returns the body of an EncryptedExtensions
-// message's quic_transport_parameters extension (RFC 9001, section 8.2).
-func readEncryptedExtensions(msg []byte) ([]byte, error) {
+// message's quic_transport_parameters extension (RFC 9001, section 8.2),
+// and whether it carries early_data: the server accepted 0-RTT (RFC 8446,
+// section 4.2.10).
+func readEncryptedExtensions(msg []byte) ([]byte, bool, error) {
 	s := cryptobyte.String(msg)
 
 	var (
@@ -868,16 +872,21 @@ func readEncryptedExtensions(msg []byte) ([]byte, error) {
 	)
 
 	if !s.ReadUint8(&typ) {
-		return nil, errors.New("empty handshake message")
+		return nil, false, errors.New("empty handshake message")
 	}
 
 	if typ != 8 {
-		return nil, fmt.Errorf("the first handshake message is of type %d, not EncryptedExtensions", typ)
+		return nil, false, fmt.Errorf("the first handshake message is of type %d, not EncryptedExtensions", typ)
 	}
 
 	if !s.ReadUint24LengthPrefixed(&body) || !body.ReadUint16LengthPrefixed(&exts) {
-		return nil, errors.New("malformed EncryptedExtensions")
+		return nil, false, errors.New("malformed EncryptedExtensions")
 	}
+
+	var (
+		params []byte
+		early  bool
+	)
 
 	for !exts.Empty() {
 		var (
@@ -886,13 +895,20 @@ func readEncryptedExtensions(msg []byte) ([]byte, error) {
 		)
 
 		if !exts.ReadUint16(&ext) || !exts.ReadUint16LengthPrefixed(&data) {
-			return nil, errors.New("malformed EncryptedExtensions extensions")
+			return nil, false, errors.New("malformed EncryptedExtensions extensions")
 		}
 
-		if ext == extTransportParameters {
-			return append([]byte(nil), data...), nil
+		switch ext {
+		case extTransportParameters:
+			params = append([]byte(nil), data...)
+		case extEarlyData:
+			early = true
 		}
 	}
 
-	return nil, errors.New("no quic_transport_parameters in EncryptedExtensions")
+	if params == nil {
+		return nil, false, errors.New("no quic_transport_parameters in EncryptedExtensions")
+	}
+
+	return params, early, nil
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/roachadam/mimicry/internal/fingerprint"
 	"github.com/roachadam/mimicry/internal/handshake"
+	"github.com/roachadam/mimicry/profile"
 	"github.com/roachadam/mimicry/profiles"
 )
 
@@ -37,7 +39,8 @@ func newProfileTestConnVersion(t *testing.T, name string, version uint32, opts .
 }
 
 // newProfileTestConnDial is newProfileTestConn with cfg's Version and
-// AfterVersionNegotiation.
+// AfterVersionNegotiation. An option of type func(*profile.QUIC) edits the
+// profile's QUIC section first.
 func newProfileTestConnDial(t *testing.T, name string, cfg DialConfig, opts ...any) *testConn {
 	t.Helper()
 
@@ -47,6 +50,15 @@ func newProfileTestConnDial(t *testing.T, name string, cfg DialConfig, opts ...a
 	}
 
 	prof := named.Spec()
+
+	opts = slices.DeleteFunc(opts, func(o any) bool {
+		edit, ok := o.(func(*profile.QUIC))
+		if ok {
+			edit(prof.QUIC)
+		}
+
+		return ok
+	})
 
 	spec, err := handshake.Spec(fingerprint.Compile(prof).QUICHello())
 	if err != nil {

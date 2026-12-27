@@ -368,6 +368,7 @@ var Scenarios = []*Scenario{
 	H3ResumeTable,
 	H3StreamsBlocked,
 	H3Quit,
+	H3LimitsReduced,
 	Bodiless,
 	HRR,
 	ECH,

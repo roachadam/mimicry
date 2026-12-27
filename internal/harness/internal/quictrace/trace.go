@@ -41,9 +41,17 @@ type Conn struct {
 	TransportParameters       []TransportParameter `json:"transportParameters,omitempty"`
 	ServerTransportParameters []TransportParameter `json:"serverTransportParameters,omitempty"`
 	// Resumed reports a ClientHello offering an earlier session
-	// (pre_shared_key); EarlyData that the client sent 0-RTT packets.
-	Resumed   bool `json:"resumed,omitempty"`
-	EarlyData bool `json:"earlyData,omitempty"`
+	// (pre_shared_key); EarlyData that the client sent 0-RTT packets, and
+	// EarlyDataAccepted that the server's EncryptedExtensions accepted
+	// them (early_data).
+	Resumed           bool `json:"resumed,omitempty"`
+	EarlyData         bool `json:"earlyData,omitempty"`
+	EarlyDataAccepted bool `json:"earlyDataAccepted,omitempty"`
+	// TicketTransportParameters are the server's transport parameters the
+	// resumed ticket was issued with, what the client remembers for 0-RTT:
+	// the limits quic-go keeps in its tickets, which the capture server
+	// records (h3-limits-reduced).
+	TicketTransportParameters []TransportParameter `json:"ticketTransportParameters,omitempty"`
 	// Datagrams are every UDP datagram the client sent on the connection,
 	// in order of arrival, from every address it used.
 	Datagrams []Datagram `json:"datagrams"`

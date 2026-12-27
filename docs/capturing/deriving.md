@@ -138,6 +138,17 @@ From `h3-quit` alone (`server.H3QuitCaptures`), h3gen derives `http3.shutdown`.
 - Every HTTP/3 connection open when the browser quit must have closed itself, all with the same CONNECTION_CLOSE and all with or all without an ACK in its packet.
 - Without the capture it stays unset: an application close of H3_NO_ERROR, no ACK.
 
+#### From h3-limits-reduced
+
+From `h3-limits-reduced` alone (`server.H3LimitsReducedCaptures`), h3gen derives `quic.limitsReduced`, per kind of limit (bidirectional streams; the data windows).
+
+- It reads every connection whose 0-RTT the server accepted while lowering a limit below its ticket's (`server.H3LimitsOutcomeOf`).
+- **Close:** `lowered` when the connections whose 0-RTT stayed within the lowered limit close, `exceeded` when only those whose 0-RTT went past it do, none otherwise. All of a kind must agree, with the same transport close (0x1c, no frame type).
+  - A connection quic-go closed for its 0-RTT before any close of the client's is left out.
+  - `exceeded` needs a connection of each: closing whenever lowered looks the same on 0-RTT past the limit alone.
+- **Apply:** whether the connections left open, with more to send than the lowered limit allows, kept to it (true) or went past it (false). All must agree, and one must have had more to send.
+- Without the capture it stays unset: the remembered limits hold until the server raises them.
+
 ### kindsgen
 
 kindsgen's captures, and what each gives the profile:

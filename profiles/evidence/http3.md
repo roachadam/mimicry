@@ -724,3 +724,13 @@ Mutations, 2026-10-31 (each fails `TestHTTP3EdgeMatchesBrowser`):
   - In the replay mimicry's raises go by two (see "Not covered": the spacing of requests made together). So it sends 7 and 13 by the same rule.
 - **Safari 27:** W, none. Two requests still waited after each raise (6 of 6 bursts).
 - **Chrome 155, Chrome 156 (Windows), Safari 26:** not measured.
+
+### Limits lowered after 0-RTT
+
+#### `quic.limitsReduced`
+
+- **Claim:** what the client does when a server that accepted its 0-RTT lowers a limit below the remembered one: close, keep to the lowered limit, or keep the remembered one.
+- **Captures:** `h3-limits-reduced` ([HTTP/3 scenarios](../../docs/capturing/http3-scenarios.md)), none taken yet.
+- **Generator:** `h3gen` (`limits.go`), per kind of limit, from `server.H3LimitsOutcomeOf`.
+- **Missing capture:** left out, not measured. The remembered limits hold until the server raises them, so a client may go past the lowered ones and the server closes (issue #244).
+- **Tests:** `TestH3LimitsReducedMatchesBrowser`; `TestClientLimitsReduced` (`internal/quic`) for the client's rules on a synthetic server.

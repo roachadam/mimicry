@@ -108,7 +108,49 @@ type QUIC struct {
 	// requests wait for the server's limit on bidirectional streams. Nil:
 	// not measured; the client sends none.
 	StreamsBlocked *QUICStreamsBlocked `json:"streamsBlocked,omitempty"`
+	// LimitsReduced is what the client does when a server that accepted
+	// its 0-RTT sends transport parameters lowering a limit below the
+	// remembered one, which RFC 9000 (section 7.4.1) forbids the server and
+	// leaves the client no rule for (h3-limits-reduced). Nil: not measured;
+	// the remembered limits hold until the server raises them.
+	LimitsReduced *QUICLimitsReduced `json:"limitsReduced,omitempty"`
 }
+
+// QUICLimitsReduced is a client's answer to a server that lowered its
+// limits after accepting 0-RTT, per kind of limit. A nil kind is not
+// measured: its remembered limits hold until the server raises them.
+type QUICLimitsReduced struct {
+	// Streams is for initial_max_streams_bidi.
+	Streams *QUICLimitReduced `json:"streams,omitempty"`
+	// Data is for initial_max_data and the initial_max_stream_data_*
+	// windows.
+	Data *QUICLimitReduced `json:"data,omitempty"`
+}
+
+// QUICLimitReduced is what the client does when a limit of one kind is
+// lowered (QUICLimitsReduced). It decides as the server's transport
+// parameters arrive, once the handshake shows 0-RTT accepted.
+type QUICLimitReduced struct {
+	// Close is when the client closes the connection: LimitsCloseLowered,
+	// LimitsCloseExceeded, or empty for never.
+	Close string `json:"close,omitempty"`
+	// Code and Reason are the close's: a transport CONNECTION_CLOSE
+	// (0x1c) of error Code with reason phrase Reason.
+	Code   QUICErrorCode `json:"code,omitempty"`
+	Reason string        `json:"reason,omitempty"`
+	// Apply keeps a connection left open to the lowered limit from then
+	// on; otherwise the remembered one holds until the server raises it.
+	Apply bool `json:"apply,omitempty"`
+}
+
+// Values of QUICLimitReduced.Close.
+const (
+	// LimitsCloseLowered closes whenever the limit is lowered.
+	LimitsCloseLowered = "lowered"
+	// LimitsCloseExceeded closes only when what the client sent in 0-RTT
+	// already goes past the lowered limit.
+	LimitsCloseExceeded = "exceeded"
+)
 
 // QUICStreamsBlocked is when a client sends STREAMS_BLOCKED (RFC 9000,
 // section 19.14). A request made when the streams the server allows are

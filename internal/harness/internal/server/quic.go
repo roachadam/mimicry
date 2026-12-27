@@ -54,6 +54,10 @@ type quicLog struct {
 	// keyLogFile is where a server other than quic-go (aioquic) logs its
 	// TLS secrets, read into keyLog when the page is taken.
 	keyLogFile string
+	// tickets are, by client address, the transport parameters of the
+	// ticket its connection resumed, in a scenario that lowers limits
+	// (forgettingLimits).
+	tickets map[string][]quictrace.TransportParameter
 }
 
 // received records a datagram a client sent and reports whether the server
@@ -288,6 +292,10 @@ func (s *Server) serveQUIC(ctx context.Context, sc *Scenario, log *pageLog, issu
 		cfg = multiHostTLS(sc.multi, base, issue)
 	}
 
+	if sc.h3.lowersLimits {
+		cfg = q.forgettingLimits(cfg)
+	}
+
 	tr := &quic.Transport{
 		Conn: &udpTap{
 			PacketConn: pc,
@@ -312,6 +320,14 @@ func (s *Server) serveQUIC(ctx context.Context, sc *Scenario, log *pageLog, issu
 		// each packet.
 		tr.ConnContext = earlyContext
 		qcfg.Tracer = earlyTracer
+	}
+
+	if l := log.limits; l != nil {
+		base := qcfg.Clone()
+
+		qcfg.GetConfigForClient = func(*quic.ClientInfo) (*quic.Config, error) {
+			return l.config(base), nil
+		}
 	}
 
 	ln, err := tr.ListenEarly(cfg, qcfg)
@@ -365,6 +381,7 @@ func (l *pageLog) quicConns() []*quictrace.Conn {
 	served := slices.Clone(q.conns)
 	silenced := maps.Clone(q.silenced)
 	keyLogFile := q.keyLogFile
+	tickets := maps.Clone(q.tickets)
 	q.mu.Unlock()
 
 	if keyLogFile != "" {
@@ -403,6 +420,10 @@ func (l *pageLog) quicConns() []*quictrace.Conn {
 
 	for _, d := range decoded {
 		d.Rederive()
+
+		if tp, ok := tickets[d.Addr]; ok && d.Resumed {
+			d.TicketTransportParameters = tp
+		}
 
 		if b := d.ClientHelloBytes(); b != nil {
 			t, err := ParseClientHello(b)

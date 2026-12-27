@@ -205,6 +205,8 @@ func h3Steps(sc *server.Scenario) []server.H3Step {
 		return server.ClientHintsSteps()
 	case server.H3Quit:
 		return server.H3QuitSteps()
+	case server.H3LimitsReduced:
+		return server.H3LimitsReducedSteps()
 	}
 
 	return server.H3DiscoverySteps()

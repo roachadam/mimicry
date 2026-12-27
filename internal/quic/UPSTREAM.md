@@ -723,6 +723,20 @@ each pass's range).
     arrived is ignored, so the reader still gets the data and `io.EOF`
     (RFC 9000, section 3.2 leaves it to the implementation; quic-go#6533).
     Upstream discarded the unread data and returned the reset.
+33. **Limits a server lowered after accepting 0-RTT** (new
+    `client_limits.go`: `clientCheckLimits`, `ErrLimitsReduced`;
+    `client_tls.go`'s `handleClientTLSEvent` keeps the ticket's
+    parameters and runs the check at the `QUICNoEvent` that ends the
+    events bringing the server's, by when `QUICRejectedEarlyData` would
+    have come; `clientApplyPeerWindows` keeps the server's). RFC 9000,
+    section 7.4.1, forbids the server to lower a limit it accepted 0-RTT
+    under and gives the client no rule; upstream has no 0-RTT, and its
+    `setMaxData`/`setMax` keep the larger value. With
+    `profile.QUIC.LimitsReduced`, per kind (bidirectional streams; the
+    data windows), the client closes with the profile's transport close
+    when the limit is lowered, or only when its 0-RTT went past the
+    lowered one, or keeps to it (`Apply`: windows never below what was
+    sent). Without it, the remembered limits hold until raised.
 
 ## Sockets
 
@@ -761,7 +775,10 @@ needs the close to fall between a PTO and its probe;
 `stream_close_cause_test.go` (change 20): a handshake that stops short of
 confirmed; `client_path_test.go` (change 21): no capture server can
 send `disable_active_migration` (quic-go has no setting for it), so
-`TestQUICInterop` cannot reach it; and `loop_cpu_test.go` (changes 24 to
+`TestQUICInterop` cannot reach it; `client_limits_test.go` (change 33):
+only h3-limits-reduced's server lowers its limits while accepting 0-RTT,
+and there quic-go may close for 0-RTT past them before the client reads
+them; and `loop_cpu_test.go` (changes 24 to
 26): each shortcut against the slow way it replaced, on the paths no
 capture steers (retransmission and acks inside the send buffer, loss and
 key updates under the path watch, a read's datagrams arriving at once).
@@ -804,3 +821,7 @@ seeded generators. Now none there; gopls reports none there either.
 Changes 31 and 32, 2026-12-27, on their lines (darwin, linux):
 `ClientClose` renamed `ClientCloseError` (errname) and its comment put in
 revive's form. Now none there.
+
+Change 33, 2026-12-27, on its lines (darwin, linux): five blank lines in
+`client_limits.go` and two in its test (wsl). Now none there; gopls
+reports none there either.

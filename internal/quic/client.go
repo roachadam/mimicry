@@ -351,6 +351,14 @@ type clientState struct {
 	// peerMaxData is the server's initial_max_data, once its transport
 	// parameters arrived (clientResetFlowControl).
 	peerMaxData int64
+	// remembered are the server's transport parameters the resumed
+	// ticket carried, applied to 0-RTT; serverParams the server's own,
+	// once they arrived. checkLimits: they arrived on a connection that
+	// sent 0-RTT, and clientCheckLimits is due once the TLS events that
+	// brought them are handled (client_limits.go).
+	remembered   transportParameters
+	serverParams transportParameters
+	checkLimits  bool
 	// keepAlive: the application has a request waiting (KeepAlive),
 	// since keepAliveSince (Unix nanoseconds).
 	keepAlive      atomic.Bool

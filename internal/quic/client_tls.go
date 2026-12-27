@@ -45,8 +45,10 @@ func (c *Conn) startClientTLS(now time.Time, initialConnID []byte) error {
 
 // handleClientTLSEvent handles the events of a client connection with a
 // profile that upstream's handleTLSEvents does not: 0-RTT keys, sessions,
-// rejected early data. It reports whether it handled e.
-func (c *Conn) handleClientTLSEvent(_ time.Time, e tls.QUICEvent) (bool, error) {
+// rejected early data, and a server's lowered limits once the events that
+// brought its transport parameters are handled. It reports whether it
+// handled e.
+func (c *Conn) handleClientTLSEvent(now time.Time, e tls.QUICEvent) (bool, error) {
 	cc := c.client
 	switch e.Kind {
 	case tls.QUICSetWriteSecret:
@@ -83,6 +85,8 @@ func (c *Conn) handleClientTLSEvent(_ time.Time, e tls.QUICEvent) (bool, error) 
 		if cc.rememberApp {
 			cc.recalled, _ = recallApp(s.Extra)
 		}
+
+		cc.remembered = p
 
 		return true, c.applyRememberedParams(p)
 
@@ -126,6 +130,15 @@ func (c *Conn) handleClientTLSEvent(_ time.Time, e tls.QUICEvent) (bool, error) 
 
 	case tls.QUICTransportParameters:
 		cc.peerParams = cloneBytes(e.Data)
+		cc.checkLimits = cc.early
+
+		return false, nil
+
+	case tls.QUICNoEvent:
+		if cc.checkLimits {
+			c.clientCheckLimits(now)
+		}
+
 		return false, nil
 
 	case tls.QUICWriteData:
@@ -246,9 +259,11 @@ func (c *Conn) handleNewToken(token []byte) {
 // clientApplyPeerWindows gives streams opened before the server's transport
 // parameters arrived (in 0-RTT, on the remembered ones) the server's stream
 // windows, when larger: the remembered values hold only until the new ones
-// arrive (RFC 9000, section 7.4.1). New streams read them when opened.
+// arrive (RFC 9000, section 7.4.1), unless the server lowered them
+// (clientCheckLimits). New streams read them when opened.
 func (c *Conn) clientApplyPeerWindows(p transportParameters) {
 	c.client.peerMaxData = p.initialMaxData
+	c.client.serverParams = p
 	// Under tableMu (conn_streams.go): a stream opened after this read
 	// the new windows; one opened before is in the table.
 	c.streams.tableMu.Lock()

@@ -930,14 +930,18 @@ func (h *h3conn) snapshot() (*quictrace.H3, *quictrace.Close) {
 //   - tooEarly: answer requests on 0-RTT streams with 425 (earlyStreams).
 //   - maxStreams: concurrent bidirectional streams a client may open
 //     (quic-go's MaxIncomingStreams; zero: its 100).
+//   - lowersLimits: each QUIC connection advertises the limits its step's
+//     LowerLimits says (limitsMode), and 0-RTT is accepted whatever they
+//     are (forgetLimits).
 type h3Server struct {
-	settings    [][2]uint64
-	blackhole   bool
-	versions    []quic.Version
-	aioquic     bool
-	idleTimeout time.Duration
-	tooEarly    bool
-	maxStreams  int64
+	settings     [][2]uint64
+	blackhole    bool
+	versions     []quic.Version
+	aioquic      bool
+	idleTimeout  time.Duration
+	tooEarly     bool
+	maxStreams   int64
+	lowersLimits bool
 }
 
 // setting is the value of one of the server's settings, 0 if it sends

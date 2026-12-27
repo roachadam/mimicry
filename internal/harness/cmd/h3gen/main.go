@@ -111,6 +111,12 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 			errs = append(errs, fmt.Errorf("http3.shutdown: %w", err))
 		}
 
+		if p.QUIC != nil {
+			if p.QUIC.LimitsReduced, err = deriveLimitsReduced(dir, p); err != nil {
+				errs = append(errs, fmt.Errorf("quic.limitsReduced: %w", err))
+			}
+		}
+
 		if err := set.unusedGaps(); err != nil {
 			errs = append(errs, err)
 		}

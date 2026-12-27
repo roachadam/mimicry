@@ -40,6 +40,9 @@ type pageLog struct {
 	quic quicLog
 	// onRequest is Server.OnRequest.
 	onRequest func(path string)
+	// limits is which limits new QUIC connections advertise, in a
+	// scenario that lowers them; nil in others.
+	limits *limitsMode
 	// dns are the browser's lookups of the page's hosts.
 	dns []capture.DNSQuery
 }
@@ -52,8 +55,13 @@ func (l *pageLog) dnsQuery(q capture.DNSQuery) {
 	l.dns = append(l.dns, q)
 }
 
-// arrived reports a request that arrived whole to Server.OnRequest.
+// arrived reports a request that arrived whole to Server.OnRequest, and to
+// the limits the next QUIC connections advertise.
 func (l *pageLog) arrived(path string) {
+	if l.limits != nil {
+		l.limits.arrived(path)
+	}
+
 	if l.onRequest != nil {
 		l.onRequest(path)
 	}

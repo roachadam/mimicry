@@ -161,6 +161,46 @@ func (c *checker) checkQUIC(q *QUIC) {
 			c.add(path+".streamsBlocked.afterRaise", "%q must be empty, %q or %q", sb.AfterRaise, StreamsBlockedRaiseAlways, StreamsBlockedRaiseWaiting)
 		}
 	}
+
+	c.checkLimitsReduced(q)
+}
+
+// checkLimitsReduced checks quic.limitsReduced: only with 0-RTT, and each
+// kind's close with its code and reason, its apply only where the client
+// may stay open.
+func (c *checker) checkLimitsReduced(q *QUIC) {
+	const path = "quic.limitsReduced"
+
+	l := q.LimitsReduced
+	if l == nil {
+		return
+	}
+
+	if !q.ZeroRTT {
+		c.add(path, "applies only with zeroRtt")
+	}
+
+	kinds := map[string]*QUICLimitReduced{
+		"streams": l.Streams,
+		"data":    l.Data,
+	}
+	for _, name := range slices.Sorted(maps.Keys(kinds)) {
+		k := kinds[name]
+		if k == nil {
+			continue
+		}
+
+		at := path + "." + name
+
+		switch {
+		case !slices.Contains([]string{"", LimitsCloseLowered, LimitsCloseExceeded}, k.Close):
+			c.add(at+".close", "%q must be empty, %q or %q", k.Close, LimitsCloseLowered, LimitsCloseExceeded)
+		case k.Close == "" && (k.Code != 0 || k.Reason != ""):
+			c.add(at+".code", "and reason apply only with a close")
+		case k.Close == LimitsCloseLowered && k.Apply:
+			c.add(at+".apply", "never applies with close %q: the connection never stays open", LimitsCloseLowered)
+		}
+	}
 }
 
 // otherVersions are the versions besides 1 that q's version_information

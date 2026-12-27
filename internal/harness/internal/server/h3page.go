@@ -196,6 +196,11 @@ type H3Step struct {
 	// no page makes (an empty Page): a navigation's next document is that
 	// step's.
 	Redirect string `json:"-"`
+	// LowerLimits, in a scenario that lowers limits (h3-limits-reduced),
+	// is the kind of limit lowered on the QUIC connections opened while
+	// the step is due (limitsMode): H3LowerStreams, H3LowerData, or empty
+	// for the server's own.
+	LowerLimits string `json:"-"`
 }
 
 // Path is the step's path.

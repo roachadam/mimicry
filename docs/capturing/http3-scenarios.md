@@ -77,6 +77,17 @@ So it needs the capture CA trusted by the system, as Safari does (the tool warns
   - The page's QUIC connections are recorded after the browser exits, so they hold its close.
   - h3gen derives `http3.shutdown` from it; `TestH3QuitMatchesBrowser` replays it.
 
+- `h3-limits-reduced`: resumed connections whose 0-RTT the server accepts while it lowers a limit below the remembered one. RFC 9000 (section 7.4.1) forbids a server that; it says nothing of the client.
+  - The `h3-early` schedule: a warm-up, a GOAWAY, a fresh QUIC connection that leaves a ticket, then a resumed connection every 5 s.
+  - `streams.so`: 2 bidirectional streams allowed (`initial_max_streams_bidi`), one request in 0-RTT, four fetches together 500 ms later.
+  - `data.so`: a 16 KiB connection window and 32 KiB stream windows, one request in 0-RTT, a 64 KiB POST 500 ms later. A new stream reads the lowered stream window, so the POST meets the connection's first.
+  - `burst-*.so`: 2 streams allowed, six fetches together in 0-RTT.
+  - `restore1.so` and `restore2.so` between them have the full limits, so each lowered connection resumes a ticket that remembers them.
+  - How it lowers them: each new QUIC connection gets the limits of the step the page is due to make next (`H3Step.LowerLimits`, `limitsMode`). quic-go would reject the 0-RTT, so the server zeroes the limits its tickets saved (`forgetLimits`) and records what they saved under the client's address (`ticketTransportParameters`).
+  - quic-go enforces what it advertised: a client past a lowered limit gets FLOW_CONTROL_ERROR or STREAM_LIMIT_ERROR. Six streams in 0-RTT can be closed that way before the client has read the transport parameters; such a connection tells nothing of the client's rule.
+  - `server.H3LimitsOutcomeOf` says what the client did on each lowered connection; h3gen derives `quic.limitsReduced` from it, and `TestH3LimitsReducedMatchesBrowser` replays it.
+  - Chrome and Firefox need `-h3-local-roots`; Firefox runs with Happy Eyeballs off, as on the other 0-RTT pages.
+
 ### What these scenarios share
 
 - Their steps start on a fixed schedule whatever the browser takes (`H3Step.NoWait`).

@@ -129,6 +129,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	log := &pageLog{
 		start:     time.Now(),
 		onRequest: s.OnRequest,
+		limits:    newLimitsMode(sc),
 	}
 	s.page.Store(log)
 
