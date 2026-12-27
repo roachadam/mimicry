@@ -192,7 +192,7 @@ func (c *Conn) packetSent(now time.Time, space numberSpace, sent *sentPacket) {
 
 func (c *Conn) appendFrames(now time.Time, space numberSpace, pnum packetNumber, limit ccLimit) {
 	if c.lifetime.localErr != nil {
-		var cc *ClientClose
+		var cc *ClientCloseError
 		switch {
 		case errors.As(c.lifetime.localErr, new(closeReply)):
 			// mimicry: a reply to the peer's close goes with an ACK
@@ -449,7 +449,7 @@ func (c *Conn) ackDelay(now time.Time, space numberSpace) unscaledAckDelay {
 func (c *Conn) appendConnectionCloseFrame(now time.Time, space numberSpace, err error) {
 	c.sentConnectionClose(now)
 	switch e := err.(type) {
-	case *ClientClose:
+	case *ClientCloseError:
 		switch {
 		case e.Transport:
 			c.w.appendConnectionCloseTransportFrame(errNo, 0, e.Reason)

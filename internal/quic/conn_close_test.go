@@ -327,7 +327,7 @@ func testConnCloseClientClose(t *testing.T) {
 	tc.wantFrameType("PING acknowledged", packetType1RTT, debugFrameAck{})
 	tc.wantIdle("nothing left to acknowledge")
 
-	tc.conn.Abort(&ClientClose{
+	tc.conn.Abort(&ClientCloseError{
 		Transport: true,
 		Reason:    "70:net error",
 		Ack:       true,

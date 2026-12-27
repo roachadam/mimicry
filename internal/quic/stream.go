@@ -986,6 +986,12 @@ func (s *Stream) handleReset(code uint64, finalSize int64) error {
 		// The stream was already reset.
 		return nil
 	}
+	if s.inset.isrange(0, s.insize) {
+		// mimicry: every byte up to the FIN has arrived ("Data Recvd"):
+		// the reader still gets them and io.EOF, as RFC 9000 (section
+		// 3.2) allows and quic-go does (quic-go#6533).
+		return nil
+	}
 	if s.insize == -1 {
 		added := finalSize - s.in.end
 		if err := s.conn.handleStreamBytesReceived(added); err != nil {
