@@ -55,6 +55,9 @@ type Target struct {
 	Plain bool
 	// Path is the start URL's path; "" for "/".
 	Path string
+	// Settle is how much longer than usual a fresh Chromium profile waits
+	// before the page (chromeWarmup).
+	Settle time.Duration
 	// Scenario is the capture scenario's name, for a browser launched
 	// otherwise for some scenarios (Chrome and Firefox on an iPhone
 	// restart for iosRedirectRestarts).
@@ -469,7 +472,7 @@ func (b *Browser) Open(ctx context.Context, t Target, headless bool) (*Session, 
 		// Behind the capture's proxy, or resolving through its DNS (Resolve),
 		// both of which refuse every host but the run's, Brave cannot
 		// download its filter lists: nothing to wait for.
-		if err := b.handOff(ctx, s, dir, b.URL(t), t.Proxy == nil && !t.Resolve); err != nil {
+		if err := b.handOff(ctx, s, dir, b.URL(t), b.warmup+t.Settle, t.Proxy == nil && !t.Resolve); err != nil {
 			_ = s.Close()
 			return nil, err
 		}
@@ -539,9 +542,9 @@ func (b *Browser) exited(s *Session) error {
 
 // handOff waits out the warm-up, then passes url to the running instance by
 // invoking the browser again on the same profile directory.
-func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string, shields bool) error {
+func (b *Browser) handOff(ctx context.Context, s *Session, dir, url string, warmup time.Duration, shields bool) error {
 	select {
-	case <-time.After(b.warmup):
+	case <-time.After(warmup):
 	case <-s.done:
 		return b.exited(s)
 	case <-ctx.Done():
@@ -573,6 +576,10 @@ var shieldsCaches = []string{"engine0.dat", "engine1.dat"}
 // Shield filter lists to load and block cross-site beacons.
 const shieldsWaitTimeout = 30 * time.Second
 
+// ErrShields is a fresh Brave profile whose Shields filter lists, which it
+// downloads after launch, did not load in time.
+var ErrShields = errors.New("Shields filter lists did not load") //nolint:staticcheck // Shields is a name
+
 // waitShields waits until Brave's Shields filter engines have loaded their
 // filter sets for the profile dir, or the browser exits, the context ends,
 // or shieldsWaitTimeout passes.
@@ -590,7 +597,7 @@ func (b *Browser) waitShields(ctx context.Context, s *Session, dir string) error
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-timeout.C:
-			return fmt.Errorf("%s: Shields filter lists did not load within %s of the warm-up (no %v in %s)", b.Name, shieldsWaitTimeout, shieldsCaches, filepath.Join(dir, "Default", "adblock_cache"))
+			return fmt.Errorf("%s: %w within %s of the warm-up (no %v in %s)", b.Name, ErrShields, shieldsWaitTimeout, shieldsCaches, filepath.Join(dir, "Default", "adblock_cache"))
 		case <-tick.C:
 		}
 	}
@@ -650,9 +657,12 @@ func (s *Session) quit() error {
 
 	s.stop(false)
 
+	// The profile is thrown away, so nothing is lost by insisting: Chrome,
+	// Edge and Brave on Linux did not exit within five seconds, on every
+	// launch.
 	select {
 	case <-s.done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(time.Second):
 		s.stop(true)
 		<-s.done
 	}

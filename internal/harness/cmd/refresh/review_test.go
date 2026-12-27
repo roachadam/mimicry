@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -450,5 +452,135 @@ func TestPRBodyFitsManyTargets(t *testing.T) {
 
 	if _, body := r.prContent(outcomes); len(body) > 65536 {
 		t.Errorf("body of %d bytes; want at most GitHub's 65536", len(body))
+	}
+}
+
+// A capture step that fails keeps the scenarios it finished, and only
+// those: a file without a summary line is taken again.
+func TestKeepFinished(t *testing.T) {
+	p := &plan{
+		Target: "chrome", Browser: "chrome", Platform: platformMacOS, Tool: "chrome", Name: "chrome-159-macos", Installed: "159.0.1.1",
+		Captures: []planned{{Scenario: "http1", Samples: 3}, {Scenario: "cookies", Samples: 3}, {Scenario: "cors", Samples: 3}},
+	}
+	r := &refreshRun{Dir: t.TempDir(), Plans: []*plan{p}}
+	staged := r.stagedCaptures(p)
+
+	if err := os.MkdirAll(staged, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, sc := range []string{"http1", "cookies", "cors"} {
+		if err := os.WriteFile(filepath.Join(staged, "chrome-159-macos."+sc+".pagetrace.json.gz"), []byte(sc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	done := make([]summaryLine, 0, 2)
+	for _, sc := range []string{"http1", "cookies"} {
+		done = append(done, summaryLine{Scenario: sc, Name: p.Name, UserAgent: "Mozilla/5.0", Samples: 3, File: "chrome-159-macos." + sc + ".pagetrace.json.gz"})
+	}
+
+	summary := filepath.Join(t.TempDir(), "summary.jsonl")
+	if err := writeSummaryLines(summary, done); err != nil {
+		t.Fatal(err)
+	}
+
+	var lines []summaryLine
+	if err := r.keepFinished(t.Context(), r.machine(p), p, summary, p.Captures, &lines); err != nil {
+		t.Fatal(err)
+	}
+
+	kept, saved, proven := r.provenCompleted(p)
+	if !proven || len(kept) != 2 || len(saved) != 2 || kept["http1"].Label == "" || kept["cookies"].Label == "" {
+		t.Errorf("kept %v, proven %v; want http1 and cookies", kept, proven)
+	}
+
+	if _, err := os.Stat(filepath.Join(staged, "chrome-159-macos.cors.pagetrace.json.gz")); !os.IsNotExist(err) {
+		t.Errorf("the unfinished scenario's file: %v; want it removed", err)
+	}
+}
+
+// No plan starts its timed scenarios while another has others left, one
+// that failed counts as done, and only quietAtOnce run at a time.
+func TestQuietPhase(t *testing.T) {
+	plans := []*plan{{}, {}, {}, {}}
+	q := newQuietPhase(len(plans))
+
+	var entered atomic.Int32
+
+	for _, p := range plans[:3] {
+		go func() {
+			if q.enter(t.Context(), p) == nil {
+				entered.Add(1)
+			}
+		}()
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	if n := entered.Load(); n != 0 {
+		t.Fatalf("%d plans entered while one had other scenarios left", n)
+	}
+
+	q.othersDone(plans[3])
+	q.othersDone(plans[3])
+
+	deadline := time.Now().Add(5 * time.Second)
+	for entered.Load() < quietAtOnce && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	if n := entered.Load(); n != quietAtOnce {
+		t.Fatalf("%d plans at once; want %d", n, quietAtOnce)
+	}
+
+	q.leave()
+
+	for entered.Load() < 3 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+
+	if n := entered.Load(); n != 3 {
+		t.Errorf("%d plans entered in all; want 3", n)
+	}
+}
+
+// Plans that capture at once save the run's state while the others change
+// theirs (go test -race).
+func TestPlansSaveAtOnce(t *testing.T) {
+	plans := make([]*plan, 8)
+	for i := range plans {
+		plans[i] = &plan{Target: "chrome", Browser: "chrome", Platform: platformMacOS}
+	}
+
+	r := &refreshRun{Dir: t.TempDir(), Plans: plans}
+
+	var wg sync.WaitGroup
+
+	for _, p := range plans {
+		wg.Go(func() {
+			for range 20 {
+				r.update(func() { p.Completed = append(p.Completed, scenarioProof{Label: "page"}) })
+
+				if err := r.save(); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+
+	wg.Wait()
+
+	saved, err := loadRun(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, p := range saved.Plans {
+		if len(p.Completed) != 20 {
+			t.Errorf("plan %d saved %d scenarios; want 20", i, len(p.Completed))
+		}
 	}
 }

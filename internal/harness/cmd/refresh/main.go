@@ -136,7 +136,7 @@ func run() (retErr error) {
 	flag.BoolVar(&cfg.captureOnly, "capture-only", false, "stop once the captures are staged and checked")
 	flag.BoolVar(&cfg.deriveOnly, "derive-only", false, "stop once the profile is derived in staging (the generators run on it), before installing anything")
 	flag.StringVar(&cfg.resume, "resume", "", "derive, install and verify from this staging run directory instead of capturing")
-	flag.BoolVar(&cfg.serial, "serial", false, "capture the mini's browsers one after the other in quick mode too")
+	flag.BoolVar(&cfg.serial, "serial", false, "capture each machine's browsers one after the other")
 	flag.BoolVar(&cfg.verify, "verify", true, "run the profile's e2e tests after installing it")
 	flag.BoolVar(&cfg.realcheck, "realcheck", true, "run cmd/realcheck for the browser after installing the profile")
 	flag.IntVar(&cfg.retries, "retries", 1, "automatic retries for a target whose capture fails within the run")

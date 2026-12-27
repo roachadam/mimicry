@@ -479,10 +479,10 @@ func TestSchedule(t *testing.T) {
 			want:   map[string][]int{"": {1, 1, 1}},
 		},
 		{
-			name:  "full alone",
+			name:  "full mac together",
 			mode:  modeFull,
 			plans: mac(),
-			want:  map[string][]int{"": {1, 1, 1}},
+			want:  map[string][]int{"": {3}},
 		},
 		{
 			name:  "new platform alone",
@@ -497,10 +497,10 @@ func TestSchedule(t *testing.T) {
 			want:  map[string][]int{"pc": {4}},
 		},
 		{
-			name:  "quick windows client certs alone",
+			name:  "windows client certs together, taking turns",
 			mode:  modeQuick,
 			plans: []*plan{mkCert(), mk("edge", platformWindows, "pc"), mk("brave", platformWindows, "pc")},
-			want:  map[string][]int{"pc": {1, 2}},
+			want:  map[string][]int{"pc": {3}},
 		},
 		{
 			name:  "quick linux containers at once",

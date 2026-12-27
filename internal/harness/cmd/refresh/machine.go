@@ -316,7 +316,14 @@ func (m *machine) command(ctx context.Context, name string, args ...string) *exe
 
 	words := make([]string, 0, 1+len(args))
 
-	words = append(words, shellQuote(name))
+	// By its full path, which names the run's directory: stream finds what
+	// a cancelled run left there by it, since the end of the ssh connection
+	// does not end the command.
+	if file, ok := strings.CutPrefix(name, "./"); ok {
+		words = append(words, `"$PWD"/`+shellQuote(file))
+	} else {
+		words = append(words, shellQuote(name))
+	}
 
 	for _, a := range args {
 		words = append(words, shellQuote(a))
@@ -1160,14 +1167,20 @@ func lockBusyAge(busy string) (float64, bool) {
 func (m *machine) lockRefreshOnce(ctx context.Context, direct bool, ownerMeta string) (lock *machineLock, busy string, err error) {
 	script := m.lockRefreshScript(ownerMeta)
 
+	// Not ended by ctx, nor by the signal that cancelled it: a cancelled run still needs the lock to put the PC's
+	// policies back (cleanWindows), and release ends it.
+	keep := context.WithoutCancel(ctx)
+
 	var cmd *exec.Cmd
 	if direct {
 		b64 := base64.StdEncoding.EncodeToString([]byte(script))
 
-		cmd = ssh(ctx, m.host, "& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+b64+"'))))")
+		cmd = ssh(keep, m.host, "& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+b64+"'))))")
 	} else {
-		cmd = powershell(ctx, m.host, script)
+		cmd = powershell(keep, m.host, script)
 	}
+
+	ownGroup(cmd)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

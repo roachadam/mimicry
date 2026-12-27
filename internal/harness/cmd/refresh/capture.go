@@ -112,29 +112,33 @@ func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
 		return err
 	}
 
-	var (
-		mu sync.Mutex
-		wg sync.WaitGroup
-	)
+	var wg sync.WaitGroup
 
 	for _, steps := range r.schedulePlans(plans) {
 		wg.Go(func() {
 			for _, step := range steps {
 				var swg sync.WaitGroup
+
+				quiet := newQuietPhase(len(step))
+
 				for _, p := range step {
+					p.quiet = quiet
+
 					swg.Go(func() {
+						// Also when it ends early, or the others wait for it.
+						defer quiet.othersDone(p)
+
 						if err := capturePlanFn(r, ctx, p); err != nil {
-							mu.Lock()
-
-							p.CaptureErr = err.Error()
-							p.Finished = time.Time{}
-							p.CaptureCategory = classifyCaptureError(err, r)
-
 							var nr *noRetryError
 
-							p.CaptureNoRetry = errors.As(err, &nr)
+							category := classifyCaptureError(err, r)
 
-							mu.Unlock()
+							r.update(func() {
+								p.CaptureErr = err.Error()
+								p.Finished = time.Time{}
+								p.CaptureCategory = category
+								p.CaptureNoRetry = errors.As(err, &nr)
+							})
 						}
 					})
 				}
@@ -337,19 +341,22 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		_ = os.Remove(r.summaryPath(p))
 
 		reused, lines = map[string]scenarioProof{}, nil
-		p.Completed, p.Measured = nil, nil
+
+		r.update(func() { p.Completed, p.Measured = nil, nil })
 	}
 
 	if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
 		return err
 	}
 
-	p.Measured = slices.Clone(lines)
-	p.Finished = time.Time{}
+	r.update(func() {
+		p.Measured = slices.Clone(lines)
+		p.Finished = time.Time{}
 
-	if p.Started.IsZero() {
-		p.Started = time.Now()
-	}
+		if p.Started.IsZero() {
+			p.Started = time.Now()
+		}
+	})
 
 	logFile := filepath.Join(r.Dir, p.Target, "capture.log")
 
@@ -372,16 +379,28 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		pages = "pages"
 	}
 
-	// A step's scenarios either all bind port 443 or none do, so the
-	// others capture at once with other plans' (schedule).
-	for _, step := range []struct{ forced, port443 bool }{{false, false}, {false, true}, {true, false}, {true, true}} {
+	// A step's scenarios either all bind port 443, or all use a client
+	// certificate, or do neither, so the others capture at once with other
+	// plans' (schedule).
+	//
+	// The timed scenarios come last, once no plan beside this one has
+	// others left.
+	for _, step := range []struct{ forced, port443, clientCert, timed bool }{
+		{},
+		{forced: true},
+		{port443: true},
+		{forced: true, port443: true},
+		{clientCert: true},
+		{timed: true},
+		{forced: true, timed: true},
+	} {
 		var (
 			entries  []string
 			expected []planned
 		)
 
 		for _, c := range p.Captures {
-			if c.LocalRoots != step.forced || defaultPort(c.Scenario) != step.port443 {
+			if c.LocalRoots != step.forced || defaultPort(c.Scenario) != step.port443 || clientCertEntry(c.Scenario) != step.clientCert || slices.Contains(server.TimedScenarios, c.Scenario) != step.timed {
 				continue
 			}
 
@@ -442,16 +461,33 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 			removePolicy = remove
 		}
 
-		var err error
+		var turn *sync.Mutex
 
-		if step.port443 {
-			l := r.port443Lock(m.host)
-			l.Lock()
+		switch {
+		case step.port443:
+			turn = r.port443Lock(m.host)
+		case step.clientCert:
+			turn = r.clientCertLock(m.host)
+		}
 
-			err = m.stream(ctx, p.Target, logFile, m.bin("capture"), args...)
-			l.Unlock()
-		} else {
-			err = m.stream(ctx, p.Target, logFile, m.bin("capture"), args...)
+		if turn != nil {
+			turn.Lock()
+		}
+
+		if step.timed {
+			if err := p.quiet.enter(ctx, p); err != nil {
+				return err
+			}
+		}
+
+		err := m.stream(ctx, p.Target, logFile, m.bin("capture"), args...)
+
+		if step.timed {
+			p.quiet.leave()
+		}
+
+		if turn != nil {
+			turn.Unlock()
 		}
 
 		removePolicy()
@@ -463,12 +499,17 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		if p.Host != "" {
 			// Whatever was written comes back, even after a failure.
 			if ferr := m.fetch(context.WithoutCancel(ctx), out, staged); ferr != nil {
-				err = errors.Join(err, ferr)
+				// A file may have come back in part: nothing is kept.
+				return errors.Join(err, ferr)
 			}
 		}
 
 		if err != nil {
-			return err
+			// The scenarios it finished are kept for the next attempt.
+			kctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+
+			return errors.Join(err, r.keepFinished(kctx, m, p, summary, expected, &lines))
 		}
 
 		data, err := m.readFile(ctx, summary)
@@ -481,66 +522,212 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 			return err
 		}
 
-		byLabel := map[string]summaryLine{}
-		for _, l := range stepLines {
-			byLabel[summaryLabel(l)] = l
-		}
-
 		for _, c := range expected {
-			l, ok := byLabel[c.label()]
-			if !ok {
-				return fmt.Errorf("capture summary for %s has no %s", p.Target, c.label())
-			}
-
-			if l.Name != p.Name || l.Samples != c.Samples || l.UserAgent == "" {
-				return fmt.Errorf("capture summary for %s: %s names %s with %d samples and user agent %q", p.Target, c.label(), l.Name, l.Samples, l.UserAgent)
-			}
-
-			if _, err := os.Stat(filepath.Join(staged, l.File)); err != nil {
-				return fmt.Errorf("capture summary for %s: %s is missing its file %s: %w", p.Target, c.label(), l.File, err)
-			}
-		}
-
-		for _, c := range expected {
-			if !slices.ContainsFunc(lines, func(l summaryLine) bool {
-				return summaryLabel(l) == c.label()
-			}) {
-				lines = append(lines, byLabel[c.label()])
-			}
-
-			proof, err := r.makeScenarioProof(p, staged, c)
-			if err != nil {
+			if err := r.record(p, c, stepLines, &lines); err != nil {
 				return err
 			}
-
-			p.Completed = slices.DeleteFunc(p.Completed, func(old scenarioProof) bool {
-				return old.Label == proof.Label
-			})
-			p.Completed = append(p.Completed, proof)
 		}
 
-		if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
-			return err
-		}
-
-		p.Measured = slices.Clone(lines)
-
-		if err := r.save(); err != nil {
+		if err := r.saveRecorded(p, lines); err != nil {
 			return err
 		}
 	}
 
-	p.Finished = time.Now()
-	p.Measured = lines
+	r.update(func() {
+		p.Finished = time.Now()
+		p.Measured = lines
+	})
 
 	if err := r.checkCaptures(ctx, p); err != nil {
-		p.Finished = time.Time{}
-		p.Completed, p.Measured = nil, nil
+		r.update(func() {
+			p.Finished = time.Time{}
+			p.Completed, p.Measured = nil, nil
+		})
 
 		return err
 	}
 
 	return nil
+}
+
+// record adds c, which a finished capture step's summary stepLines must
+// have as planned and with its file, to p's completed scenarios and lines.
+func (r *refreshRun) record(p *plan, c planned, stepLines []summaryLine, lines *[]summaryLine) error {
+	i := slices.IndexFunc(stepLines, func(l summaryLine) bool {
+		return summaryLabel(l) == c.label()
+	})
+	if i < 0 {
+		return fmt.Errorf("capture summary for %s has no %s", p.Target, c.label())
+	}
+
+	l := stepLines[i]
+	if l.Name != p.Name || l.Samples != c.Samples || l.UserAgent == "" {
+		return fmt.Errorf("capture summary for %s: %s names %s with %d samples and user agent %q", p.Target, c.label(), l.Name, l.Samples, l.UserAgent)
+	}
+
+	staged := r.stagedCaptures(p)
+	if _, err := os.Stat(filepath.Join(staged, l.File)); err != nil {
+		return fmt.Errorf("capture summary for %s: %s is missing its file %s: %w", p.Target, c.label(), l.File, err)
+	}
+
+	proof, err := r.makeScenarioProof(p, staged, c)
+	if err != nil {
+		return err
+	}
+
+	if !slices.ContainsFunc(*lines, func(l summaryLine) bool {
+		return summaryLabel(l) == c.label()
+	}) {
+		*lines = append(*lines, l)
+	}
+
+	r.update(func() {
+		p.Completed = slices.DeleteFunc(p.Completed, func(old scenarioProof) bool {
+			return old.Label == proof.Label
+		})
+		p.Completed = append(p.Completed, proof)
+	})
+
+	return nil
+}
+
+// saveRecorded saves what record added.
+func (r *refreshRun) saveRecorded(p *plan, lines []summaryLine) error {
+	if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
+		return err
+	}
+
+	r.update(func() { p.Measured = slices.Clone(lines) })
+
+	return r.save()
+}
+
+// keepFinished records the scenarios a failed capture step finished, whose
+// summary line cmd/capture writes last, and removes every other staged
+// file, so that the next attempt takes only what is missing.
+func (r *refreshRun) keepFinished(ctx context.Context, m *machine, p *plan, summary string, expected []planned, lines *[]summaryLine) error {
+	data, err := m.readFile(ctx, summary)
+	if err != nil {
+		// It failed before its first scenario.
+		return nil //nolint:nilerr // nothing to keep
+	}
+
+	stepLines, err := parseSummary(data)
+	if err != nil {
+		return err
+	}
+
+	for _, c := range expected {
+		if !slices.ContainsFunc(stepLines, func(l summaryLine) bool {
+			return summaryLabel(l) == c.label()
+		}) {
+			continue
+		}
+
+		if err := r.record(p, c, stepLines, lines); err != nil {
+			return err
+		}
+	}
+
+	kept := map[string]bool{}
+
+	for _, proof := range p.Completed {
+		for _, f := range proof.Files {
+			kept[f.Name] = true
+		}
+	}
+
+	staged := r.stagedCaptures(p)
+
+	entries, err := os.ReadDir(staged)
+	if err != nil {
+		return err
+	}
+
+	for _, e := range entries {
+		if kept[e.Name()] {
+			continue
+		}
+
+		if err := os.RemoveAll(filepath.Join(staged, e.Name())); err != nil {
+			return err
+		}
+	}
+
+	return r.saveRecorded(p, *lines)
+}
+
+// quietAtOnce is how many browsers take their timed scenarios at once on a
+// machine: most of their time is waiting.
+const quietAtOnce = 2
+
+// quietPhase has the plans that capture at once on a machine take their
+// timed scenarios (server.TimedScenarios) after all of their others.
+type quietPhase struct {
+	mu     sync.Mutex
+	left   int
+	done   map[*plan]bool
+	others chan struct{}
+	slots  chan struct{}
+}
+
+func newQuietPhase(plans int) *quietPhase {
+	return &quietPhase{
+		left:   plans,
+		done:   map[*plan]bool{},
+		others: make(chan struct{}),
+		slots:  make(chan struct{}, quietAtOnce),
+	}
+}
+
+// othersDone says that p has no scenarios but timed ones left, or has
+// ended; again is no news.
+func (q *quietPhase) othersDone(p *plan) {
+	if q == nil {
+		return
+	}
+
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	if q.done[p] {
+		return
+	}
+
+	q.done[p] = true
+
+	if q.left--; q.left == 0 {
+		close(q.others)
+	}
+}
+
+// enter waits until no plan has other scenarios left and a slot is free.
+func (q *quietPhase) enter(ctx context.Context, p *plan) error {
+	if q == nil {
+		return ctx.Err()
+	}
+
+	q.othersDone(p)
+
+	select {
+	case <-q.others:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+
+	select {
+	case q.slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// leave frees enter's slot.
+func (q *quietPhase) leave() {
+	if q != nil {
+		<-q.slots
+	}
 }
 
 // summaryLabel is l's scenario label as planned.
