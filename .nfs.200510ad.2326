@@ -1,0 +1,515 @@
+version: "2"
+
+# Runs per Go module (repo root, internal/harness/ and internal/bench/) through the moon `lint`
+# task; see .moon/tasks/go.yml.
+linters:
+  # "standard" = errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
+  settings:
+    # Package import boundaries (AGENTS.md, "Package boundaries"). Each rule
+    # lists what a package's non-test files may import; tests are not checked.
+    # Repo packages end in `$` (exact match: `profile` must not admit
+    # `profiles`); module paths are prefixes. depguard checks only the sorted
+    # allow entry nearest below an import, so a prefix entry must not have
+    # another entry sorting between it and the packages it should admit.
+    depguard:
+      rules:
+        stdlib-only:
+          files:
+            - ${config-path}/internal/checked/*.go
+            - ${config-path}/internal/harness/internal/dist/*.go
+            - ${config-path}/internal/harness/internal/udprelay/*.go
+            - ${config-path}/internal/pins/*.go
+            - ${config-path}/internal/proxy/*.go
+            - ${config-path}/internal/quic/qlog/*.go
+            - ${config-path}/internal/quic/quicwire/*.go
+            - ${config-path}/internal/quic/testcert/*.go
+            - ${config-path}/internal/testutil/*.go
+            - ${config-path}/internal/traffic/*.go
+            - ${config-path}/internal/weburl/*.go
+            - ${config-path}/internal/zdeflate/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+        testutil-in-tests-only:
+          files:
+            - $all
+            - "!$test"
+          deny:
+            - pkg: github.com/roachadam/mimicry/internal/testutil
+              desc: test helpers; import them from _test.go files only
+        # profile: the standard library; internal/checked, through which
+        # the root package reads the Spec a Profile holds; internal/weburl,
+        # whose path set urls.pathEncodes extends.
+        profile:
+          files:
+            - ${config-path}/profile/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/checked$
+            - github.com/roachadam/mimicry/internal/weburl$
+        profiles:
+          files:
+            - ${config-path}/profiles/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/profile$
+        internal/altsvc:
+          files:
+            - ${config-path}/internal/altsvc/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+        # The benchmark (its own module) measures mimicry through its public
+        # API only, as any user would; the other clients and the servers'
+        # dependencies are its own.
+        internal/bench:
+          files:
+            - ${config-path}/internal/bench/**/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/Noooste/azuretls-client
+            - github.com/Noooste/utls
+            - github.com/bogdanfinn/fhttp
+            - github.com/bogdanfinn/tls-client
+            - github.com/quic-go/quic-go
+            - github.com/roachadam/mimicry$
+            - github.com/roachadam/mimicry/internal/bench
+            - github.com/roachadam/mimicry/profile$
+            - github.com/roachadam/mimicry/profiles$
+            - github.com/sardanioss/httpcloak
+            - golang.org/x/sys/unix$
+        internal/cors:
+          files:
+            - ${config-path}/internal/cors/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/headerorder$
+            - github.com/roachadam/mimicry/profile$
+        internal/dial:
+          files:
+            - ${config-path}/internal/dial/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/proxy$
+            - github.com/roachadam/mimicry/internal/traffic$
+            - github.com/roachadam/mimicry/profile$
+        internal/engine/native:
+          files:
+            - ${config-path}/internal/engine/native/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+            - github.com/roachadam/mimicry/internal
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/net/http/httpguts
+        internal/fingerprint:
+          files:
+            - ${config-path}/internal/fingerprint/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/profile$
+        internal/h1:
+          files:
+            - ${config-path}/internal/h1/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/headerorder$
+            - github.com/roachadam/mimicry/internal/weburl$
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/net/http/httpguts
+        internal/h2:
+          files:
+            - ${config-path}/internal/h2/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+            - github.com/roachadam/mimicry/internal/headerorder$
+            - github.com/roachadam/mimicry/internal/hpack$
+            - github.com/roachadam/mimicry/internal/weburl$
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/net
+        internal/h3:
+          files:
+            - ${config-path}/internal/h3/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+            - github.com/roachadam/mimicry/internal/headerorder$
+            - github.com/roachadam/mimicry/internal/qpack$
+            - github.com/roachadam/mimicry/internal/quic$
+            - github.com/roachadam/mimicry/internal/quic/quicwire$
+            - github.com/roachadam/mimicry/internal/weburl$
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/net/http/httpguts
+        internal/handshake:
+          files:
+            - ${config-path}/internal/handshake/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+            - github.com/roachadam/mimicry/internal/fingerprint$
+            # ErrNotMeasured, for a client certificate the profile's
+            # tls.clientAuth does not describe.
+            - github.com/roachadam/mimicry/internal/headerorder$
+            - github.com/roachadam/mimicry/profile$
+            - github.com/roachadam/utls
+            # Reading the ECH config lists of DNS HTTPS records.
+            - golang.org/x/crypto/cryptobyte
+        internal/harness/internal/browser:
+          files:
+            - ${config-path}/internal/harness/internal/browser/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - golang.org/x/net/websocket
+        internal/harness/internal/capture:
+          files:
+            - ${config-path}/internal/harness/internal/capture/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/harness/internal/diff$
+            - github.com/roachadam/mimicry/internal/harness/internal/h2trace$
+            - github.com/roachadam/mimicry/internal/harness/internal/quictrace$
+            - github.com/roachadam/mimicry/profile$
+            - github.com/roachadam/mimicry/profiles$
+        internal/harness/internal/clientcert:
+          files:
+            - ${config-path}/internal/harness/internal/clientcert/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - software.sslmate.com/src/go-pkcs12
+        internal/harness/internal/diff:
+          files:
+            - ${config-path}/internal/harness/internal/diff/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/profile$
+        internal/harness/internal/h2trace:
+          files:
+            - ${config-path}/internal/harness/internal/h2trace/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - golang.org/x/net/http2/hpack
+        internal/harness/internal/quictrace:
+          files:
+            - ${config-path}/internal/harness/internal/quictrace/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/crypto
+            - golang.org/x/net/http2/hpack
+        internal/harness/internal/server:
+          files:
+            - ${config-path}/internal/harness/internal/server/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/quic-go/quic-go
+            - github.com/roachadam/mimicry/internal/harness/internal/capture$
+            - github.com/roachadam/mimicry/internal/harness/internal/h2trace$
+            - github.com/roachadam/mimicry/internal/harness/internal/pageshape$
+            - github.com/roachadam/mimicry/internal/harness/internal/quictrace$
+            - github.com/roachadam/mimicry/internal/harness/internal/tlsflight$
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/crypto
+            - golang.org/x/net
+        internal/harness/internal/tlsflight:
+          files:
+            - ${config-path}/internal/harness/internal/tlsflight/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - golang.org/x/crypto
+        internal/hpack:
+          files:
+            - ${config-path}/internal/hpack/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/net/http2/hpack
+        # internal/httpsrr: a DNS client of its own (net.Resolver cannot ask
+        # for HTTPS records); x/sys/windows for the nameservers on Windows.
+        internal/httpsrr:
+          files:
+            - ${config-path}/internal/httpsrr/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+            - github.com/roachadam/mimicry/internal/traffic$
+            - golang.org/x/net/dns/dnsmessage
+            - golang.org/x/sys/windows
+        internal/platform:
+          files:
+            - ${config-path}/internal/platform/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+        internal/pool:
+          files:
+            - ${config-path}/internal/pool/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+        internal/qpack:
+          files:
+            - ${config-path}/internal/qpack/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - golang.org/x/net/http2/hpack
+        internal/quic:
+          files:
+            - ${config-path}/internal/quic/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/quic/quicwire$
+            - github.com/roachadam/mimicry/profile$
+            - github.com/roachadam/utls
+            - golang.org/x/crypto
+        # internal/rpc (decision 0069): mimicry-core serves the public API
+        # to the SDKs, so server and convert import the root package, the
+        # one exception to internal/ never importing it; protobuf's runtime
+        # is for these packages only.
+        internal/rpc/client:
+          files:
+            - ${config-path}/internal/rpc/client/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry/internal/rpc/convert$
+            - github.com/roachadam/mimicry/internal/rpc/pb$
+            - github.com/roachadam/mimicry/internal/rpc/wire$
+            - google.golang.org/protobuf
+        internal/rpc/convert:
+          files:
+            - ${config-path}/internal/rpc/convert/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry$
+            - github.com/roachadam/mimicry/cookies$
+            - github.com/roachadam/mimicry/internal/rpc/pb$
+            - github.com/roachadam/mimicry/profile$
+            - google.golang.org/protobuf
+        internal/rpc/pb:
+          files:
+            - ${config-path}/internal/rpc/pb/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - google.golang.org/protobuf
+        internal/rpc/server:
+          files:
+            - ${config-path}/internal/rpc/server/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/roachadam/mimicry$
+            - github.com/roachadam/mimicry/cookies$
+            - github.com/roachadam/mimicry/internal/rpc/convert$
+            - github.com/roachadam/mimicry/internal/rpc/pb$
+            - github.com/roachadam/mimicry/internal/rpc/wire$
+            - github.com/roachadam/mimicry/profile$
+            - github.com/roachadam/mimicry/profiles$
+            - google.golang.org/protobuf
+        internal/rpc/wire:
+          files:
+            - ${config-path}/internal/rpc/wire/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+        internal/ws:
+          files:
+            - ${config-path}/internal/ws/*.go
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/jonboulle/clockwork
+            - github.com/roachadam/mimicry/internal/zdeflate$
+            - github.com/roachadam/mimicry/profile$
+            - golang.org/x/net/http/httpguts
+    tagalign:
+      # Struct tags are aligned and ordered json first; tags not in the order
+      # list sort alphabetically after it.
+      align: true
+      sort: true
+      order: [json, yaml, mapstructure, env, envconfig]
+    tagliatelle:
+      # JSON keys are lowerCamelCase (profiles, captures, page shapes, reports).
+      case:
+        rules:
+          json: camel
+          yaml: camel
+          mapstructure: snake
+          env: upperSnake
+          envconfig: upperSnake
+    wsl_v5:
+      default: all
+      allow-whole-block: true
+      branch-max-lines: 3
+      case-max-lines: 2
+      disable:
+        - after-decl
+    nlreturn:
+      # A return or branch in a block of more than 2 lines needs a blank line
+      # before it.
+      block-size: 2
+    gosec:
+      excludes:
+        # File paths are built by our own code and tests (capture names come
+        # from parsed browser identities), never from untrusted input, so
+        # G304's file-inclusion warning does not apply.
+        - G304
+        # Integer conversions are bounded by wire formats and checked where
+        # input is untrusted; the per-line suppressions were noise.
+        - G115
+    exhaustive:
+      # Codepoint enums (TLS extensions, transport parameters, SETTINGS) are
+      # open sets; their switches handle a few values and default the rest.
+      default-signifies-exhaustive: true
+    dupword:
+      # Byte dumps in comments repeat bytes: deflate's sync flush tail is
+      # "00 00 ff ff".
+      ignore:
+        - "00"
+        - ff
+    misspell:
+      # ECT is the effective connection type client hint (ect), not "etc".
+      ignore-rules:
+        - ect
+    thelper:
+      # A testing.TB parameter is named t like the *testing.T ones.
+      tb:
+        name: false
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+      allow-unused: false
+  enable:
+    # --- guardrails ---
+    - bodyclose       # HTTP response bodies are closed
+    - unconvert       # no redundant type conversions
+    - misspell        # common English misspellings
+    - copyloopvar     # no leftover loop-var copies
+    - makezero        # no append to a non-zero-length make()
+    # --- bug catchers ---
+    - nilerr          # don't return nil after checking err != nil
+    - errorlint       # correct error wrapping (%w, errors.Is/As)
+    - noctx           # network calls carry a context
+    - unparam         # no unused function parameters
+    - nilnil          # don't return (nil, nil)
+    - wastedassign    # no assignments never read
+    - forcetypeassert # type assertions are checked
+    - exhaustive      # switches over enums cover every value
+    - gochecknoinits  # no init() functions
+    - gosec           # security checks
+    # --- style ---
+    - gocritic        # broad diagnostic/style/perf checks
+    - prealloc        # preallocate slices in loops
+    - revive          # golint replacement, default rules incl. exported and package-comments
+    - depguard        # package import boundaries (rules above)
+    - nolintlint      # nolint directives are specific, explained, and used
+    - usestdlibvars   # stdlib constants instead of literals
+    - modernize       # newer stdlib idioms (gopls's modernize analyzers)
+    - nlreturn        # blank line before return/branch in longer blocks
+    - wsl_v5          # whitespace: statement grouping and blank lines
+    - tagalign        # struct tags aligned, json first
+    - tagliatelle     # struct tag key case (json camelCase)
+    # --- added checks ---
+    - bidichk         # no dangerous unicode bidi characters
+    - asciicheck      # identifiers are ASCII
+    - durationcheck   # no duration multiplied by duration
+    - nilnesserr      # no returning a nil error after checking another
+    - reassign        # no reassigning other packages' variables
+    - usetesting      # t.TempDir/t.Context/t.Setenv over os equivalents
+    - fatcontext      # no context growing in loops
+    - exptostd        # x/exp functions that are in the stdlib now
+    - mirror          # bytes/string function pairs without conversions
+    - nosprintfhostport # net.JoinHostPort, not Sprintf, for host:port
+    - gocheckcompilerdirectives # //go: directives are valid
+    - testableexamples # examples have output comments
+    - dupword         # no duplicated words in comments and strings
+    - thelper         # test helpers call t.Helper()
+    - recvcheck       # a type's receivers are consistently values or pointers
+    - errchkjson      # json encoding errors are checked
+    - musttag         # marshaled structs have tags
+    - predeclared     # no shadowing of predeclared identifiers
+    - errname         # error types end in Error, sentinels start with Err
+    - intrange        # range over int where possible
+  exclusions:
+    # internal/quic is a copy of golang.org/x/net/quic (decision 0027) in
+    # upstream's style, which these linters fault in ~500 places (unchecked
+    # Close errors, math/rand, %v on errors, unused test helpers, init
+    # functions). Fixing them would make every upstream sync a merge, so the
+    # copy is linted only by depguard; formatters still run on it. mimicry's
+    # own lines there are checked by hand: see "Lint" in
+    # internal/quic/UPSTREAM.md. A linter enabled later joins this list.
+    rules:
+      - path: _test\.go
+        linters:
+          - bodyclose
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/roachadam/mimicry

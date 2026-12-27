@@ -711,13 +711,18 @@ each pass's range).
     when the loop's timer fires, which acknowledgements keep rescheduling.
     `pacer.go`'s `catchUp` lets a sender the pacer held back send what it
     could have since.
-31. **A browser's close at exit** (`errors.go`'s `ClientClose`;
+31. **A browser's close at exit** (`errors.go`'s `ClientCloseError`;
     `conn_send.go`'s `appendFrames`, `appendConnectionCloseFrame`, and
-    `ackDelay`, shared with `appendAckFrame`). `Abort(&ClientClose{...})`
+    `ackDelay`, shared with `appendAckFrame`). `Abort(&ClientCloseError{...})`
     sends a transport close of NO_ERROR with the given reason, or an
     application close, as `profile.HTTP3.Shutdown` says. With `Ack`, an ACK
     of every packet received goes first in each close packet, even when
     all were acknowledged already (Chrome).
+32. **A reset after every byte arrived** (`stream.go`'s `handleReset`). A
+    RESET_STREAM for a stream whose FIN and every byte before it have
+    arrived is ignored, so the reader still gets the data and `io.EOF`
+    (RFC 9000, section 3.2 leaves it to the implementation; quic-go#6533).
+    Upstream discarded the unread data and returned the reset.
 
 ## Sockets
 
@@ -795,3 +800,7 @@ Changes 24 to 26, 2026-11-02, on their lines (darwin, linux, windows):
 blank lines (wsl, nlreturn), `udp_test.go`'s `Read` error discarded
 explicitly, and reasons on the batch pool's type assertion and the tests'
 seeded generators. Now none there; gopls reports none there either.
+
+Changes 31 and 32, 2026-12-27, on their lines (darwin, linux):
+`ClientClose` renamed `ClientCloseError` (errname) and its comment put in
+revive's form. Now none there.

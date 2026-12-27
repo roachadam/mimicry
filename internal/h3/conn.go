@@ -414,7 +414,7 @@ func (c *Conn) Close() error {
 		return nil
 	}
 
-	c.qc.Abort(&quic.ClientClose{
+	c.qc.Abort(&quic.ClientCloseError{
 		Transport: s.Transport,
 		Code:      codeNoError,
 		Reason:    s.Reason,

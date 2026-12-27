@@ -98,20 +98,20 @@ func (e localTransportError) Error() string {
 	return fmt.Sprintf("closed connection: %v: %q", e.code, e.reason)
 }
 
-// A ClientClose, passed to Conn.Abort, is the CONNECTION_CLOSE a client
-// sends as its browser does when it lets go of an open connection
+// A ClientCloseError is the CONNECTION_CLOSE a client sends, given to
+// Conn.Abort, as its browser does when it lets go of an open connection
 // (profile.HTTP3.Shutdown): a transport close (0x1c) of NO_ERROR with
 // Reason when Transport, else an application close (0x1d) of Code and
 // Reason. With Ack, an ACK of every packet received goes before it in the
 // same packet, even if each was acknowledged already (Chrome).
-type ClientClose struct {
+type ClientCloseError struct {
 	Transport bool
 	Code      uint64
 	Reason    string
 	Ack       bool
 }
 
-func (e *ClientClose) Error() string {
+func (e *ClientCloseError) Error() string {
 	return fmt.Sprintf("closed connection: %q", e.Reason)
 }
 

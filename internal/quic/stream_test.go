@@ -1769,3 +1769,30 @@ func makeTestData(n int) []byte {
 	}
 	return b
 }
+
+func TestStreamResetAfterAllDataReceived(t *testing.T) {
+	// "It is possible that all stream data has already been received when
+	// a RESET_STREAM is received [...] An implementation is free to manage
+	// this situation as it chooses."
+	// https://www.rfc-editor.org/rfc/rfc9000#section-3.2-4
+	// mimicry delivers the data (quic-go#6533).
+	synctest.Test(t, func(t *testing.T) {
+		tc, s := newTestConnAndRemoteStream(t, clientSide, uniStream)
+		tc.writeFrames(packetType1RTT, debugFrameStream{id: s.id, data: []byte("hello"), fin: true})
+		tc.writeFrames(packetType1RTT, debugFrameResetStream{id: s.id, code: 1, finalSize: 5})
+
+		if got, err := io.ReadAll(s); err != nil || string(got) != "hello" {
+			t.Fatalf("read %q, %v; want \"hello\", EOF", got, err)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		// Not all of it: the reset stands.
+		tc, s := newTestConnAndRemoteStream(t, clientSide, uniStream)
+		tc.writeFrames(packetType1RTT, debugFrameStream{id: s.id, off: 2, data: []byte("llo"), fin: true})
+		tc.writeFrames(packetType1RTT, debugFrameResetStream{id: s.id, code: 1, finalSize: 5})
+
+		if _, err := io.ReadAll(s); !errors.Is(err, StreamError(1)) {
+			t.Fatalf("read error %v, want the reset", err)
+		}
+	})
+}
