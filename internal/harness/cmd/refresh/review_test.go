@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -543,5 +544,43 @@ func TestQuietPhase(t *testing.T) {
 
 	if n := entered.Load(); n != 3 {
 		t.Errorf("%d plans entered in all; want 3", n)
+	}
+}
+
+// Plans that capture at once save the run's state while the others change
+// theirs (go test -race).
+func TestPlansSaveAtOnce(t *testing.T) {
+	plans := make([]*plan, 8)
+	for i := range plans {
+		plans[i] = &plan{Target: "chrome", Browser: "chrome", Platform: platformMacOS}
+	}
+
+	r := &refreshRun{Dir: t.TempDir(), Plans: plans}
+
+	var wg sync.WaitGroup
+
+	for _, p := range plans {
+		wg.Go(func() {
+			for range 20 {
+				r.update(func() { p.Completed = append(p.Completed, scenarioProof{Label: "page"}) })
+
+				if err := r.save(); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+
+	wg.Wait()
+
+	saved, err := loadRun(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, p := range saved.Plans {
+		if len(p.Completed) != 20 {
+			t.Errorf("plan %d saved %d scenarios; want 20", i, len(p.Completed))
+		}
 	}
 }

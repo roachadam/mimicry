@@ -44,8 +44,10 @@ type refreshRun struct {
 	Stamp string `json:"stamp"`
 	Mode  string `json:"mode"`
 	Mini  string `json:"mini"`
-	// Serial captures the mini's browsers one after the other in quick
-	// mode too.
+	// stateMu guards what save writes of the plans while they capture at
+	// once (update).
+	stateMu sync.Mutex
+	// Serial captures a machine's browsers one after the other.
 	Serial bool    `json:"serial,omitempty"`
 	Plans  []*plan `json:"plans"`
 	// Scenarios is -scenarios, which replaces the mode's set.
@@ -471,7 +473,19 @@ func (m *machine) bin(name string) string {
 	return "./" + name
 }
 
+// update changes a plan's saved state, which another plan's save may be
+// writing.
+func (r *refreshRun) update(change func()) {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+
+	change()
+}
+
 func (r *refreshRun) save() error {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err

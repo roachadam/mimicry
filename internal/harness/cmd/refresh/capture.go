@@ -112,10 +112,7 @@ func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
 		return err
 	}
 
-	var (
-		mu sync.Mutex
-		wg sync.WaitGroup
-	)
+	var wg sync.WaitGroup
 
 	for _, steps := range r.schedulePlans(plans) {
 		wg.Go(func() {
@@ -128,18 +125,20 @@ func (r *refreshRun) captureRound(ctx context.Context, plans []*plan) error {
 					p.quiet = quiet
 
 					swg.Go(func() {
+						// Also when it ends early, or the others wait for it.
+						defer quiet.othersDone(p)
+
 						if err := capturePlanFn(r, ctx, p); err != nil {
-							mu.Lock()
-
-							p.CaptureErr = err.Error()
-							p.Finished = time.Time{}
-							p.CaptureCategory = classifyCaptureError(err, r)
-
 							var nr *noRetryError
 
-							p.CaptureNoRetry = errors.As(err, &nr)
+							category := classifyCaptureError(err, r)
 
-							mu.Unlock()
+							r.update(func() {
+								p.CaptureErr = err.Error()
+								p.Finished = time.Time{}
+								p.CaptureCategory = category
+								p.CaptureNoRetry = errors.As(err, &nr)
+							})
 						}
 					})
 				}
@@ -342,19 +341,22 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		_ = os.Remove(r.summaryPath(p))
 
 		reused, lines = map[string]scenarioProof{}, nil
-		p.Completed, p.Measured = nil, nil
+
+		r.update(func() { p.Completed, p.Measured = nil, nil })
 	}
 
 	if err := writeSummaryLines(r.summaryPath(p), lines); err != nil {
 		return err
 	}
 
-	p.Measured = slices.Clone(lines)
-	p.Finished = time.Time{}
+	r.update(func() {
+		p.Measured = slices.Clone(lines)
+		p.Finished = time.Time{}
 
-	if p.Started.IsZero() {
-		p.Started = time.Now()
-	}
+		if p.Started.IsZero() {
+			p.Started = time.Now()
+		}
+	})
 
 	logFile := filepath.Join(r.Dir, p.Target, "capture.log")
 
@@ -383,8 +385,6 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 	//
 	// The timed scenarios come last, once no plan beside this one has
 	// others left.
-	defer p.quiet.othersDone(p)
-
 	for _, step := range []struct{ forced, port443, clientCert, timed bool }{
 		{},
 		{forced: true},
@@ -499,13 +499,17 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		if p.Host != "" {
 			// Whatever was written comes back, even after a failure.
 			if ferr := m.fetch(context.WithoutCancel(ctx), out, staged); ferr != nil {
-				err = errors.Join(err, ferr)
+				// A file may have come back in part: nothing is kept.
+				return errors.Join(err, ferr)
 			}
 		}
 
 		if err != nil {
 			// The scenarios it finished are kept for the next attempt.
-			return errors.Join(err, r.keepFinished(context.WithoutCancel(ctx), m, p, summary, expected, &lines))
+			kctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+
+			return errors.Join(err, r.keepFinished(kctx, m, p, summary, expected, &lines))
 		}
 
 		data, err := m.readFile(ctx, summary)
@@ -529,12 +533,16 @@ func (r *refreshRun) capturePlan(ctx context.Context, p *plan) error {
 		}
 	}
 
-	p.Finished = time.Now()
-	p.Measured = lines
+	r.update(func() {
+		p.Finished = time.Now()
+		p.Measured = lines
+	})
 
 	if err := r.checkCaptures(ctx, p); err != nil {
-		p.Finished = time.Time{}
-		p.Completed, p.Measured = nil, nil
+		r.update(func() {
+			p.Finished = time.Time{}
+			p.Completed, p.Measured = nil, nil
+		})
 
 		return err
 	}
@@ -573,10 +581,12 @@ func (r *refreshRun) record(p *plan, c planned, stepLines []summaryLine, lines *
 		*lines = append(*lines, l)
 	}
 
-	p.Completed = slices.DeleteFunc(p.Completed, func(old scenarioProof) bool {
-		return old.Label == proof.Label
+	r.update(func() {
+		p.Completed = slices.DeleteFunc(p.Completed, func(old scenarioProof) bool {
+			return old.Label == proof.Label
+		})
+		p.Completed = append(p.Completed, proof)
 	})
-	p.Completed = append(p.Completed, proof)
 
 	return nil
 }
@@ -587,7 +597,7 @@ func (r *refreshRun) saveRecorded(p *plan, lines []summaryLine) error {
 		return err
 	}
 
-	p.Measured = slices.Clone(lines)
+	r.update(func() { p.Measured = slices.Clone(lines) })
 
 	return r.save()
 }

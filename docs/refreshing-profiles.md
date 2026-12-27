@@ -176,8 +176,8 @@ minutes of capturing.
 **Full** recaptures every scenario and replay, three samples each. Run it
 before a release, when a quick refresh shows a change beyond version
 strings, or periodically. The browsers of a machine capture at once, and the
-pages read for milliseconds (`server.TimedScenarios`) come last, two browsers
-at a time, with nothing else running: four browsers took 57 minutes on the
+pages read for milliseconds (`server.TimedScenarios`) come last, two targets
+at a time, with no other page running: four browsers took 57 minutes on the
 second Mac, and eight 1 h 53 min on the Windows PC and its WSL (2026-12-26).
 The generators can still question a sample of it. The risk of
 quick mode: a rule that changes in a quickly refreshed version goes

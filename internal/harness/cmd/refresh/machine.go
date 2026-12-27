@@ -1167,7 +1167,7 @@ func lockBusyAge(busy string) (float64, bool) {
 func (m *machine) lockRefreshOnce(ctx context.Context, direct bool, ownerMeta string) (lock *machineLock, busy string, err error) {
 	script := m.lockRefreshScript(ownerMeta)
 
-	// Not ended by ctx: a cancelled run still needs the lock to put the PC's
+	// Not ended by ctx, nor by the signal that cancelled it: a cancelled run still needs the lock to put the PC's
 	// policies back (cleanWindows), and release ends it.
 	keep := context.WithoutCancel(ctx)
 
@@ -1179,6 +1179,8 @@ func (m *machine) lockRefreshOnce(ctx context.Context, direct bool, ownerMeta st
 	} else {
 		cmd = powershell(keep, m.host, script)
 	}
+
+	ownGroup(cmd)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

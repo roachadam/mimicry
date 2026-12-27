@@ -136,6 +136,10 @@ func run() error {
 
 	flag.Parse()
 
+	if *short < 1 {
+		return fmt.Errorf("-at-once %d: one or more", *short)
+	}
+
 	if *preflight {
 		return printPreflight(*caDir, *iosDevice)
 	}
