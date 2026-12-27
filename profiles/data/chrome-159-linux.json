@@ -371,10 +371,10 @@
         "extensionOrder": "shuffled",
         "extensions": [
           {
-            "type": "0xfe0d"
+            "type": "0x0000"
           },
           {
-            "type": "0x0000"
+            "type": "0xfe0d"
           },
           {
             "type": "0x002b",
@@ -10198,7 +10198,7 @@
       "dpr": 1,
       "viewportWidth": 945,
       "viewportHeight": 973,
-      "deviceMemory": 32,
+      "deviceMemory": 16,
       "colorScheme": "light",
       "reducedMotion": "no-preference",
       "reducedTransparency": "no-preference",
@@ -10321,7 +10321,7 @@
     "crypto": {
       "split": "shuffle",
       "head": {
-        "min": 56,
+        "min": 55,
         "max": 86
       },
       "addedFrames": {
@@ -10338,40 +10338,31 @@
     "scidLength": 0,
     "transportParameters": [
       {
-        "id": "0x11",
-        "versions": [
-          "0x00000001",
-          "0x00000001",
-          "GREASE"
-        ],
-        "shuffleVersions": true
+        "id": "0x01",
+        "value": 30000
       },
       {
         "id": "0x08",
         "value": 100
       },
       {
+        "id": "0x0f"
+      },
+      {
+        "id": "0x03",
+        "value": 1472
+      },
+      {
         "id": "0x05",
         "value": 6291456
       },
       {
-        "id": "0x06",
+        "id": "0x07",
         "value": 6291456
       },
       {
         "id": "GREASE",
         "maxLength": 15
-      },
-      {
-        "id": "0x04",
-        "value": 15728640
-      },
-      {
-        "id": "0x3128",
-        "data": "4f524947"
-      },
-      {
-        "id": "0x0f"
       },
       {
         "id": "0x20",
@@ -10382,16 +10373,25 @@
         "value": 103
       },
       {
-        "id": "0x07",
+        "id": "0x11",
+        "versions": [
+          "0x00000001",
+          "0x00000001",
+          "GREASE"
+        ],
+        "shuffleVersions": true
+      },
+      {
+        "id": "0x06",
         "value": 6291456
       },
       {
-        "id": "0x03",
-        "value": 1472
+        "id": "0x3128",
+        "data": "4f524947"
       },
       {
-        "id": "0x01",
-        "value": 30000
+        "id": "0x04",
+        "value": 15728640
       },
       {
         "id": "0x3127",

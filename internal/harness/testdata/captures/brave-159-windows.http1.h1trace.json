@@ -5,7 +5,7 @@
       "host": "capture.mimicry.test",
       "line": "GET / HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua: \"Brave\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
         "sec-ch-ua-mobile: ?0",
@@ -19,7 +19,7 @@
         "Sec-Fetch-User: ?1",
         "Sec-Fetch-Dest: document",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
       ]
     },
     {
@@ -27,7 +27,7 @@
       "host": "capture.mimicry.test",
       "line": "GET /style.css HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua-platform: \"Windows\"",
         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -38,38 +38,17 @@
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: no-cors",
         "Sec-Fetch-Dest: style",
-        "Referer: https://capture.mimicry.test:61769/",
+        "Referer: https://capture.mimicry.test:62490/",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
       ]
     },
     {
       "conn": 1,
       "host": "capture.mimicry.test",
-      "line": "GET /img.png HTTP/1.1",
-      "headers": [
-        "Host: capture.mimicry.test:61769",
-        "Connection: keep-alive",
-        "sec-ch-ua-platform: \"Windows\"",
-        "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
-        "sec-ch-ua: \"Brave\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
-        "sec-ch-ua-mobile: ?0",
-        "Accept: image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-        "Sec-GPC: 1",
-        "Sec-Fetch-Site: same-origin",
-        "Sec-Fetch-Mode: no-cors",
-        "Sec-Fetch-Dest: image",
-        "Referer: https://capture.mimicry.test:61769/",
-        "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
-      ]
-    },
-    {
-      "conn": 2,
-      "host": "capture.mimicry.test",
       "line": "GET /app.js HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua-platform: \"Windows\"",
         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -80,9 +59,30 @@
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: no-cors",
         "Sec-Fetch-Dest: script",
-        "Referer: https://capture.mimicry.test:61769/",
+        "Referer: https://capture.mimicry.test:62490/",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
+      ]
+    },
+    {
+      "conn": 2,
+      "host": "capture.mimicry.test",
+      "line": "GET /img.png HTTP/1.1",
+      "headers": [
+        "Host: capture.mimicry.test:62490",
+        "Connection: keep-alive",
+        "sec-ch-ua-platform: \"Windows\"",
+        "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "sec-ch-ua: \"Brave\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+        "sec-ch-ua-mobile: ?0",
+        "Accept: image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "Sec-GPC: 1",
+        "Sec-Fetch-Site: same-origin",
+        "Sec-Fetch-Mode: no-cors",
+        "Sec-Fetch-Dest: image",
+        "Referer: https://capture.mimicry.test:62490/",
+        "Accept-Encoding: gzip, deflate, br, zstd",
+        "Accept-Language: en-US,en;q=0.5"
       ]
     },
     {
@@ -90,7 +90,7 @@
       "host": "capture.mimicry.test",
       "line": "GET /big HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua-platform: \"Windows\"",
         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -101,9 +101,9 @@
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: cors",
         "Sec-Fetch-Dest: empty",
-        "Referer: https://capture.mimicry.test:61769/",
+        "Referer: https://capture.mimicry.test:62490/",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
       ]
     },
     {
@@ -111,7 +111,7 @@
       "host": "capture.mimicry.test",
       "line": "POST /upload HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "Content-Length: 200000",
         "sec-ch-ua-platform: \"Windows\"",
@@ -120,13 +120,13 @@
         "sec-ch-ua-mobile: ?0",
         "Accept: */*",
         "Sec-GPC: 1",
-        "Origin: https://capture.mimicry.test:61769",
+        "Origin: https://capture.mimicry.test:62490",
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: cors",
         "Sec-Fetch-Dest: empty",
-        "Referer: https://capture.mimicry.test:61769/",
+        "Referer: https://capture.mimicry.test:62490/",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
       ]
     },
     {
@@ -134,7 +134,7 @@
       "host": "capture.mimicry.test",
       "line": "GET /again HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua-platform: \"Windows\"",
         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -146,9 +146,9 @@
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: cors",
         "Sec-Fetch-Dest: empty",
-        "Referer: https://capture.mimicry.test:61769/",
+        "Referer: https://capture.mimicry.test:62490/",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
       ]
     },
     {
@@ -156,7 +156,7 @@
       "host": "capture.mimicry.test",
       "line": "GET /nav HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua: \"Brave\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
         "sec-ch-ua-mobile: ?0",
@@ -168,9 +168,9 @@
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: navigate",
         "Sec-Fetch-Dest: document",
-        "Referer: https://capture.mimicry.test:61769/",
+        "Referer: https://capture.mimicry.test:62490/",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6",
+        "Accept-Language: en-US,en;q=0.5",
         "Cookie: mimicry_a=1; mimicry_b=2"
       ]
     },
@@ -179,7 +179,7 @@
       "host": "capture.mimicry.test",
       "line": "GET /done HTTP/1.1",
       "headers": [
-        "Host: capture.mimicry.test:61769",
+        "Host: capture.mimicry.test:62490",
         "Connection: keep-alive",
         "sec-ch-ua-platform: \"Windows\"",
         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -190,9 +190,9 @@
         "Sec-Fetch-Site: same-origin",
         "Sec-Fetch-Mode: cors",
         "Sec-Fetch-Dest: empty",
-        "Referer: https://capture.mimicry.test:61769/nav",
+        "Referer: https://capture.mimicry.test:62490/nav",
         "Accept-Encoding: gzip, deflate, br, zstd",
-        "Accept-Language: en-US,en;q=0.6"
+        "Accept-Language: en-US,en;q=0.5"
       ]
     }
   ]

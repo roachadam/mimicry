@@ -37,48 +37,22 @@
         "type": "0x0023"
       },
       {
-        "type": "0x001b",
-        "certCompression": [
-          "0x0002"
+        "type": "0x000a",
+        "groups": [
+          "GREASE",
+          "0x11ec",
+          "0x001d",
+          "0x0017",
+          "0x0018"
         ]
+      },
+      {
+        "type": "0x0000"
       },
       {
         "type": "0x000b",
         "pointFormats": [
           0
-        ]
-      },
-      {
-        "type": "0x0033",
-        "keyShares": [
-          "GREASE",
-          "0x11ec",
-          "0x001d"
-        ],
-        "keyShareLengths": [
-          1,
-          1216,
-          32
-        ]
-      },
-      {
-        "type": "0x0017"
-      },
-      {
-        "type": "0x000d",
-        "signatureAlgorithms": [
-          "GREASE",
-          "0x0904",
-          "0x0905",
-          "0x0906",
-          "0x0403",
-          "0x0804",
-          "0x0401",
-          "0x0503",
-          "0x0805",
-          "0x0501",
-          "0x0806",
-          "0x0601"
         ]
       },
       {
@@ -104,7 +78,13 @@
         "data": "00"
       },
       {
-        "type": "0x0000"
+        "type": "0x001b",
+        "certCompression": [
+          "0x0002"
+        ]
+      },
+      {
+        "type": "0x0012"
       },
       {
         "type": "0x002b",
@@ -115,16 +95,16 @@
         ]
       },
       {
-        "type": "0x0012"
-      },
-      {
-        "type": "0x000a",
-        "groups": [
+        "type": "0x0033",
+        "keyShares": [
           "GREASE",
           "0x11ec",
-          "0x001d",
-          "0x0017",
-          "0x0018"
+          "0x001d"
+        ],
+        "keyShareLengths": [
+          1,
+          1216,
+          32
         ]
       },
       {
@@ -135,20 +115,40 @@
         ]
       },
       {
+        "type": "0x0005",
+        "data": "0100000000"
+      },
+      {
+        "type": "0x000d",
+        "signatureAlgorithms": [
+          "GREASE",
+          "0x0904",
+          "0x0905",
+          "0x0906",
+          "0x0403",
+          "0x0804",
+          "0x0401",
+          "0x0503",
+          "0x0805",
+          "0x0501",
+          "0x0806",
+          "0x0601"
+        ]
+      },
+      {
         "type": "0x002d",
         "pskModes": [
           1
         ]
       },
       {
+        "type": "0x0017"
+      },
+      {
         "type": "0x44cd",
         "alps": [
           "h2"
         ]
-      },
-      {
-        "type": "0x0005",
-        "data": "0100000000"
       },
       {
         "type": "GREASE",

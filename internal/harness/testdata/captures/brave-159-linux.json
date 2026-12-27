@@ -34,88 +34,10 @@
         "type": "GREASE"
       },
       {
-        "type": "0xfe0d",
-        "ech": {
-          "cipherSuites": [
-            {
-              "kdf": "0x0001",
-              "aead": "0x0001"
-            }
-          ],
-          "encLength": 32,
-          "payloadLengths": [
-            144,
-            176,
-            208,
-            240
-          ]
-        }
-      },
-      {
-        "type": "0x000d",
-        "signatureAlgorithms": [
-          "GREASE",
-          "0x0904",
-          "0x0905",
-          "0x0906",
-          "0x0403",
-          "0x0804",
-          "0x0401",
-          "0x0503",
-          "0x0805",
-          "0x0501",
-          "0x0806",
-          "0x0601"
-        ]
-      },
-      {
-        "type": "0x002d",
-        "pskModes": [
-          1
-        ]
-      },
-      {
-        "type": "0xff01",
-        "data": "00"
-      },
-      {
-        "type": "0x0017"
-      },
-      {
-        "type": "0x001b",
-        "certCompression": [
-          "0x0002"
-        ]
-      },
-      {
-        "type": "0x0012"
-      },
-      {
-        "type": "0x002b",
-        "versions": [
-          "GREASE",
-          "0x0304",
-          "0x0303"
-        ]
-      },
-      {
-        "type": "0x000b",
-        "pointFormats": [
-          0
-        ]
-      },
-      {
-        "type": "0x0023"
-      },
-      {
         "type": "0x44cd",
         "alps": [
           "h2"
         ]
-      },
-      {
-        "type": "0x0005",
-        "data": "0100000000"
       },
       {
         "type": "0x0010",
@@ -135,6 +57,12 @@
         ]
       },
       {
+        "type": "0x0023"
+      },
+      {
+        "type": "0x0017"
+      },
+      {
         "type": "0x0033",
         "keyShares": [
           "GREASE",
@@ -148,7 +76,79 @@
         ]
       },
       {
+        "type": "0x0005",
+        "data": "0100000000"
+      },
+      {
+        "type": "0x000b",
+        "pointFormats": [
+          0
+        ]
+      },
+      {
+        "type": "0x002b",
+        "versions": [
+          "GREASE",
+          "0x0304",
+          "0x0303"
+        ]
+      },
+      {
+        "type": "0x0012"
+      },
+      {
+        "type": "0x000d",
+        "signatureAlgorithms": [
+          "GREASE",
+          "0x0904",
+          "0x0905",
+          "0x0906",
+          "0x0403",
+          "0x0804",
+          "0x0401",
+          "0x0503",
+          "0x0805",
+          "0x0501",
+          "0x0806",
+          "0x0601"
+        ]
+      },
+      {
+        "type": "0xfe0d",
+        "ech": {
+          "cipherSuites": [
+            {
+              "kdf": "0x0001",
+              "aead": "0x0001"
+            }
+          ],
+          "encLength": 32,
+          "payloadLengths": [
+            144,
+            176,
+            208,
+            240
+          ]
+        }
+      },
+      {
+        "type": "0x002d",
+        "pskModes": [
+          1
+        ]
+      },
+      {
+        "type": "0xff01",
+        "data": "00"
+      },
+      {
         "type": "0x0000"
+      },
+      {
+        "type": "0x001b",
+        "certCompression": [
+          "0x0002"
+        ]
       },
       {
         "type": "GREASE",

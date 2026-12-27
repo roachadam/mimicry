@@ -367,17 +367,17 @@
         "extensionOrder": "shuffled",
         "extensions": [
           {
-            "type": "0xfe0d"
-          },
-          {
-            "type": "0x0000"
-          },
-          {
             "type": "0x002b",
             "versions": [
               "GREASE",
               "0x0304"
             ]
+          },
+          {
+            "type": "0xfe0d"
+          },
+          {
+            "type": "0x0000"
           },
           {
             "type": "0xfd00"
@@ -10966,8 +10966,8 @@
     "crypto": {
       "split": "shuffle",
       "head": {
-        "min": 55,
-        "max": 85
+        "min": 56,
+        "max": 86
       },
       "addedFrames": {
         "min": 2,
@@ -10983,12 +10983,8 @@
     "scidLength": 0,
     "transportParameters": [
       {
-        "id": "0x20",
-        "value": 65536
-      },
-      {
-        "id": "GREASE",
-        "maxLength": 15
+        "id": "0x04",
+        "value": 15728640
       },
       {
         "id": "0x09",
@@ -10999,44 +10995,48 @@
         "value": 6291456
       },
       {
-        "id": "0x3128",
-        "data": "4f524947"
+        "id": "0x11",
+        "versions": [
+          "0x00000001",
+          "GREASE",
+          "0x00000001"
+        ],
+        "shuffleVersions": true
       },
       {
-        "id": "0x05",
-        "value": 6291456
+        "id": "0x3128",
+        "data": "4f524947"
       },
       {
         "id": "0x03",
         "value": 1472
       },
       {
+        "id": "0x08",
+        "value": 100
+      },
+      {
+        "id": "0x0f"
+      },
+      {
+        "id": "GREASE",
+        "maxLength": 15
+      },
+      {
         "id": "0x01",
         "value": 30000
       },
       {
-        "id": "0x04",
-        "value": 15728640
-      },
-      {
-        "id": "0x11",
-        "versions": [
-          "0x00000001",
-          "0x00000001",
-          "GREASE"
-        ],
-        "shuffleVersions": true
-      },
-      {
-        "id": "0x0f"
+        "id": "0x05",
+        "value": 6291456
       },
       {
         "id": "0x07",
         "value": 6291456
       },
       {
-        "id": "0x08",
-        "value": 100
+        "id": "0x20",
+        "value": 65536
       },
       {
         "id": "0x3127",
