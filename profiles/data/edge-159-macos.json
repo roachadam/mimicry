@@ -10508,6 +10508,11 @@
       "resumed": "remembered_repeat"
     },
     "priorityUpdate": true,
+    "shutdown": {
+      "transport": true,
+      "reason": "70:net error",
+      "ack": true
+    },
     "discovery": {
       "switch": "next_request",
       "fallback": {
