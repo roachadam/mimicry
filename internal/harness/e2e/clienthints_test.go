@@ -210,9 +210,10 @@ func compareHintRequests(t *testing.T, p *profile.Spec, got *capture.Page, want 
 }
 
 // Brave on Windows gave next.width-img u=1, i, an image in the viewport's
-// priority, or u=2, i in 2 and 1, 1 and 2, 0 and 3, and 3 and 0 of 3 samples
-// (157, 158 and 159 twice): whether layout came before the request. Every
-// other Chromium capture has u=2, i, as mimicry.
+// priority, in 1 of 3 samples of 157, 2 of 158, none of 159, and all 3 of a
+// second, uncommitted capture of 159 (2026-12-26), u=2, i in the others:
+// whether layout came before the request. Every other Chromium capture has
+// u=2, i, as mimicry.
 const (
 	braveBoosted   = "priority: u=1, i"
 	braveUnboosted = "priority: u=2, i"
