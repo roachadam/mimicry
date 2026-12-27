@@ -169,12 +169,6 @@ var h3EdgeGaps = func() map[string]string {
 		gaps["firefox-162-linux/"+k] = why
 	}
 
-	for _, page := range []string{"firefox-160-windows/h3-v2", "firefox-160-windows/h3-vn", "firefox-161-windows/h3-v2", "firefox-162-windows/h3-v2"} {
-		gaps[page+" edge TCP www.h3-a.test declined"] = "as firefox-159-windows's on h3-resume-table: one TCP connection to the host closed before any request (3 of 3 samples)"
-	}
-
-	gaps["firefox-159-windows/h3-resume-table edge TCP www.h3-a.test declined"] = "as firefox-158-windows's on h3-too-early: Firefox on Windows opened a TCP connection to the host and closed it before any request (1 per sample, 3 of 3); no profile field holds when Firefox opens these"
-
 	// Safari's OPTIONS fetch: the h3-early pages make one, its kinds
 	// captures none.
 	for _, name := range []string{"safari-26-macos", "safari-27-macos"} {
