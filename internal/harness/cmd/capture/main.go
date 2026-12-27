@@ -626,6 +626,12 @@ func atOnce(b *browser.Browser, sc *server.Scenario, samples, short int) int {
 		return 1
 	}
 
+	// Off macOS, one of three Firefoxes at once often never finished its
+	// page (Windows and WSL, 2026-12-26).
+	if b.Name == "firefox" && runtime.GOOS != "darwin" {
+		return 1
+	}
+
 	if slices.Contains(waits, sc.Name) {
 		return samples
 	}

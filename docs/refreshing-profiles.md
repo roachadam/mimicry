@@ -175,7 +175,11 @@ minutes of capturing.
 
 **Full** recaptures every scenario and replay, three samples each. Run it
 before a release, when a quick refresh shows a change beyond version
-strings, or periodically. It takes about two hours per browser. The risk of
+strings, or periodically. The browsers of a machine capture at once, and the
+pages read for milliseconds (`server.TimedScenarios`) come last, two browsers
+at a time, with nothing else running: four browsers took 57 minutes on the
+second Mac, and eight 1 h 53 min on the Windows PC and its WSL (2026-12-26).
+The generators can still question a sample of it. The risk of
 quick mode: a rule that changes in a quickly refreshed version goes
 unnoticed until the next full refresh.
 
@@ -233,11 +237,11 @@ never installs or updates it.
 
 | `-browser` | Machine | Notes |
 |---|---|---|
-| `chrome`, `firefox`, `edge`, `brave` | the second Mac (`-mini`) | at once in quick mode (`-serial` to not), one after the other in full mode; a first profile alone |
+| `chrome`, `firefox`, `edge`, `brave` | the second Mac (`-mini`) | at once (`-serial` to not); a first profile alone |
 | `safari` | the Mac you run it on | opens tabs in your own Safari window; refresh macOS Safari on the second Mac instead |
 | `safari-mini` | the second Mac | the Safari of the macOS it runs (27 since December 2026) |
 | `chrome-windows` | the Windows machine (`-windows`) | profiles `chrome-<major>-windows`, for `profiles.ChromeWindows()`; the first one captures the full set |
-| `firefox-windows` | the Windows machine (`-windows`) | profiles `firefox-<major>-windows`, for `profiles.FirefoxWindows()`; the first one captures the full set; after `chrome-windows` when both are named, never at once |
+| `firefox-windows` | the Windows machine (`-windows`) | profiles `firefox-<major>-windows`, for `profiles.FirefoxWindows()`; the first one captures the full set |
 | `edge-windows` | the Windows machine (`-windows`) | profiles `edge-<major>-windows`; the first one captures the full set; Windows' browsers take turns |
 | `brave-windows` | the Windows machine (`-windows`) | profiles `brave-<major>-windows`; Brave's own installer run as the console user (a per-user install); as `edge-windows` |
 | `chrome-linux` | the Linux machine (`-linux`, with `-wsl` a WSL distribution) | profiles `chrome-<major>-linux`, for `profiles.ChromeLinux()`; Google's own build; the first one captures the full set |
@@ -276,11 +280,6 @@ Browsers opened over ssh show on the session logged in at that Mac's
 screen, so its user must be logged in there (Screen Sharing is enough).
 Each Mac's one-time setup (capture CA, resolver, aioquic, Gatekeeper) is in
 [Capturing browsers](capturing/browser-setup.md#browser-setup).
-
-It is not yet checked whether a fully covered window throttles its page's
-timers. If `h3-discovery` or
-WebSocket e2e tests fail on timing after a parallel run, recapture them
-with `-serial`.
 
 ### The Windows machine
 
