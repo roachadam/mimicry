@@ -69,6 +69,22 @@ var QuickScenarios = []Planned{
 	},
 }
 
+// TimedScenarios are the pages whose captures are read for milliseconds, or
+// for how much a browser's reads kept up with a download, which a loaded
+// machine changes: h3gen refused captures of each taken with eight browsers
+// at once (2026-12-26). A refresh takes them after everything else, with
+// the machine quiet.
+var TimedScenarios = []string{
+	"h3-blackhole",
+	"h3-broken",
+	"h3-discovery",
+	"h3-download",
+	"h3-early",
+	"h3-streams-blocked",
+	"h3-too-early",
+	"slow-idle",
+}
+
 // FullScenarios are every scenario, three samples each: a full refresh,
 // before a release or when a quick one shows a change beyond version
 // strings. Replays (not in Scenarios) are the refresh tool's to add.

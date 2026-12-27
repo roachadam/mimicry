@@ -30,6 +30,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/roachadam/mimicry/internal/harness/internal/browser"
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
 	"github.com/roachadam/mimicry/internal/harness/internal/diff"
@@ -53,6 +55,8 @@ func main() {
 }
 
 type options struct {
+	// atOnce is how many samples of a short page are taken at once.
+	atOnce   int
 	headless bool
 	samples  int
 	// samplesOf overrides samples per scenario name (-scenarios name:n).
@@ -84,11 +88,23 @@ func (o options) samplesFor(sc *server.Scenario) int {
 	return o.samples
 }
 
+// addHomebrew puts Homebrew's directories last in PATH on a Mac: a command
+// run over ssh does not have them, and Firefox's client certificates need
+// NSS's tools from there.
+func addHomebrew() {
+	if runtime.GOOS == "darwin" {
+		_ = os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/bin:/usr/local/bin")
+	}
+}
+
 func run() error {
+	addHomebrew()
+
 	out := flag.String("out", "testdata/captures", "directory to write captures to")
 	only := flag.String("browsers", "", "comma-separated browsers to capture, of chrome, edge, brave, firefox and safari (default: every installed one); "+browser.IOSSafariName+", "+browser.IOSChromeName+" and "+browser.IOSFirefoxName+", Safari, Chrome and Firefox on an iPhone on this Mac's network, only when named here, with -listen")
 	headless := flag.Bool("headless", false, "hide browser windows; for checking the tool only: headless Chrome reports HeadlessChrome in its user agent")
 	samples := flag.Int("samples", 3, "connections to sample per browser and scenario; the default scenario needs 2 or more to tell whether a browser shuffles its extensions")
+	short := flag.Int("at-once", 1, "samples of a short page to take at once, each in a browser of its own; a page that mostly waits takes all of its samples at once")
 	caDir := flag.String("ca-dir", "", "capture CA directory (default: <user config dir>/mimicry/capture-ca)")
 	timeout := flag.Duration("timeout", 45*time.Second, "how long to wait for each sample")
 	scenarioNames := flag.String("scenarios", "", "comma-separated scenarios to capture (default: all but replays; see internal/server/scenario.go), each optionally name:samples to override -samples; "+
@@ -281,6 +297,7 @@ func run() error {
 	defer clientIDs.close()
 
 	opts := options{
+		atOnce:       *short,
 		headless:     *headless,
 		samples:      *samples,
 		samplesOf:    samplesOf,
@@ -592,20 +609,47 @@ func captureBrowser(ctx context.Context, b *browser.Browser, opts options) error
 	return nil
 }
 
+// waits are the pages that mostly wait, for a timer of the browser's on an
+// idle or broken connection: 22 to 73 s a sample, on any machine, in Edge
+// 157's full capture of 2026-12-24.
+var waits = []string{
+	"h3-blackhole", "h3-broken", "h3-discovery", "h3-early", "h3-resume-table",
+	"h3-too-early", "h3-v2", "h3-vn", "slow-idle", "websocket",
+}
+
+// atOnce is how many samples of sc are taken at once in b: every one of a
+// page that mostly waits, short of a short one, since launching the browser
+// is what loads the machine, and one where samples would share Safari, the
+// phone, port 443 or the DNS answers of an ECH page.
+func atOnce(b *browser.Browser, sc *server.Scenario, samples, short int) int {
+	if b.Shared || b.OnIPhone() || sc.DefaultPort() || sc.ResolvesHosts() {
+		return 1
+	}
+
+	if slices.Contains(waits, sc.Name) {
+		return samples
+	}
+
+	return short
+}
+
 func captureScenario(ctx context.Context, b *browser.Browser, sc *server.Scenario, opts options) (*capture.Capture, error) {
 	n := opts.samplesFor(sc)
-	samples := make([]*capture.Capture, 0, n)
+	samples := make([]*capture.Capture, n)
 
-	for i := range n {
-		c, err := sample(ctx, b, sc, opts)
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(atOnce(b, sc, n, opts.atOnce))
+
+	take := func(i int) error {
+		c, err := sample(ctx, b, sc, 0, opts)
 		for retake := 1; retakeable(b, err) && retake <= maxRetakes; retake++ {
 			log.Printf("%s: scenario %s, sample %d: %v; taking it again (%d of %d)", b.Name, sc.Name, i+1, err, retake, maxRetakes)
 
-			c, err = sample(ctx, b, sc, opts)
+			c, err = sample(ctx, b, sc, time.Duration(retake)*retakeSettle, opts)
 		}
 
 		if err != nil {
-			return nil, fmt.Errorf("sample %d: %w", i+1, err)
+			return fmt.Errorf("sample %d: %w", i+1, err)
 		}
 
 		if i == 0 {
@@ -614,11 +658,27 @@ func captureScenario(ctx context.Context, b *browser.Browser, sc *server.Scenari
 			c.Identify(b.Named())
 
 			if err := capture.CheckNew(opts.out, c); err != nil {
-				return nil, err
+				return err
 			}
 		}
 
-		samples = append(samples, c)
+		samples[i] = c
+
+		return nil
+	}
+
+	for i := range n {
+		group.Go(func() error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+
+			return take(i)
+		})
+	}
+
+	if err := group.Wait(); err != nil {
+		return nil, err
 	}
 
 	c, err := capture.Combine(samples)
@@ -642,15 +702,22 @@ var errPageMoved = errors.New("the page moved to another connection before /done
 // iPhone was away, is taken again, with a server of its own.
 const maxRetakes = 2
 
+// retakeSettle is how much longer each retake has a fresh Chromium profile
+// settle: on a loaded Mac Chrome 159 retired its connections about 15 s
+// after launch in all three samples and both retakes of slow-idle, and in
+// none on an idle one (errPageMoved).
+const retakeSettle = 20 * time.Second
+
 func retakeable(b *browser.Browser, err error) bool {
-	return errors.Is(err, errPageMoved) || errors.Is(err, browser.ErrWarmupExit) || errors.Is(err, browser.ErrPhoneAway) ||
-		b.IOSDriver() == browser.IOSDevicectl && errors.Is(err, errNoRequest)
+	return errors.Is(err, errPageMoved) || errors.Is(err, browser.ErrWarmupExit) || errors.Is(err, browser.ErrShields) || errors.Is(err, browser.ErrPhoneAway) ||
+		errors.Is(err, errNoRequest) && (b.IOSDriver() == browser.IOSDevicectl || !b.Shared && !b.OnIPhone())
 }
 
 // errNoRequest is a sample whose page did not finish in time. On an iPhone
 // devicectl opens, the phone may have locked or left the Wi-Fi, or the
 // browser not opened the URL (Firefox after a redirect loop), so the sample
-// is retaken there.
+// is retaken there; and in a browser launched for the sample, which on a
+// loaded machine now and then never finishes.
 var errNoRequest = errors.New("no finished page")
 
 // tcpPort returns the port of ln, a TCP listener.
@@ -665,7 +732,7 @@ func tcpPort(ln net.Listener) (int, error) {
 
 // sample runs a fresh capture server answering as sc, sends the browser to
 // it, and returns the first complete capture from that browser.
-func sample(ctx context.Context, b *browser.Browser, sc *server.Scenario, opts options) (*capture.Capture, error) {
+func sample(ctx context.Context, b *browser.Browser, sc *server.Scenario, settle time.Duration, opts options) (*capture.Capture, error) {
 	ln, pc, err := listen(ctx, opts.addr, sc.HTTP3() && !sc.DefaultPort())
 	if err != nil {
 		return nil, err
@@ -888,6 +955,7 @@ func sample(ctx context.Context, b *browser.Browser, sc *server.Scenario, opts o
 		Proxy:      proxyURL,
 		Plain:      sc.Plain,
 		Scenario:   sc.Name,
+		Settle:     settle,
 		ClientCert: opts.clientCerts.target(sc),
 	}
 	if sc.ProxyAuth {

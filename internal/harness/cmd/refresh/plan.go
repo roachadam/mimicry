@@ -83,8 +83,9 @@ type refreshRun struct {
 	// port443 is, by host, the lock a capture step holds while its
 	// scenarios bind port 443 there (port443Lock): one step at a time
 	// can, so plans capturing at once (schedule) take turns for those.
-	port443   map[string]*sync.Mutex
-	port443Mu sync.Mutex
+	port443    map[string]*sync.Mutex
+	clientCert map[string]*sync.Mutex
+	port443Mu  sync.Mutex
 
 	// locks are the Windows PCs' refresh locks, held from preflight
 	// through cleanWindows.
@@ -206,15 +207,31 @@ func (r *refreshRun) port443Lock(host string) *sync.Mutex {
 	r.port443Mu.Lock()
 	defer r.port443Mu.Unlock()
 
-	if r.port443 == nil {
-		r.port443 = map[string]*sync.Mutex{}
+	return hostLock(&r.port443, host)
+}
+
+// clientCertLock is the lock a capture step on host holds while its
+// scenarios use a client certificate: the user's keychain search list on a
+// Mac, the user's certificate store and the browsers' policies on Windows,
+// hold every browser's identity.
+func (r *refreshRun) clientCertLock(host string) *sync.Mutex {
+	r.port443Mu.Lock()
+	defer r.port443Mu.Unlock()
+
+	return hostLock(&r.clientCert, host)
+}
+
+// hostLock is host's lock in locks, made the first time.
+func hostLock(locks *map[string]*sync.Mutex, host string) *sync.Mutex {
+	if *locks == nil {
+		*locks = map[string]*sync.Mutex{}
 	}
 
-	if r.port443[host] == nil {
-		r.port443[host] = new(sync.Mutex)
+	if (*locks)[host] == nil {
+		(*locks)[host] = new(sync.Mutex)
 	}
 
-	return r.port443[host]
+	return (*locks)[host]
 }
 
 // plan is what the run does for one browser.
@@ -253,6 +270,9 @@ type plan struct {
 	// CaptureNoRetry marks a capture failure that retrying cannot fix (a
 	// preflight problem or a browser version drift).
 	CaptureNoRetry bool `json:"captureNoRetry,omitempty"`
+	// quiet orders the plan's timed scenarios after those of the plans
+	// capturing beside it; nil alone.
+	quiet *quietPhase
 	// CaptureCategory is the safe failure category for CaptureErr.
 	CaptureCategory string `json:"captureCategory,omitempty"`
 	// CaptureAttempt counts this target's capture attempts, so each attempt
@@ -1466,6 +1486,15 @@ func estimate(sc *server.Scenario, tool string, samples int) time.Duration {
 		launch = 15 * time.Second
 	}
 
+	// cmd/capture takes a scenario's samples at once where it can (atOnce).
+	switch tool {
+	case "safari", browser.IOSSafariName, browser.IOSChromeName, browser.IOSFirefoxName:
+	default:
+		if !sc.DefaultPort() && !sc.ResolvesHosts() {
+			samples = 1
+		}
+	}
+
 	return time.Duration(samples) * (page + launch)
 }
 
@@ -1676,7 +1705,7 @@ func linuxSteps(w *strings.Builder, p *plan, m *machine) {
 // schedule groups the plans by machine (each machine's run at once), and
 // each machine's into steps run one after the other, each step's plans at
 // once: Chrome, Edge, Brave and Firefox together on a Mac, Windows PC or
-// Linux machine in quick mode, anything else alone (a first profile on its
+// Linux machine, anything else alone (a first profile on its
 // platform too: it captures the full set). On Windows the CA is trusted
 // once for the run and each browser has its own throwaway profile and
 // scheduled task; port-443 scenarios still take turns per host through
@@ -1693,7 +1722,7 @@ func (r *refreshRun) schedulePlans(plans []*plan) map[string][][]*plan {
 		steps := out[p.Host]
 		i := -1
 
-		if r.Mode == modeQuick && !r.Serial && together(p) {
+		if !r.Serial && together(p) {
 			i = slices.IndexFunc(steps, func(step []*plan) bool {
 				return together(step[0])
 			})
@@ -1714,16 +1743,10 @@ func (r *refreshRun) schedulePlans(plans []*plan) map[string][][]*plan {
 }
 
 // together reports whether p captures at once with others of its kind on
-// its machine in quick mode (schedule): Chrome, Edge, Brave or Firefox,
-// refreshing a profile it already has there. A Windows plan capturing a
-// client-certificate scenario runs alone: its identity and AutoSelect
-// policy entries live in the shared user certificate store and policies,
-// which parallel capture processes would race.
+// its machine (schedule): Chrome, Edge, Brave or Firefox, refreshing a
+// profile it already has there. Their client-certificate scenarios take
+// turns (clientCertLock).
 func together(p *plan) bool {
-	if p.Platform == platformWindows && p.clientCerts() {
-		return false
-	}
-
 	return p.Browser != "safari" && !p.NewPlatform && p.Platform != platformIOS
 }
 
