@@ -87,7 +87,7 @@ and a profile of it would have stood out more than 159's.
    by the version installed on that Mac, and the iPhone is left out;
 2. leaves out a profile with an open refresh pull request, a machine that
    does not answer, and a release already tried on three nights;
-3. runs `cmd/refresh -pr` for the rest, in full mode, for five hours at most,
+3. runs `cmd/refresh -pr` for the rest, in full mode, for three hours at most,
    which opens a **draft** pull request;
 4. keeps one issue, "Nightly refresh: could not refresh every profile", open
    while something is left, naming profiles only.
