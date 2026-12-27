@@ -732,9 +732,8 @@ each pass's range).
     read side is left closed and a reset keeps its code, so blocked and
     later operations return the local error, not the connection's
     (quic-go#6383). A write side ended with a FIN still reports the
-    connection's error, as upstream. Tests: `stream_test.go`
-    (`TestStreamLocalCloseBeforeConnectionClose`,
-    `TestStreamLocalCloseUnblocksBeforeConnectionClose`).
+    connection's error, as upstream. Test: `stream_test.go`
+    (`TestStreamLocalCloseBeforeConnectionClose`).
 
 ## Sockets
 
