@@ -191,12 +191,12 @@ func (s *edgeSet) lone() quictrace.LoneACKs {
 	return n
 }
 
-// creditSlack and creditRead are how far past window / divisor an update may
-// come, whichever is more: the packets that arrived since the threshold was
-// crossed (2% of Chrome's 3 MiB and Firefox's 3 MiB stream steps), or one
-// 64 KiB buffer the reader drained at once. Of the Chromium recordings'
-// larger steps none is more than those 65,536 bytes over, and three are
-// exactly that.
+// creditSlack is how far past window / divisor an update may come: the
+// packets that arrived since the threshold was crossed (2% of Chrome's 3
+// MiB and Firefox's 3 MiB stream steps). creditRead is how far a stream's
+// may come at least: one 64 KiB buffer the reader drained at once. Of the
+// Chromium recordings' larger steps none is more than those 65,536 bytes
+// over, and three are exactly that.
 const (
 	creditSlack = 0.02
 	creditRead  = 64 << 10
@@ -299,9 +299,9 @@ func (s *edgeSet) credit(q *profile.QUIC, e *collector) profile.QUICCredit {
 	}
 
 	for _, l := range all {
-		bad := badStep("MAX_STREAM_DATA", l.msd, streamWin, out.StreamDivisor)
+		bad := badStep("MAX_STREAM_DATA", l.msd, streamWin, out.StreamDivisor, creditRead)
 		if out.ConnectionDivisor > 0 && bad == "" {
-			bad = badStep("MAX_DATA", l.md, connWin, out.ConnectionDivisor)
+			bad = badStep("MAX_DATA", l.md, connWin, out.ConnectionDivisor, 0)
 		}
 
 		if bad != "" && !s.gap(l.at, "credit") {
@@ -391,10 +391,10 @@ func divisor(steps []float64, window float64) int {
 }
 
 // badStep describes the first limit that did not come window / div (and
-// at most creditSlack or creditRead more) after the last, "" for none.
-func badStep(frame string, limits []float64, window float64, div int) string {
+// at most creditSlack or read more) after the last, "" for none.
+func badStep(frame string, limits []float64, window float64, div int, read float64) string {
 	want := window / float64(div)
-	most := want + max(want*creditSlack, creditRead)
+	most := want + max(want*creditSlack, read)
 	prev := window
 
 	for i, l := range limits {

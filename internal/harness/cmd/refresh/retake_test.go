@@ -35,6 +35,8 @@ func TestQuestioned(t *testing.T) {
 		{"longest label", "(chrome-159-macos.proxy-https-h1-auth sample 2: 1)", []string{"proxy-https-h1-auth"}},
 		{"file name", "chrome-159-macos.proxy-https-h1.proxytrace.json: bad", []string{"proxy-https-h1"}},
 		{"rule bound", `gap rule "chrome-*-macos.h3-page.local-roots: x" matched 7 keys: chrome-159-macos.h3-discovery.local-roots: sample 1`, []string{"h3-discovery.local-roots"}},
+		{"default scenario's file", "/overlay/chrome-159-macos.h2trace.json: sample 2: x", []string{"page"}},
+		{"profile's own file", "/chrome/chrome-159-macos.json: x", nil},
 		{"already retaken", "chrome-159-macos.h3-broken.local-roots: sample 1: x", nil},
 		{"stale pin", `sampleGaps pins "chrome-159-macos.h3-page: sample 1: x", which no longer appears: remove it`, nil},
 		{"another profile", "chrome-158-macos.h3-page: sample 1, xchrome-159-macos.h3-page: y", nil},
@@ -145,7 +147,7 @@ func TestDeriveRetakesQuestionedScenario(t *testing.T) {
 		t.Errorf("the first capture kept is %q (%v), want attempt 1's", first, err)
 	}
 
-	if text := retakenText(p); !strings.Contains(text, "`kinds`") {
+	if text := retakenText(o); !strings.Contains(text, "`kinds`") {
 		t.Errorf("the pull request says %q, want kinds named", text)
 	}
 }
@@ -194,5 +196,28 @@ func TestDeriveReportsFailedRetake(t *testing.T) {
 
 	if !o.capture || o.derived != "" || len(o.failures) != 1 {
 		t.Errorf("capture failed %t, derived %q, failures %+v; want a failed capture", o.capture, o.derived, o.failures)
+	}
+
+	if text := retakenText(o); text != "" {
+		t.Errorf("the pull request says %q of a retake that failed", text)
+	}
+}
+
+// A run that ends between setting captures aside and taking them again is
+// incomplete, so -resume captures them.
+func TestSetAsideLeavesTargetIncomplete(t *testing.T) {
+	r, p, _ := retakeRun(t)
+
+	if err := r.setAside(p, []string{"kinds"}); err != nil {
+		t.Fatal(err)
+	}
+
+	saved, err := loadRun(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := saved.incompletePlans(); len(got) != 1 {
+		t.Errorf("%d incomplete targets saved, want the one set aside", len(got))
 	}
 }

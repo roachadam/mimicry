@@ -243,7 +243,7 @@ func (r *refreshRun) prBody(outcomes []*outcome, needsLook bool, diffs int) stri
 
 	for _, o := range outcomes {
 		b.WriteString(r.scenarioSummary(o))
-		b.WriteString(retakenText(o.p))
+		b.WriteString(retakenText(o))
 	}
 
 	b.WriteString("\n## Profile changes from previous version\n\n")

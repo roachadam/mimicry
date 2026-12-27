@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // deriveFn derives one plan's profile; tests replace it.
@@ -120,6 +121,12 @@ func (p *plan) questioned(output string) []string {
 				}
 			}
 
+			// The default scenario is named by its files alone, except
+			// <name>.json, which is the profile's name too.
+			if label == "" && m[1] != "json" {
+				label, _ = captureLabelOfFile(p.Name, p.Name+"."+m[1])
+			}
+
 			found[label] = true
 		}
 	}
@@ -137,10 +144,17 @@ func (p *plan) questioned(output string) []string {
 
 // setAside moves the staged files of labels to the target's questioned
 // directory, so that the next capture takes only those scenarios, and notes
-// them as retaken.
+// them as retaken. The target is incomplete from the start, so that -resume
+// captures it if the run ends here.
 func (r *refreshRun) setAside(p *plan, labels []string) error {
 	dir := filepath.Join(r.Dir, p.Target, "questioned")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+
+	r.update(func() { p.Finished = time.Time{} })
+
+	if err := r.save(); err != nil {
 		return err
 	}
 
@@ -173,14 +187,14 @@ func (r *refreshRun) setAside(p *plan, labels []string) error {
 	return r.saveRecorded(p, lines)
 }
 
-// retakenText says which of p's scenarios are second captures, "" for none.
-func retakenText(p *plan) string {
-	if len(p.Retaken) == 0 {
+// retakenText says which of o's scenarios are second captures, "" for none.
+func retakenText(o *outcome) string {
+	if len(o.p.Retaken) == 0 || !captureCompleted(o) {
 		return ""
 	}
 
-	labels := make([]string, len(p.Retaken))
-	for i, l := range p.Retaken {
+	labels := make([]string, len(o.p.Retaken))
+	for i, l := range o.p.Retaken {
 		labels[i] = "`" + l + "`"
 	}
 
