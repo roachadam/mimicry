@@ -88,6 +88,16 @@ type Scenario struct {
 	// HTTPS records carry ECH configs (ECHRecord), and the server decrypt
 	// ECH for the configs it holds keys of (ECH).
 	ech bool
+	// quitsBrowser has the capture tool quit the browser once the page is
+	// done, before it records the page's QUIC connections, so their
+	// datagrams include what the browser sends as it exits (QuitsBrowser).
+	quitsBrowser bool
+}
+
+// QuitsBrowser reports a scenario whose page's QUIC connections are
+// recorded after the browser has quit (RecordedQUIC), not at /done.
+func (sc *Scenario) QuitsBrowser() bool {
+	return sc.quitsBrowser
 }
 
 // ResolvesHosts reports a scenario whose hosts the browser looks up in DNS
@@ -357,6 +367,7 @@ var Scenarios = []*Scenario{
 	H3TooEarly,
 	H3ResumeTable,
 	H3StreamsBlocked,
+	H3Quit,
 	Bodiless,
 	HRR,
 	ECH,

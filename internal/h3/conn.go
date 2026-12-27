@@ -401,10 +401,24 @@ func (c *Conn) writeDecoder(b []byte) {
 	_ = c.decoder.Flush()
 }
 
-// Close closes the connection at once with H3_NO_ERROR.
+// Close closes the connection at once, as the profile's browser closes a
+// connection it lets go of (HTTP3.Shutdown); without one, with an
+// application close of H3_NO_ERROR.
 func (c *Conn) Close() error {
-	c.qc.Abort(&quic.ConnectionCloseError{
-		Code: codeNoError,
+	s := c.h3.Shutdown
+	if s == nil {
+		c.qc.Abort(&quic.ConnectionCloseError{
+			Code: codeNoError,
+		})
+
+		return nil
+	}
+
+	c.qc.Abort(&quic.ClientClose{
+		Transport: s.Transport,
+		Code:      codeNoError,
+		Reason:    s.Reason,
+		Ack:       s.Ack,
 	})
 
 	return nil

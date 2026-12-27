@@ -55,6 +55,11 @@ type HTTP3 struct {
 	// open (Safari); otherwise it stays open until the server closes it or
 	// it idles out.
 	CloseOnGoAway bool `json:"closeOnGoaway,omitempty"`
+	// Shutdown is the CONNECTION_CLOSE that ends a connection the client
+	// lets go of while it is open (CloseIdleConnections; the browser at
+	// exit, h3-quit). Nil: not measured, an application close of
+	// H3_NO_ERROR.
+	Shutdown *H3Shutdown `json:"shutdown,omitempty"`
 	// MaxDataFrame caps a request body's DATA frames and FirstDataFrame
 	// the first one. Zero sends the body in one DATA frame.
 	MaxDataFrame   int `json:"maxDataFrame,omitempty"`
@@ -98,6 +103,18 @@ const (
 	H3SettingMaxFieldSectionSize   = 0x06
 	H3SettingQPACKBlockedStreams   = 0x07
 )
+
+// H3Shutdown is the CONNECTION_CLOSE of HTTP3.Shutdown.
+type H3Shutdown struct {
+	// Transport sends a transport close (0x1c) of NO_ERROR with Reason
+	// (Chrome: quiche's QUIC_CONNECTION_CANCELLED as "70:net error");
+	// otherwise an application close (0x1d) of H3_NO_ERROR.
+	Transport bool   `json:"transport,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+	// Ack puts an ACK of every packet received before the close, in its
+	// packet, even when each was acknowledged already.
+	Ack bool `json:"ack,omitempty"`
+}
 
 // H3Grease is the shape of a reserved setting or frame: identifier
 // 0x1f * N + 0x21 (RFC 9114, 7.2.4.1 and 7.2.8), N uniform below 2^IDBits;

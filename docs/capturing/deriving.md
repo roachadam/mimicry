@@ -131,6 +131,13 @@ From `h3-resume-table` alone (`server.H3ResumeTableCaptures`), h3gen derives `ht
   - not set again: `remembered` (Firefox).
 - Without the capture it stays unset.
 
+#### From h3-quit
+
+From `h3-quit` alone (`server.H3QuitCaptures`), h3gen derives `http3.shutdown`.
+
+- Every HTTP/3 connection open when the browser quit must have closed itself, all with the same CONNECTION_CLOSE and all with or all without an ACK in its packet.
+- Without the capture it stays unset: an application close of H3_NO_ERROR, no ACK.
+
 ### kindsgen
 
 kindsgen's captures, and what each gives the profile:

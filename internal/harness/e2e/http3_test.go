@@ -203,6 +203,8 @@ func h3Steps(sc *server.Scenario) []server.H3Step {
 		return server.BodilessSteps()
 	case server.ClientHints:
 		return server.ClientHintsSteps()
+	case server.H3Quit:
+		return server.H3QuitSteps()
 	}
 
 	return server.H3DiscoverySteps()
@@ -334,7 +336,14 @@ func runH3PageWith(t *testing.T, p *profile.Spec, sc *server.Scenario, browser *
 	// Its connections' ACK delays are held net of the process's stalls.
 	stalls.watch()
 
-	s := startPageWith(t, p, sc, config)
+	return driveH3Page(t, startPageWith(t, p, sc, config), sc, browser)
+}
+
+// driveH3Page loads sc's page on s as the browser did (runH3Page) and
+// returns the server's capture of it.
+func driveH3Page(t *testing.T, s *pageSession, sc *server.Scenario, browser *capture.Page) *capture.Page {
+	t.Helper()
+
 	s.planEvery()
 
 	steps := h3Steps(sc)

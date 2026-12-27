@@ -622,6 +622,18 @@ func adblockEnginesLoaded(dir string) bool {
 // seconds, and removes its profile. For Safari it closes the capture tab; on
 // an iPhone it ends the WebDriver session, if any.
 func (s *Session) Close() error {
+	return s.end(time.Second, false)
+}
+
+// Quit is Close for a browser asked to exit as a user quits it: only its
+// main process is signalled, so its helpers (Chromium's network service)
+// shut down as it tells them and send what they send to servers, and it
+// has up to grace to exit before it is killed.
+func (s *Session) Quit(grace time.Duration) error {
+	return s.end(grace, true)
+}
+
+func (s *Session) end(grace time.Duration, mainOnly bool) error {
 	var clickErr error
 	if s.clicker != nil {
 		clickErr = s.clicker.Close()
@@ -631,12 +643,12 @@ func (s *Session) Close() error {
 		_ = s.devtools.Close()
 	}
 
-	return errors.Join(clickErr, s.quit())
+	return errors.Join(clickErr, s.quit(grace, mainOnly))
 }
 
 // quit closes Safari's capture tab, ends a device's WebDriver session, or
 // stops the browser and removes its profile.
-func (s *Session) quit() error {
+func (s *Session) quit(grace time.Duration, mainOnly bool) error {
 	if s.device {
 		if s.remote != nil {
 			return s.remote.Close()
@@ -655,14 +667,18 @@ func (s *Session) quit() error {
 		return nil
 	}
 
-	s.stop(false)
+	if mainOnly {
+		s.stopMain()
+	} else {
+		s.stop(false)
+	}
 
 	// The profile is thrown away, so nothing is lost by insisting: Chrome,
 	// Edge and Brave on Linux did not exit within five seconds, on every
 	// launch.
 	select {
 	case <-s.done:
-	case <-time.After(time.Second):
+	case <-time.After(grace):
 		s.stop(true)
 		<-s.done
 	}

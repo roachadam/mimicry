@@ -554,6 +554,10 @@ func (c *checker) checkHTTP3(p *Spec) {
 		}
 	}
 
+	if s := h.Shutdown; s != nil && !s.Transport && s.Reason != "" {
+		c.add(path+".shutdown.reason", "applies only with transport")
+	}
+
 	if g := h.GreaseFrame; g != nil {
 		c.checkH3Grease(path+".greaseFrame", g)
 
