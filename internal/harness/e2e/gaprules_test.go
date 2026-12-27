@@ -99,7 +99,7 @@ func h3FamilyRules() []gaprule.Rule {
 
 	// Firefox's layout-driven priority for the h3-discovery page's second
 	// image, where the samples agree.
-	for _, platform := range []string{"macos", "linux"} {
+	for _, platform := range desktopPlatforms {
 		out = append(out,
 			gaprule.Rule{
 				Profile: "firefox-*-" + platform,
@@ -120,6 +120,16 @@ func h3FamilyRules() []gaprule.Rule {
 				Max:     1,
 			},
 		)
+	}
+
+	// Brave on Windows' for the same image, where the samples agree.
+	for _, what := range []string{"header list", "field lines", "PRIORITY_UPDATE"} {
+		out = append(out, gaprule.Rule{
+			Profile: "brave-*-windows",
+			Pattern: "brave-*-windows/h3-discovery HTTP/3 /h3/markup-image2.so " + what,
+			Why:     "Brave gave the second page's only image u=1, i (its kind's u=2, i): Chromium's boost of an image in the viewport at layout, pinned in kindsgen's h3PriorityGaps too",
+			Max:     1,
+		})
 	}
 
 	// Brave in the Linux capture container sent the h3-discovery page's

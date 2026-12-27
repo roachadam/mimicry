@@ -189,6 +189,11 @@ func compareHintRequests(t *testing.T, p *profile.Spec, got *capture.Page, want 
 		}):
 			t.Logf("known gap: %s at u=4, its kind's u=5: a layout-driven image priority, as markup-image2.so's (h3GapRules)", key)
 
+		case key == "/h3/next.width-img #1" && braveOnWindows(p.Name) && slices.ContainsFunc(forms, func(f string) bool {
+			return strings.ReplaceAll(f, braveBoosted, braveUnboosted) == g.lines
+		}):
+			t.Logf("known gap: %s at u=1, its kind's u=2: Chromium's boost of an image in the viewport at layout", key)
+
 		case skip("header list " + key):
 			// The one header list gap is Width (noWidth): the rest must
 			// still be the browser's.
@@ -202,6 +207,19 @@ func compareHintRequests(t *testing.T, p *profile.Spec, got *capture.Page, want 
 			t.Errorf("%s: header lines differ from every sample's; against the first that sent it: %s", key, firstDifference(g.lines, forms[0]))
 		}
 	}
+}
+
+// Brave on Windows gave next.width-img u=1, i, an image in the viewport's
+// priority, or u=2, i in 2 and 1, 1 and 2, 0 and 3, and 3 and 0 of 3 samples
+// (157, 158 and 159 twice): whether layout came before the request. Every
+// other Chromium capture has u=2, i, as mimicry.
+const (
+	braveBoosted   = "priority: u=1, i"
+	braveUnboosted = "priority: u=2, i"
+)
+
+func braveOnWindows(profile string) bool {
+	return strings.HasPrefix(profile, "brave-") && strings.HasSuffix(profile, "-windows")
 }
 
 // withoutWidth is a hintSent's lines without Width and Sec-CH-Width,
