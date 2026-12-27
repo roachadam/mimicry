@@ -60,6 +60,15 @@ func (r *refreshRun) captureTargets(ctx context.Context, plans []*plan) error {
 		return err
 	}
 
+	for _, p := range plans {
+		p.prepared = true
+	}
+
+	return r.captureAttempts(ctx, plans)
+}
+
+// captureAttempts is captureTargets on prepared machines.
+func (r *refreshRun) captureAttempts(ctx context.Context, plans []*plan) error {
 	pending := plans
 
 	for attempt := 0; ; attempt++ {

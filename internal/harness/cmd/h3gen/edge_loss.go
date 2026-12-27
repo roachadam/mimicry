@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -145,7 +146,14 @@ func (s *edgeSet) loss(q *profile.QUIC, e *collector) profile.QUICLoss {
 		out.Resumed = giveUp(q, resumed, "loss.resumed", s, e)
 
 	default:
-		edgeErr(e, s.set.name, "%d of %d unanswered attempts abandoned once a request went on TCP, the others not", abandoned, len(all))
+		// At the fewer ones, whose captures are the odd ones.
+		few := 2*abandoned <= len(all)
+
+		for _, u := range all {
+			if u.abandoned() == few {
+				edgeErr(e, u.at(), "abandoned %t once a request went on TCP, unlike most of the %d unanswered attempts", few, len(all))
+			}
+		}
 	}
 
 	out.PathDegrading = s.pathDegrading(q, e)
@@ -202,22 +210,34 @@ func (s *edgeSet) probes(out *profile.QUICLoss, fresh, resumed []unanswered, e *
 		return pinnedHere
 	})
 
-	first := math.Inf(1)
+	// The rule is the middle attempt's by its first probe, so one odd
+	// attempt is refused, not the others by it.
+	type firstProbe struct {
+		a  *attempt
+		ms float64
+	}
+
+	var probed []firstProbe
+
 	for _, u := range fresh {
 		if p := u.a.probes(); len(p) > 0 {
-			first = min(first, u.a.millis(p[0][0].Micros)-float64(u.a.start))
+			probed = append(probed, firstProbe{a: u.a, ms: u.a.millis(p[0][0].Micros) - float64(u.a.start)})
 		}
 	}
 
-	if math.IsInf(first, 1) {
+	if len(probed) == 0 {
 		edgeErr(e, s.set.name, "no fresh attempt sent a probe")
 
 		return
 	}
 
-	out.InitialPTOMillis = roundTo(first, 100)
-	out.Probe = probeKind(fresh[0].a)
-	out.SkipPacketNumber = skips(fresh[0].a)
+	slices.SortStableFunc(probed, func(x, y firstProbe) int { return cmp.Compare(x.ms, y.ms) })
+
+	middle := probed[len(probed)/2]
+
+	out.InitialPTOMillis = roundTo(middle.ms, 100)
+	out.Probe = probeKind(middle.a)
+	out.SkipPacketNumber = skips(middle.a)
 
 	for _, u := range fresh {
 		if bad := probeDiffs(out, u); bad != "" {

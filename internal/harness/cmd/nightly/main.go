@@ -112,7 +112,7 @@ func loadConfig(path string) (*config, error) {
 func run() error {
 	path := flag.String("config", "", "the machine's configuration (docs/refreshing-profiles.md)")
 	dryRun := flag.Bool("dry-run", false, "say what a run would capture, then stop")
-	timeout := flag.Duration("timeout", 3*time.Hour, "stop the refresh after this long")
+	timeout := flag.Duration("timeout", 5*time.Hour, "stop the refresh after this long")
 
 	flag.Parse()
 

@@ -31,6 +31,13 @@ const (
 // flights: datagrams less than this apart were sent together.
 const flightGapMicros = 2000
 
+// firstFlightMicros is how long the first flight of an unanswered attempt
+// with no session lasts: it has no RTT to go by, so its first probe is
+// hundreds of milliseconds away, and Windows has left its Initials over 2 ms
+// apart (Edge 157 and 159). A resumed attempt's cached RTT can bring a probe
+// 3 ms in.
+const firstFlightMicros = 25_000
+
 // edgePage is one sample of an edge capture.
 type edgePage struct {
 	// at names it: "<name>.<scenario>[.local-roots]: sample N".
@@ -252,7 +259,9 @@ func newAttempt(i int, c *quictrace.Conn) *attempt {
 	var last int64 = math.MinInt64
 	for di := range c.Datagrams {
 		d := &c.Datagrams[di]
-		if len(a.flights) == 0 || d.Micros-last >= flightGapMicros {
+		first := len(a.flights) == 1 && !a.answered && !a.vn && !a.resumed && d.Micros-c.Datagrams[0].Micros < firstFlightMicros
+
+		if len(a.flights) == 0 || d.Micros-last >= flightGapMicros && !first {
 			a.flights = append(a.flights, nil)
 		}
 

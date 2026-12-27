@@ -191,10 +191,16 @@ func (s *edgeSet) lone() quictrace.LoneACKs {
 	return n
 }
 
-// creditSlack is how far past window / divisor an update may come: the
-// packets that arrived since the threshold was crossed (2% of Chrome's 3
-// MiB and Firefox's 3 MiB stream steps at most).
-const creditSlack = 0.02
+// creditSlack and creditRead are how far past window / divisor an update may
+// come, whichever is more: the packets that arrived since the threshold was
+// crossed (2% of Chrome's 3 MiB and Firefox's 3 MiB stream steps), or one
+// 64 KiB buffer the reader drained at once. Of the Chromium recordings'
+// larger steps none is more than those 65,536 bytes over, and three are
+// exactly that.
+const (
+	creditSlack = 0.02
+	creditRead  = 64 << 10
+)
 
 // packetOverhead estimates the non-stream bytes of a server 1-RTT packet.
 // The recorder can't decrypt server 1-RTT payloads, so received bytes are
@@ -385,14 +391,15 @@ func divisor(steps []float64, window float64) int {
 }
 
 // badStep describes the first limit that did not come window / div (and
-// at most creditSlack more) after the last, "" for none.
+// at most creditSlack or creditRead more) after the last, "" for none.
 func badStep(frame string, limits []float64, window float64, div int) string {
 	want := window / float64(div)
+	most := want + max(want*creditSlack, creditRead)
 	prev := window
 
 	for i, l := range limits {
-		if step := l - prev; step < want || step > want*(1+creditSlack) {
-			return fmt.Sprintf("%s %d raised the limit by %.0f, want %.0f (%.0f%% more at most)", frame, i+1, step, want, creditSlack*100)
+		if step := l - prev; step < want || step > most {
+			return fmt.Sprintf("%s %d raised the limit by %.0f, want %.0f to %.0f", frame, i+1, step, want, most)
 		}
 
 		prev = l

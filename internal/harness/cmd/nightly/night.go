@@ -333,7 +333,7 @@ func newerVersion(a, b string) (bool, error) {
 // refreshArgs runs cmd/refresh for targets, each at its release's major,
 // Safari as installed.
 func (n *night) refreshArgs(targets []target) []string {
-	args := []string{"-pr", "-yes", "-mode", "quick", "-staging", filepath.Join(n.State, "runs")}
+	args := []string{"-pr", "-yes", "-mode", "full", "-staging", filepath.Join(n.State, "runs")}
 
 	list := make([]string, len(targets))
 	for i, t := range targets {

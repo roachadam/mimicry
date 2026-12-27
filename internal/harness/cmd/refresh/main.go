@@ -679,33 +679,11 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 
 	// Derive: generators write only into each target's own staging
 	// directory, so every target derives at once. A target whose capture
-	// failed has no complete capture set to derive from.
-	var wg sync.WaitGroup
-	for _, o := range outcomes {
-		if o.capture {
-			continue
-		}
-
-		wg.Go(func() {
-			d, err := r.derive(ctx, o.p, o.rep)
-			if err != nil {
-				if refusal, ok := errors.AsType[*generatorRefusalError](err); ok {
-					o.failGenerator(refusal.generator, err)
-				} else {
-					o.fail(failOther, err)
-				}
-
-				log.Printf("%s: %v", o.p.Target, err)
-
-				return
-			}
-
-			o.derived = d
-			o.rep.derived = d
-		})
+	// failed has no complete capture set to derive from. A scenario a
+	// generator refuses a sample of is captured once more.
+	if err := r.deriveAll(ctx, outcomes); err != nil {
+		return err
 	}
-
-	wg.Wait()
 
 	if !cfg.deriveOnly {
 		// Install: copy each target's profile and captures atomically, then
