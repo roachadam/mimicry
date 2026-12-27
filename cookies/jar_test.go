@@ -170,6 +170,9 @@ func TestParseEdges(t *testing.T) {
 			{"a=1; Max-Age=-1", true},
 			{"a=1; Max-Age=0", true},
 			{"a=1; Max-Age=-99999999999999999999", true},
+			// The last Max-Age decides, even an invalid one.
+			{"a=1; Max-Age=-1; Max-Age=x", false},
+			{"a=1; Max-Age=x; Max-Age=-1", true},
 		} {
 			got := setOne(newJar(t, Config{}), nav(t, "https://example.com/"), tt.line)
 			if got.Deleted != tt.deleted {

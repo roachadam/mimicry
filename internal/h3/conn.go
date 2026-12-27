@@ -1592,7 +1592,7 @@ func response(fields []qpack.Field) (*http.Response, error) {
 			}
 
 			code, err := strconv.Atoi(f.Value)
-			if err != nil || len(f.Value) != 3 || code < 100 {
+			if err != nil || len(f.Value) != 3 || code < 100 || code > 599 {
 				return nil, fmt.Errorf("h3: malformed :status %q", f.Value)
 			}
 
@@ -1633,6 +1633,9 @@ type body struct {
 	r      *requestStream
 	ctx    context.Context
 	remain uint64
+	// trailers is set once the trailing HEADERS frame is read: no DATA or
+	// HEADERS may follow it (RFC 9114, 4.1).
+	trailers bool
 	// mu guards err: a decoded body's drain (the root package) may close
 	// the body while a Read is blocked.
 	mu  sync.Mutex
@@ -1665,11 +1668,24 @@ func (b *body) Read(p []byte) (int, error) {
 			return 0, err
 		}
 
+		if b.trailers && (typ == frameData || typ == frameHeaders) {
+			err := &connError{
+				code: codeFrameUnexpected,
+				msg:  fmt.Sprintf("frame type %d after the trailers", typ),
+			}
+			b.r.c.fail(err)
+			b.end(err)
+
+			return 0, err
+		}
+
 		switch typ {
 		case frameData:
 			b.remain = length
 		case frameHeaders:
 			// Trailers: decoded (the table may change), then the end.
+			b.trailers = true
+
 			block, err := readPayload(b.r.s, length, b.r.c.maxSection)
 			if err == nil {
 				_, err = b.r.c.decode(b.ctx, uint64(b.r.s.ID()), block)

@@ -24,7 +24,7 @@ import (
 // (about 10 KB each), as h3 never closed its read side (bench 2026-10-27:
 // peak heap in GBs under load).
 func TestFinishedRequestsAreReleased(t *testing.T) {
-	c := rawH3(t)
+	c := rawH3(t, okResponse)
 
 	heap := func() uint64 {
 		var m runtime.MemStats
@@ -60,7 +60,7 @@ func TestFinishedRequestsAreReleased(t *testing.T) {
 // request path (QPACK literals, response headers, control messages) cannot
 // creep back unnoticed.
 func TestRequestsReuseStreamBuffers(t *testing.T) {
-	c := rawH3(t)
+	c := rawH3(t, okResponse)
 
 	mem := func() runtime.MemStats {
 		var m runtime.MemStats
@@ -136,9 +136,13 @@ func get(t *testing.T, c *Conn, n int) {
 	}
 }
 
+// okResponse is a request stream's answer: HEADERS with QPACK prefix 0 0
+// and static index 25 (:status 200), then DATA "ok".
+var okResponse = []byte{0x01, 0x03, 0x00, 0x00, 0xd9, 0x00, 0x02, 'o', 'k'}
+
 // rawH3 dials an HTTP/3 connection, as Chrome, to an in-process server
-// answering every request 200 with a short body.
-func rawH3(t *testing.T) *Conn {
+// answering every request with response, the frames of a request stream.
+func rawH3(t *testing.T, response []byte) *Conn {
 	t.Helper()
 
 	cert, roots := testutil.Certificate(t, "localhost")
@@ -178,7 +182,7 @@ func rawH3(t *testing.T) *Conn {
 				return
 			}
 
-			go serveRaw(sc)
+			go serveRaw(sc, response)
 		}
 	}()
 
@@ -228,8 +232,8 @@ func rawH3(t *testing.T) *Conn {
 }
 
 // serveRaw sends an empty SETTINGS (no QPACK dynamic table), drains the
-// client's uni streams and answers each request with :status 200 and "ok".
-func serveRaw(sc *quic.Conn) {
+// client's uni streams and answers each request with response.
+func serveRaw(sc *quic.Conn, response []byte) {
 	ctx := context.Background()
 
 	control, err := sc.NewSendOnlyStream(ctx)
@@ -252,9 +256,7 @@ func serveRaw(sc *quic.Conn) {
 				return
 			}
 
-			// HEADERS: QPACK prefix 0 0, static index 25 (:status 200);
-			// DATA "ok".
-			_, _ = s.Write([]byte{0x01, 0x03, 0x00, 0x00, 0xd9, 0x00, 0x02, 'o', 'k'})
+			_, _ = s.Write(response)
 			_ = s.Close()
 		}()
 	}

@@ -78,7 +78,9 @@ func parse(line string, rules *profile.Cookies, now time.Time) (*parsed, error) 
 		return nil, errors.New("name and value longer than 4096 bytes")
 	}
 
-	var maxAge *time.Time
+	// The last Max-Age decides, as Chromium keeps an attribute's last value
+	// and only then parses it: an invalid last one means none.
+	var maxAge string
 	for attr := range strings.SplitSeq(attrs, ";") {
 		key, val, _ := strings.Cut(attr, "=")
 
@@ -95,9 +97,7 @@ func parse(line string, rules *profile.Cookies, now time.Time) (*parsed, error) 
 			}
 
 		case "max-age":
-			if t, ok := parseMaxAge(val, now); ok {
-				maxAge = &t
-			}
+			maxAge = val
 
 		case "domain":
 			// The last Domain wins; an empty one makes the cookie host-only.
@@ -142,8 +142,8 @@ func parse(line string, rules *profile.Cookies, now time.Time) (*parsed, error) 
 		}
 	}
 
-	if maxAge != nil {
-		p.expires = *maxAge // Max-Age wins over Expires
+	if t, ok := parseMaxAge(maxAge, now); ok {
+		p.expires = t // Max-Age wins over Expires
 	}
 
 	if limit := now.Add(maxExpiry); p.expires.After(limit) {
