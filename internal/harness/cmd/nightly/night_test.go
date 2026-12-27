@@ -23,6 +23,7 @@ type fakes struct {
 	afterPRs  []string
 	refreshed []string
 	issue     []string
+	reports   []string
 }
 
 func (f *fakes) command(_ context.Context, name string, args ...string) (string, error) {
@@ -48,6 +49,11 @@ func (f *fakes) command(_ context.Context, name string, args ...string) (string,
 		return "", nil
 	case strings.HasPrefix(line, "pr list"):
 		return strings.Join(f.prs, "\n"), nil
+	case strings.HasPrefix(line, "api repos/owner/name/dispatches"):
+		f.reports = append(f.reports, line)
+
+		return "", nil
+
 	case strings.HasPrefix(line, "issue list"):
 		return f.issues, nil
 	case strings.HasPrefix(line, "issue "):
@@ -79,6 +85,7 @@ func newNight(t *testing.T, f *fakes, safari string) *night {
 
 	return &night{
 		config: &config{
+			Repo:    "owner/name",
 			State:   t.TempDir(),
 			Mini:    "mac.example",
 			Windows: "windows.example",
@@ -142,6 +149,42 @@ func TestNightLeavesOpenPullRequestsAlone(t *testing.T) {
 	}
 }
 
+// wantReport checks that the last run ended with one report saying want.
+func wantReport(t *testing.T, f *fakes, want ...string) {
+	t.Helper()
+
+	if len(f.reports) != 1 {
+		t.Fatalf("reports %q; want one", f.reports)
+	}
+
+	for _, w := range want {
+		if !strings.Contains(f.reports[0], w) {
+			t.Errorf("report %q; want %s", f.reports[0], w)
+		}
+	}
+
+	f.reports = nil
+}
+
+// A night that cannot even learn what is due still reports, as failed; a
+// dry run does not.
+func TestNightReportsItsFailure(t *testing.T) {
+	f := &fakes{watch: "not JSON"}
+	n := newNight(t, f, "")
+
+	if err := n.run(t.Context()); err == nil {
+		t.Error("the night succeeded")
+	}
+
+	wantReport(t, f, "[refreshed]=0", "[problems]=0", "[failed]=true")
+
+	n.dryRun, f.watch = true, `{"behind": []}`
+
+	if err := n.run(t.Context()); err != nil || f.reports != nil {
+		t.Errorf("dry run: %v, reports %q; want neither", err, f.reports)
+	}
+}
+
 // A machine that is off is left out and reported without naming it; the
 // others are refreshed.
 func TestNightMachineDown(t *testing.T) {
@@ -158,6 +201,8 @@ func TestNightMachineDown(t *testing.T) {
 	if got := argAfter(f.refreshed, "-browser"); got != "chrome" {
 		t.Errorf("refreshed %q; want chrome", got)
 	}
+
+	wantReport(t, f, "[refreshed]=1", "[problems]=2", "[failed]=false")
 
 	if len(f.issue) != 1 || !strings.HasPrefix(f.issue[0], "issue create") ||
 		!strings.Contains(f.issue[0], "chrome-160-windows") || !strings.Contains(f.issue[0], "firefox-163-linux") ||

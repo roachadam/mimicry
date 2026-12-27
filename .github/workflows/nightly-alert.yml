@@ -1,0 +1,76 @@
+# The nightly refresh (internal/harness/cmd/nightly, on a machine of the
+# owner's) reports each run's end here as a repository_dispatch event, which
+# only someone, or its GitHub App, with write access can send. A run that
+# opened a pull request, failed or left something for a person is posted to
+# Discord. Each day, and only here, since a machine that is off cannot say
+# so, a missing report is posted too.
+name: Nightly alert
+
+on:
+  repository_dispatch:
+    types: [nightly-refresh]
+  schedule:
+    # 08:41 in the owner's winter, well after a run's last possible end.
+    - cron: '41 14 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    name: report
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: post what the run found
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          EVENT: ${{ github.event_name }}
+          REFRESHED: ${{ github.event.client_payload.refreshed }}
+          PROBLEMS: ${{ github.event.client_payload.problems }}
+          FAILED: ${{ github.event.client_payload.failed }}
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          # Numbers and a boolean, whatever was sent.
+          [[ "$REFRESHED" =~ ^[0-9]{1,3}$ ]] || REFRESHED=0
+          [[ "$PROBLEMS" =~ ^[0-9]{1,3}$ ]] || PROBLEMS=0
+          text=
+          if [ "$EVENT" = workflow_dispatch ]; then
+            text="Test of the nightly refresh's alerts."
+          fi
+          if [ "$REFRESHED" -gt 0 ]; then
+            text+="Nightly refresh: $REFRESHED profile(s) in a pull request to review. $REPOSITORY/pulls"$'\n'
+          fi
+          if [ "$PROBLEMS" -gt 0 ]; then
+            text+="Nightly refresh: $PROBLEMS profile(s) need a hand. $REPOSITORY/issues"$'\n'
+          elif [ "$FAILED" = true ]; then
+            text+="Nightly refresh: the run failed; its log is on the machine that ran it."$'\n'
+          fi
+          if [ -z "$text" ]; then
+            echo "nothing to post"
+            exit 0
+          fi
+          jq -n --arg text "$text" '{content: $text, allowed_mentions: {parse: []}}' |
+            curl --silent --show-error --fail --retry 3 -H 'Content-Type: application/json' --data @- "$WEBHOOK"
+
+  watchdog:
+    name: watchdog
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: post a missing report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly-alert.yml --event repository_dispatch --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+          if [ -n "$last" ] && [ $(($(date +%s) - $(date -d "$last" +%s))) -lt $((20 * 3600)) ]; then
+            echo "last report: $last"
+            exit 0
+          fi
+          jq -n --arg text "Nightly refresh: no report since ${last:-ever}. Is the machine that runs it on and online?" '{content: $text, allowed_mentions: {parse: []}}' |
+            curl --silent --show-error --fail --retry 3 -H 'Content-Type: application/json' --data @- "$WEBHOOK"
