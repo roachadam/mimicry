@@ -1796,3 +1796,82 @@ func TestStreamResetAfterAllDataReceived(t *testing.T) {
 		}
 	})
 }
+
+// mimicry: a locally closed or reset stream reports its local error after
+// the connection closes, blocked or not (quic-go#6383).
+func TestStreamLocalCloseBeforeConnectionClose(t *testing.T) {
+	closedRead := errors.New("read from closed stream")
+
+	t.Run("CloseRead then connection close", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tc, s := newTestConnAndRemoteStream(t, serverSide, bidiStream, permissiveTransportParameters)
+			s.CloseRead()
+			tc.wantFrame("CloseRead sends STOP_SENDING",
+				packetType1RTT, debugFrameStopSending{id: s.id})
+			tc.writeFrames(packetType1RTT, debugFrameConnectionCloseApplication{code: 42})
+			if _, err := s.Read(make([]byte, 1)); err == nil || err.Error() != closedRead.Error() {
+				t.Errorf("Read after CloseRead and connection close = %v, want %v", err, closedRead)
+			}
+		})
+	})
+
+	t.Run("Reset then connection close", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tc, s := newTestConnAndLocalStream(t, serverSide, bidiStream, permissiveTransportParameters)
+			s.Reset(42)
+			tc.wantFrame("Reset sends RESET_STREAM",
+				packetType1RTT, debugFrameResetStream{id: s.id, code: 42})
+			tc.writeFrames(packetType1RTT, debugFrameConnectionCloseApplication{code: 7})
+			if _, err := s.Write([]byte{0}); !errors.Is(err, StreamError(42)) {
+				t.Errorf("Write after Reset and connection close = %v, want %v", err, StreamError(42))
+			}
+		})
+	})
+}
+
+func TestStreamLocalCloseUnblocksBeforeConnectionClose(t *testing.T) {
+	closedRead := errors.New("read from closed stream")
+
+	t.Run("blocked Read", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tc, s := newTestConnAndRemoteStream(t, serverSide, bidiStream, permissiveTransportParameters)
+			tc.ignoreFrame(frameTypeStopSending)
+			r := runAsync(tc, func(ctx context.Context) (int, error) {
+				s.SetReadContext(ctx)
+				return s.Read(make([]byte, 1))
+			})
+			if _, err := r.result(); err != errNotDone {
+				t.Fatalf("Read finished early: %v", err)
+			}
+			s.CloseRead()
+			// Close the connection before the woken reader runs.
+			tc.conn.abortImmediately(time.Now(), &ConnectionCloseError{Code: 42})
+			if n, err := r.result(); n != 0 || err == nil || err.Error() != closedRead.Error() {
+				t.Errorf("blocked Read after CloseRead and connection close = %v, %v; want 0, %v", n, err, closedRead)
+			}
+		})
+	})
+
+	t.Run("blocked Write", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tc, s := newTestConnAndLocalStream(t, serverSide, bidiStream, permissiveTransportParameters,
+				func(c *Config) {
+					c.MaxStreamWriteBufferSize = 4
+				})
+			tc.ignoreFrame(frameTypeResetStream)
+			tc.ignoreFrame(frameTypeStreamDataBlocked)
+			w := runAsync(tc, func(ctx context.Context) (int, error) {
+				s.SetWriteContext(ctx)
+				return s.Write(make([]byte, 8))
+			})
+			tc.wantFrame("stream writes data until write buffer fills",
+				packetType1RTT, debugFrameStream{id: s.id, off: 0, data: make([]byte, 4)})
+			s.Reset(42)
+			// Close the connection before the woken writer runs.
+			tc.conn.abortImmediately(time.Now(), &ConnectionCloseError{Code: 7})
+			if n, err := w.result(); n != 4 || !errors.Is(err, StreamError(42)) {
+				t.Errorf("blocked Write after Reset and connection close = %v, %v; want 4, %v", n, err, StreamError(42))
+			}
+		})
+	})
+}
