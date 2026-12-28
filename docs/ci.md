@@ -25,6 +25,7 @@ How the checks on pull requests, main and releases are run, and how to reproduce
 
 - **Why only the newest on macOS and Windows:** the version floor is a language and API question, the same on every OS; the platform code (the core binary, its pipes) does not vary by Python or Node version. Fewer macOS jobs also means fewer runs lost to GitHub's macOS arm64 runner capacity.
 - **macOS on its own:** the macOS SDK jobs run nightly and by hand in `.github/workflows/macos.yml`, and in release gates, not on pull requests or pushes. GitHub's macOS arm64 runners often never pick a job up: it is cancelled after 15 minutes with no step run, which failed `ci-ok` on main with no test run. A cancelled `macOS` run means no runner came; a failed one, a test failed. The SDK's macOS path is the POSIX one Linux tests.
+- **Upstream's QUIC code:** `.github/workflows/upstream-watch.yml` opens an issue, weekly, listing the changes to x/net's QUIC code that [`internal/quic`](../internal/quic/UPSTREAM.md) has not been reviewed against.
 - **Releases:** pushing a `v*` tag runs `.github/workflows/release.yml` ([Releasing](releasing.md)).
   - It runs `:test-full`, builds and attests the SDKs' wheels and npm packages, and opens a draft GitHub Release.
   - It waits for the maintainer to approve publishing them.

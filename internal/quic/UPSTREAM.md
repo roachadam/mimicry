@@ -6,6 +6,9 @@
 - Module: `golang.org/x/net` v0.61.0
 - Commit: `c1d31df183e51b1075a2fd670d6f6f4efb871773` (`c1d31df`)
 - Copied: 2026-10-25
+- Reviewed up to: `75aa760ea88cde3a7255aa9e4c0f4b7bb8b5ea2e` (after v0.65.0), 2026-12-28.
+  `.github/workflows/upstream-watch.yml` reads this line and opens an issue
+  when upstream's code changes after it.
 - License: x/net's BSD licence and patent grant, kept as `LICENSE` and
   `PATENTS` here.
 
@@ -38,7 +41,15 @@ marker in upstream's files.
 3. `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 fmt ./internal/quic/...`
    (the version pinned in `.moon/tasks/go.yml`), then
    `go test -race ./internal/quic/...`.
-4. Update the commit, date and local changes in this file.
+4. Update the reviewed commit, date and local changes in this file.
+
+## Reviewed
+
+| Upstream | Change | Here |
+|---|---|---|
+| `fd4c9ad` (v0.64.0) | Retire read-closed streams on FIN | Taken: change 34 |
+| `7e56200` (v0.62.0) | Per-path connection IDs, `active_connection_id_limit` 4 | Not taken: a client moves its connection its own way (`client_path.go`) and sends its profile's limit |
+| `c898d49` (v0.65.0) | Skip udp6 tests on wasm32 | Not needed |
 
 ## Local changes
 
@@ -734,6 +745,17 @@ each pass's range).
     (quic-go#6383). A write side ended with a FIN still reports the
     connection's error, as upstream. Test: `stream_test.go`
     (`TestStreamLocalCloseBeforeConnectionClose`).
+34. **Data after a read side is closed** (`stream.go`'s `handleData` and
+    `inUnlockNoQueue`). Upstream's `fd4c9ad`: STREAM frames that arrive
+    after `CloseRead` or `StopSending` were dropped uncounted, so a response
+    cancelled with its last bytes on the way never returned its connection
+    credit, and its stream was never forgotten. They are now counted,
+    credited and discarded, and a FIN ends the stream. Different from
+    upstream's: once the connection is closing they are still ignored, since
+    a local close leaves buffered data readable (change 20), and a pending
+    MAX_STREAM_DATA is not dropped by `StopSending`. Tests:
+    `client_flow_test.go`, and upstream's in `conn_flow_test.go` and
+    `stream_limits_test.go`.
 
 ## Sockets
 
