@@ -57,26 +57,26 @@ Linux (glibc and musl), macOS 13+ and Windows, x64 and arm64. Each version is pu
 
 | Platform | Browser | Newest | Pinned versions |
 |---|---|---|---|
-| macOS | Chrome | `profiles.ChromeMacOS()` | `Chrome157MacOS()`, `Chrome156MacOS()`, `Chrome155MacOS()` |
-| | Firefox | `profiles.FirefoxMacOS()` | `Firefox159MacOS()`, `Firefox158MacOS()` |
+| macOS | Chrome | `profiles.ChromeMacOS()` | `Chrome159MacOS()`, `Chrome158MacOS()`, `Chrome157MacOS()`, `Chrome156MacOS()`, `Chrome155MacOS()` |
+| | Firefox | `profiles.FirefoxMacOS()` | `Firefox162MacOS()`, `Firefox161MacOS()`, `Firefox160MacOS()`, `Firefox159MacOS()`, `Firefox158MacOS()` |
 | | Safari | `profiles.SafariMacOS()` | `Safari27MacOS()`, `Safari26MacOS()` |
-| | Edge | `profiles.EdgeMacOS()` | `Edge157MacOS()` |
-| | Brave | `profiles.BraveMacOS()` | `Brave157MacOS()` |
-| Windows | Chrome | `profiles.ChromeWindows()` | `Chrome156Windows()` |
-| | Firefox | `profiles.FirefoxWindows()` | `Firefox159Windows()`, `Firefox158Windows()` |
-| | Edge | `profiles.EdgeWindows()` | `Edge157Windows()` |
-| | Brave | `profiles.BraveWindows()` | `Brave157Windows()` |
-| Linux | Chrome | `profiles.ChromeLinux()` | `Chrome157Linux()` |
-| | Firefox | `profiles.FirefoxLinux()` | `Firefox159Linux()` |
-| | Edge | `profiles.EdgeLinux()` | `Edge157Linux()` |
-| | Brave | `profiles.BraveLinux()` | `Brave157Linux()` |
-| iPhone | Chrome | `profiles.ChromeIOS()` | `Chrome157IOS()` |
-| | Firefox | `profiles.FirefoxIOS()` | `Firefox159IOS()` |
+| | Edge | `profiles.EdgeMacOS()` | `Edge159MacOS()`, `Edge158MacOS()`, `Edge157MacOS()` |
+| | Brave | `profiles.BraveMacOS()` | `Brave159MacOS()`, `Brave158MacOS()`, `Brave157MacOS()` |
+| Windows | Chrome | `profiles.ChromeWindows()` | `Chrome159Windows()`, `Chrome158Windows()`, `Chrome157Windows()`, `Chrome156Windows()` |
+| | Firefox | `profiles.FirefoxWindows()` | `Firefox162Windows()`, `Firefox161Windows()`, `Firefox160Windows()`, `Firefox159Windows()`, `Firefox158Windows()` |
+| | Edge | `profiles.EdgeWindows()` | `Edge159Windows()`, `Edge158Windows()`, `Edge157Windows()` |
+| | Brave | `profiles.BraveWindows()` | `Brave159Windows()`, `Brave158Windows()`, `Brave157Windows()` |
+| Linux | Chrome | `profiles.ChromeLinux()` | `Chrome159Linux()`, `Chrome158Linux()`, `Chrome157Linux()` |
+| | Firefox | `profiles.FirefoxLinux()` | `Firefox162Linux()`, `Firefox161Linux()`, `Firefox160Linux()`, `Firefox159Linux()`, `Firefox158Linux()` |
+| | Edge | `profiles.EdgeLinux()` | `Edge159Linux()`, `Edge158Linux()`, `Edge157Linux()` |
+| | Brave | `profiles.BraveLinux()` | `Brave159Linux()`, `Brave158Linux()`, `Brave157Linux()` |
+| iPhone | Chrome | `profiles.ChromeIOS()` | `Chrome160IOS()`, `Chrome157IOS()` |
+| | Firefox | `profiles.FirefoxIOS()` | `Firefox162IOS()`, `Firefox159IOS()` |
 | | Safari | `profiles.SafariIOS()` | `Safari27IOS()`, `Safari26IOS()` |
 
 Every version with a profile stays supported. What each profile covers, and where it falls short, is in [`profiles/EVIDENCE.md`](profiles/EVIDENCE.md).
 
-Profiles are named for the browser's version, not the operating system's. Where the operating system builds the connection (Safari, and Chrome and Firefox on iPhone, which use Apple's WebKit and network stack), a profile matches the OS it was captured on: `chrome-157-ios` and `firefox-159-ios` were captured on iOS 27.2 (Firefox's user agent says Safari's frozen `18_7`, so it doesn't show). Changing a profile's user agent to a newer Chrome or Firefox is safe; changing its iOS version is safe within the same major version only, since iOS 26 and 27 differ over QUIC.
+Profiles are named for the browser's version, not the operating system's. Where the operating system builds the connection (Safari, and Chrome and Firefox on iPhone, which use Apple's WebKit and network stack), a profile matches the OS it was captured on: `chrome-160-ios` and `firefox-162-ios` were captured on iOS 27.3.1, `chrome-157-ios` and `firefox-159-ios` on iOS 27.2 (Firefox's user agent says Safari's frozen `18_7`, so it doesn't show). Changing a profile's user agent to a newer Chrome or Firefox is safe; changing its iOS version is safe within the same major version only, since iOS 26 and 27 differ over QUIC.
 
 To customise a profile, edit a copy once and reuse it:
 
@@ -102,7 +102,7 @@ Runnable examples are in [`example_test.go`](example_test.go).
 - **Certificate pins:** `go run github.com/roachadam/mimicry/cmd/pins https://example.com/`, then `Config.Pins`.
 - **Client certificates (mutual TLS):** `Config.GetClientCertificate` answers a server that asks, signed and resumed as the profile's browser does (Chrome and Edge also drop the first connection a host asks on, as the browsers do). [Client certificates](docs/concepts/client-certificates.md)
 - **WebSockets and HTTP/3** need no setup. [WebSockets](docs/concepts/websockets.md) · [HTTP/3](docs/concepts/http3.md)
-- **Encrypted Client Hello** needs no setup either: Chrome 157 (macOS, Linux), Edge, Brave and Firefox 159 profiles look up each host's DNS HTTPS record (through `Config.Resolver`) and, where it carries an ECH config, send real ECH as the browser does; other hosts, and connections through proxies or over HTTP/3, get GREASE ECH. [Encrypted Client Hello](docs/concepts/what-mimicry-does.md#encrypted-client-hello)
+- **Encrypted Client Hello** needs no setup either: desktop Chrome, Edge and Brave from 157 and desktop Firefox from 159 (158 on Linux) look up each host's DNS HTTPS record (through `Config.Resolver`) and, where it carries an ECH config, send real ECH as the browser does; other hosts, and connections through proxies or over HTTP/3, get GREASE ECH. [Encrypted Client Hello](docs/concepts/what-mimicry-does.md#encrypted-client-hello)
 
 A request the profile can't describe fails with `mimicry.ErrNotMeasured` before anything is sent, rather than guessing.
 
