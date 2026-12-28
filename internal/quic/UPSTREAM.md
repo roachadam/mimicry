@@ -49,7 +49,7 @@ marker in upstream's files.
 |---|---|---|
 | `fd4c9ad` (v0.64.0) | Retire read-closed streams on FIN | Taken: change 34 |
 | `7e56200` (v0.62.0) | Per-path connection IDs, `active_connection_id_limit` 4 | Not taken: a client moves its connection its own way (`client_path.go`) and sends its profile's limit |
-| `c898d49` (v0.65.0) | Skip udp6 tests on wasm32 | Not needed |
+| `c898d49` (after v0.65.0) | Skip udp6 tests on wasm32 | Not needed |
 
 ## Local changes
 
@@ -752,7 +752,7 @@ each pass's range).
     credit, and its stream was never forgotten. They are now counted,
     credited and discarded, and a FIN ends the stream. Different from
     upstream's: once the connection is closing they are still ignored, since
-    a local close leaves buffered data readable (change 20), and a pending
+    a local close leaves buffered data readable (change 9), and a pending
     MAX_STREAM_DATA is not dropped by `StopSending`. Tests:
     `client_flow_test.go`, and upstream's in `conn_flow_test.go` and
     `stream_limits_test.go`.
