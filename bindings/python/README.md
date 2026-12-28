@@ -59,7 +59,7 @@ The SDK uses mimicry's Go names in Python casing, so [the Go guides](https://git
 | `mimicry.NewClient(cfg)`, `NewTransport(cfg)` | `mimicry.new_client(config)`, `new_transport(config)` |
 | `client.Do(req)`, `transport.RoundTrip(req)` | `client.do(req)`, `transport.round_trip(req)` |
 | `mimicry.Config{DialTimeout: 10 * time.Second, DisableHTTP3: true}` | `Config(dial_timeout=10, disable_http3=True)` (durations in seconds or `timedelta`) |
-| `profiles.ChromeMacOS()`, `profiles.ByName("chrome-157-macos")` | `profiles.chrome_macos()` (the newest the core has), `"chrome-157-macos"` |
+| `profiles.ChromeMacOS()`, `profiles.ByName("chrome-159-macos")` | `profiles.chrome_macos()` (the newest the core has), `"chrome-159-macos"` |
 | `mimicry.Fetch`, `AsyncScript`, ... | `Kind.FETCH`, `Kind.ASYNC_SCRIPT`, ... |
 | `mimicry.As(req, k)` | `as_kind(req, k)` |
 | `mimicry.With(req, mimicry.Request{From: page, Kind: k})` | `with_options(req, Options(page=page, kind=k))` |

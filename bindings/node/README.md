@@ -21,7 +21,7 @@ npm install mimicry-http
 ```js
 import { newClient, asKind, Kind } from "mimicry-http";
 
-const client = await newClient({ profile: "chrome-157-macos" });
+const client = await newClient({ profile: "chrome-159-macos" });
 
 const page = await client.do({ url: "https://example.com/" });   // a typed navigation
 console.log(page.statusCode, await page.text());
@@ -76,7 +76,7 @@ before using each connection:
 
 ```js
 const client = await newClient({
-  profile: "firefox-159-windows",
+  profile: "firefox-162-windows",
   proxy: "http://user:pass@proxy:3128",
   verifyConnection: async (state) => {
     if (state.peerCertificates[0].issuer.includes("Evil CA")) {
