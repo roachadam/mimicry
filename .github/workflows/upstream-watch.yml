@@ -1,0 +1,55 @@
+# Weekly, and by hand: lists the changes to x/net's QUIC code that
+# internal/quic, our modified copy, has not been reviewed against
+# (.github/scripts/upstream-watch.sh). While there are any, one open issue
+# (TITLE) holds them; once there are none, it is closed. It changes no code,
+# and runs none of upstream's. The uTLS fork has a sync of its own, in its
+# repository.
+name: Upstream watch
+
+on:
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-watch
+
+jobs:
+  watch:
+    name: watch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: list unreviewed changes
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://go.googlesource.com/net "$RUNNER_TEMP/net"
+          .github/scripts/upstream-watch.sh "$RUNNER_TEMP/net" >"$RUNNER_TEMP/findings.md"
+      - name: open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Upstream watch: x/net QUIC changes to review'
+          FINDINGS: ${{ runner.temp }}/findings.md
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title |
+            jq -r --arg title "$TITLE" '[.[] | select(.title == $title)][0].number // empty')
+          if [ ! -s "$FINDINGS" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Every change has been reviewed."
+            fi
+            exit 0
+          fi
+          if [ -z "$number" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$FINDINGS"
+          elif [ "$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json body --jq .body | tr -d '\r')" != "$(cat "$FINDINGS")" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$FINDINGS"
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "There are new changes; the description lists them."
+          fi
