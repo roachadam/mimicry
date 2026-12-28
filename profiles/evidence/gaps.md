@@ -491,7 +491,7 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     after 2.91 of its PTOs, 13 ms after its second probe, where the others and every other Chromium
     sample moved after about 4; mimicry moves after 4 (`afterPtos`).
   - **Detection**: Low.
-  - **To close**: More Windows samples, to tell a rule from a timer (`pathMoveGaps`).
+  - **To close**: More Windows samples, to tell a rule from a timer (`browserMoveEarly`).
 - **Brave's path move timing**
   - **Browsers**: Brave, macOS and Windows.
   - **What differs**: Brave moved its silenced connection 3.3–3.9 of its PTOs after its last request
@@ -501,7 +501,7 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     amendment](../../docs/decisions/0067-brave-profiles.md#amendment-2026-11-16-braves-path-move-after-4-ptos-as-chromes)),
     so the earlier moves differ by about 20–25 ms.
   - **Detection**: Low.
-  - **To close**: More samples, to tell a rule from a timer (`pathMoveGaps`).
+  - **To close**: More samples, to tell a rule from a timer (`browserMoveEarly`).
 - **Resumed attempts' probes**
   - **Browsers**: Chrome, Firefox.
   - **What differs**: Chrome's 4 Initials and lone 0-RTT datagrams, Firefox's varied probes; only to

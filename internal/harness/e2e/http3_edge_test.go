@@ -155,7 +155,7 @@ func TestHTTP3EdgeMatchesBrowser(t *testing.T) {
 						got = runH3Schedule(t, p, sc, want[0], skip, config)
 					}
 
-					compareEdge(t, p, capture.Source(p, sc.Name), got, want, skip)
+					compareEdge(t, p, got, want, skip)
 					lone.add(name, p, got)
 					dials.add(name, p, !fast, checkDialDelays(t, p, got, !fast))
 

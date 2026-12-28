@@ -291,12 +291,27 @@ func (r *refreshRun) restore(p *plan, first firstCapture) error {
 	return r.saveRecorded(p, first.measured)
 }
 
+// testScenarios are the scenarios of the e2e tests that replay one each,
+// which their subtests do not name.
+var testScenarios = map[string]string{
+	"TestBodilessMatchesBrowser":      "bodiless",
+	"TestCORSMatchesBrowser":          "cors",
+	"TestConnectionsMatchBrowser":     "connections",
+	"TestHTTP3DownloadMatchesBrowser": "h3-download",
+	"TestHeadersOrderMatchesBrowser":  "headers-order",
+	"TestURLsMatchBrowser":            "urls",
+}
+
 // testedBy are the labels of p's captures that failed e2e tests name as
 // their subtest and that were not retaken yet, in p.Captures' order.
 func (p *plan) testedBy(tests []string) []string {
 	named := map[string]bool{}
 
 	for _, t := range tests {
+		if test, name, _ := strings.Cut(t, "/"); name == p.Name || strings.HasPrefix(name, p.Name+"/") {
+			named[testScenarios[test]] = true
+		}
+
 		_, sub, ok := strings.Cut(t, "/"+p.Name+"/")
 		if !ok {
 			continue

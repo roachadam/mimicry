@@ -305,7 +305,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
 - **Pinned gaps:** on Windows only.
   - In h3gen's `sampleGaps`: one `h3-blackhole` attempt whose first flight's two Initials went 2.1 ms apart, which the 2 ms flight boundary split (`probes`).
   - In h3gen's `sampleGaps`: two MAX_STREAM_DATA 2.08% above 3 MiB (`credit`).
-  - In the e2e tests: one `h3-broken` sample's move to a new path after 2.91 PTOs, where the other two moved after 3.89 and 3.93 (`pathMoveGaps`).
+  - In the e2e tests: one `h3-broken` sample's move to a new path after 2.91 PTOs, where the other two moved after 3.89 and 3.93 (`browserMoveEarly`).
 - **Checks:** `realcheck` on the Windows PC, the policies lifted again for it, found no difference between Edge and `edge-157-windows` on the echo endpoints. browserleaks' HTTP/2 page logged Edge's own `/favicon.ico` request.
 
 ## edge-157-linux
@@ -395,7 +395,7 @@ Classes as in the columns: **W** (its own capture), **I** (inherited), **C** (co
   - As Edge's: NEW_TOKEN reconnections, the XHR header order, the error-page reload, markup images' hops at `u=1` in 3 of 6 samples, the plain-HTTP page's link navigation, the client-hints third party's connection, the blackhole resend, the resumed probes, the idle origin's move to one new TCP connection, the fast fallback, the burst order.
   - One second Initial in 1 byte.
   - The one connection that acknowledged the server's Initial (1 of 21), numbered after the Handshake and 1-RTT packets it led (`coalescedOrder`).
-  - Two `h3-broken` samples' path moves after 3.48 and 3.41 PTOs by the e2e measure (`pathMoveGaps`).
+  - Two `h3-broken` samples' path moves after 3.48 and 3.41 PTOs by the e2e measure (`browserMoveEarly`).
 
 ## brave-157-windows
 

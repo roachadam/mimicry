@@ -24,6 +24,10 @@ const (
 // unanswered probe (2117 to 4816 ms after a 1212 ms interval, 12% late).
 const ptoSlack = 1.15
 
+// ptoEarlyMillis is how much sooner a probe may come, counted from the last
+// one, which itself left late (Firefox: 4795.9 ms after for 4800).
+const ptoEarlyMillis = 5
+
 // unanswered is a QUIC attempt the server never answered, with its page.
 type unanswered struct {
 	p *edgePage
@@ -314,7 +318,7 @@ func probeDiffs(out *profile.QUICLoss, u unanswered) string {
 		t := u.a.millis(f[0].Micros)
 		want := float64(out.InitialPTOMillis) * math.Pow(2, float64(k))
 
-		if got := t - prev; got < want-2 || got > want*ptoSlack+10 {
+		if got := t - prev; got < want-ptoEarlyMillis || got > want*ptoSlack+10 {
 			diffs = append(diffs, fmt.Sprintf("probe %d %.1f ms after the last, want %.0f (up to %.0f%% later)", k+1, got, want, (ptoSlack-1)*100))
 		}
 

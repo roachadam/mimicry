@@ -232,6 +232,7 @@ func TestTestedBy(t *testing.T) {
 			{Scenario: "proxy-https"},
 			{Scenario: "proxy-https-h1-auth"},
 			{Scenario: "http1"},
+			{Scenario: "connections"},
 			{Scenario: "h3-page", LocalRoots: true},
 			{Scenario: "h3-broken"},
 			{Scenario: "h3-broken", LocalRoots: true},
@@ -244,13 +245,14 @@ func TestTestedBy(t *testing.T) {
 		"TestKindsMatchBrowserTraces/brave-159-macos",
 		"TestKindsMatchBrowserTraces/brave-159-macos/kinds",
 		"TestProxyMatchesBrowser/brave-159-macos/plain-auth-upfront",
+		"TestConnectionsMatchBrowser/brave-159-macos",
 		"TestHTTPSProxyMatchesBrowser/brave-159-macos/h2",
 		"TestHTTPSProxyMatchesBrowser/brave-159-macos/h1-auth",
 		"TestHPACKReproducesBrowserBlocks/brave-159-macos/http1_sample_2",
 		"TestQPACKReproducesBrowserSections/brave-159-macos/h3-page.local-roots_sample_1_connection_1",
 		"TestHTTP3EdgeMatchesBrowser/brave-159-macos/h3-broken/fast",
 	})
-	if want := []string{"kinds", "proxy-plain-auth", "proxy-https", "proxy-https-h1-auth", "http1", "h3-page.local-roots", "h3-broken.local-roots"}; !slices.Equal(got, want) {
+	if want := []string{"kinds", "proxy-plain-auth", "proxy-https", "proxy-https-h1-auth", "http1", "connections", "h3-page.local-roots", "h3-broken.local-roots"}; !slices.Equal(got, want) {
 		t.Errorf("testedBy %v, want %v", got, want)
 	}
 }
