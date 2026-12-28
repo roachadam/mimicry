@@ -79,8 +79,12 @@ func realECH(dir string, p *profile.Spec) (*profile.RealECH, error) {
 	}
 
 	r, err := d.result()
-	if err != nil || r.Ignore {
-		return r, err
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+
+	if r.Ignore {
+		return r, nil
 	}
 
 	if r.AltSvcIgnored, err = altSvcIgnored(dir, p); err != nil {

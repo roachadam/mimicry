@@ -76,7 +76,7 @@ func (s *edgeSet) earlyData(q *profile.QUIC, h *profile.HTTP3, e *collector) *pr
 				}
 
 				if !sent {
-					if !s.gap(p.at, "earlyData.heldWithFinished "+nameOf(l)) {
+					if !s.set.pinnedExact(p.at + ": earlyData.heldWithFinished " + nameOf(l)) {
 						withFinished = append(withFinished, pos.Datagram == finished)
 						withFinishedAt = append(withFinishedAt, p.at+" "+nameOf(l))
 						withFinishedPin = append(withFinishedPin, p.at+": earlyData.heldWithFinished "+nameOf(l))
@@ -123,10 +123,20 @@ func (s *edgeSet) earlyData(q *profile.QUIC, h *profile.HTTP3, e *collector) *pr
 	if len(withFinished) == 0 {
 		edgeErr(e, s.set.name, "no request was held for the handshake on the h3-early pages")
 	} else {
-		out.HeldWithFinished = withFinished[0]
+		with := 0
+
+		for _, v := range withFinished {
+			if v {
+				with++
+			}
+		}
+
+		// Most of them say it, so one odd request is refused, not the others.
+		out.HeldWithFinished = 2*with >= len(withFinished)
+
 		for i, v := range withFinished {
-			if v != out.HeldWithFinished {
-				why := fmt.Sprintf("held request with the Finished %v, %s's %v", v, withFinishedAt[0], out.HeldWithFinished)
+			if v != out.HeldWithFinished && !s.set.pinned(withFinishedPin[i]) {
+				why := fmt.Sprintf("held request with the Finished %v, most of the %d %v", v, len(withFinished), out.HeldWithFinished)
 
 				e.errs = append(e.errs, fmt.Errorf("%s: %s\n  %s", withFinishedAt[i], why, gaprule.PinLine(withFinishedPin[i], why)))
 			}

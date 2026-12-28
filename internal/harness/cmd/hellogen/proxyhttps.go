@@ -50,6 +50,8 @@ func proxyHTTPS(dir string, p *profile.Spec) (*profile.ProxyHTTPS, error) {
 		errs    []error
 		shares  []float64
 		offered int
+		// sharesAt and offeredAt name the samples of shares and offered.
+		sharesAt, offeredAt []string
 	)
 
 	connectSeen, authSeen := false, false
@@ -110,10 +112,15 @@ func proxyHTTPS(dir string, p *profile.Spec) (*profile.ProxyHTTPS, error) {
 			if h1Only {
 				if share, ok := s.resumedShare(); ok {
 					shares = append(shares, share)
+					sharesAt = append(sharesAt, fmt.Sprintf("%s: %.2f", at, share))
 				}
 			}
 
-			offered += s.tunnelledResumptions()
+			if n := s.tunnelledResumptions(); n > 0 {
+				offered += n
+
+				offeredAt = append(offeredAt, fmt.Sprintf("%s: %d", at, n))
+			}
 
 			errs = append(errs, s.errs...)
 		}
@@ -142,11 +149,11 @@ func proxyHTTPS(dir string, p *profile.Spec) (*profile.ProxyHTTPS, error) {
 	case !slices.ContainsFunc(shares, func(s float64) bool { return s > 0.25 }):
 		out.Resume = false
 	default:
-		errs = append(errs, fmt.Errorf("the samples disagree on resuming TLS to the proxy: shares of tunnel connections resumed %v", shares))
+		errs = append(errs, fmt.Errorf("the samples disagree on resuming TLS to the proxy: shares of tunnel connections resumed %s", strings.Join(sharesAt, ", ")))
 	}
 
 	if p.Proxy.ConnectNoResume != (offered == 0) {
-		errs = append(errs, fmt.Errorf("proxy.connectNoResume is %t, but %d hellos through the https:// proxy's tunnels offered a session", p.Proxy.ConnectNoResume, offered))
+		errs = append(errs, fmt.Errorf("proxy.connectNoResume is %t, but %d hellos through the https:// proxy's tunnels offered a session (%s)", p.Proxy.ConnectNoResume, offered, strings.Join(offeredAt, ", ")))
 	}
 
 	if len(errs) > 0 {

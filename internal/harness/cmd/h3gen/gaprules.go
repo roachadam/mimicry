@@ -14,7 +14,12 @@ var sampleGapRules = slices.Concat(chromiumGapRules(), firefoxGapRules(), h3gap.
 
 // firefoxGapRules are Firefox's, on every desktop platform.
 func firefoxGapRules() []gaprule.Rule {
-	const ackWhy = "Firefox's resumed handshake acknowledged the server's Initial before its Finished: timing, as Chrome's ackInitial"
+	const (
+		ackWhy     = "Firefox's resumed handshake acknowledged the server's Initial before its Finished: timing, as Chrome's ackInitial"
+		heldWhy    = "a request held for the handshake left just after the datagram with Firefox's Finished, most with it: when necko hands it to neqo against when neqo writes the Finished (thread scheduling)"
+		blockedWhy = "two waiting streams opened in one packet behind the later one's STREAMS_BLOCKED alone, where most samples open each in its own: timing"
+		gaveUpWhy  = "Firefox gave one resumed attempt after the server's close up at another time than its 5.0 s, or padded that close: its timers on a page with its side connections, not captured why"
+	)
 
 	platforms := []string{"firefox-*-macos", "firefox-*-windows", "firefox-*-linux"}
 	out := make([]gaprule.Rule, 0, len(platforms))
@@ -22,6 +27,15 @@ func firefoxGapRules() []gaprule.Rule {
 	for _, p := range platforms {
 		out = append(out,
 			gaprule.Rule{Profile: p, Pattern: p + ".h3-*.local-roots: sample *, QUIC connection *: resumedAckBeforeFinished", Why: ackWhy, Max: 4},
+			// Of about 24 held requests a scenario, at most 2 in Firefox 158's
+			// and 162's full captures on macOS and Windows.
+			gaprule.Rule{Profile: p, Pattern: p + ".h3-early.local-roots: sample *: earlyData.heldWithFinished *", Why: heldWhy, Max: 3},
+			gaprule.Rule{Profile: p, Pattern: p + ".h3-too-early.local-roots: sample *: earlyData.heldWithFinished *", Why: heldWhy, Max: 3},
+			// One of three samples in every full capture since Firefox 158 but
+			// firefox-159-linux's, pinned on its own.
+			gaprule.Rule{Profile: p, Pattern: p + ".h3-broken.local-roots: sample *, QUIC connection *: loss.resumed", Why: gaveUpWhy, Max: 1},
+			// One of three samples in Firefox 162's on macOS and on Windows.
+			gaprule.Rule{Profile: p, Pattern: p + ".h3-streams-blocked.local-roots: sample *: streamsBlocked", Why: blockedWhy, Max: 1},
 		)
 	}
 

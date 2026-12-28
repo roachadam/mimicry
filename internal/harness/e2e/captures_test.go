@@ -5,7 +5,8 @@
 // Tests check the profiles MIMICRY_PROFILES selects (testprofiles, decision
 // 0035), against their own captures or those capturesFrom names. Gap tables
 // are keyed by the profile that took the capture and listed in
-// profiles/evidence/gaps.md (Not covered by any claim); a pinned gap that stops appearing fails, except in six
+// profiles/evidence/gaps.md (Not covered by any claim); they apply to a newer version's captures too, until
+// it has entries of its own (gapSource). A pinned gap that stops appearing fails, except in six
 // tables that never check that they were used: redirectsLineGaps (it only
 // logs), redirectsSampleGaps, redirectsMerged, connectionsPreconnects,
 // raceCookieLabels and clientCertH1Resumes.
@@ -17,9 +18,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -120,24 +123,126 @@ func loadPages(t testing.TB, p *profile.Spec, scenario, rest string) ([]*capture
 }
 
 // gapSource is the source whose entries of gaps, a list by the profile that
-// took a capture, apply to source: its own, or for a desktop Firefox without
-// any, firefox-158-macos's, whose gaps every later version shows too, and
-// for Chrome or Firefox on an iPhone their first version's there.
+// took a capture, apply to source: its own, or without any those of the
+// newest older version of its browser on its platform, since a known gap
+// lasts until mimicry closes it, or for a desktop Firefox with neither
+// firefox-158-macos's, whose gaps every platform shows.
 func gapSource[V any](gaps map[string]V, source string) string {
-	if _, ok := gaps[source]; ok {
-		return source
+	has := func(s string) bool {
+		_, ok := gaps[s]
+
+		return ok
 	}
 
-	switch {
+	switch older := olderSource(source, has); {
+	case has(source):
+		return source
+	case older != "":
+		return older
 	case desktopFirefox(source):
 		return "firefox-158-macos"
-	case gaprule.Match("chrome-*-ios", source):
-		return "chrome-157-ios"
-	case gaprule.Match("firefox-*-ios", source):
-		return "firefox-159-ios"
 	}
 
 	return source
+}
+
+// olderSource is the newest version before source's of its browser on its
+// platform that has says yes to, "" for none.
+func olderSource(source string, has func(string) bool) string {
+	browser, rest, _ := strings.Cut(source, "-")
+	version, platform, _ := strings.Cut(rest, "-")
+
+	v, err := strconv.Atoi(version)
+	if err != nil {
+		return ""
+	}
+
+	for v--; v > 0; v-- {
+		if s := browser + "-" + strconv.Itoa(v) + "-" + platform; has(s) {
+			return s
+		}
+	}
+
+	return ""
+}
+
+// gapPage is the page whose entries of gaps, a list keyed "<source>/<page>
+// <feature>", apply to page name ("<source>/<page>"): its own, or without
+// any an older version's as gapSource has it. An older version's need not
+// all appear.
+func gapPage(gaps map[string]string, name string) string {
+	source, page, _ := strings.Cut(name, "/")
+	has := func(s string) bool { return hasPage(gaps, s+"/"+page) }
+
+	if has(source) {
+		return name
+	}
+
+	if older := olderSource(source, has); older != "" {
+		return older + "/" + page
+	}
+
+	return name
+}
+
+// gapScenario is the key, "<source>/<scenario>", of gaps' entry for source's
+// capture of scenario: its own, or without one an older version's as
+// gapSource has it.
+func gapScenario[V any](gaps map[string]V, source, scenario string) string {
+	has := func(s string) bool {
+		_, ok := gaps[s+"/"+scenario]
+
+		return ok
+	}
+
+	if older := olderSource(source, has); !has(source) && older != "" {
+		return older + "/" + scenario
+	}
+
+	return source + "/" + scenario
+}
+
+// carriedGap is why gaps, a list keyed as gapPage's, has feature for name:
+// the entry of the page gapPage gives, or where that is an older version's
+// (or there is none) and name is a desktop Chromium's, an entry any of them
+// has for the page, since which of the engine's gaps every sample shows is
+// chance.
+func carriedGap(gaps map[string]string, name, feature string) (string, bool) {
+	page := gapPage(gaps, name)
+	if why, ok := gaps[page+" "+feature]; ok || page == name && hasPage(gaps, name) {
+		return why, ok
+	}
+
+	source, scenario, _ := strings.Cut(name, "/")
+	if !desktopChromium(source) {
+		return "", false
+	}
+
+	for _, k := range slices.Sorted(maps.Keys(gaps)) {
+		s, rest, _ := strings.Cut(k, "/")
+		if desktopChromium(s) && rest == scenario+" "+feature {
+			return gaps[k], true
+		}
+	}
+
+	return "", false
+}
+
+// hasPage reports whether gaps has an entry of its own for page name.
+func hasPage(gaps map[string]string, name string) bool {
+	for k := range gaps {
+		if strings.HasPrefix(k, name+" ") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// desktopChromium reports whether source names a desktop Chrome, Edge or
+// Brave profile.
+func desktopChromium(source string) bool {
+	return slices.ContainsFunc(chromiumDesktops, func(p string) bool { return gaprule.Match(p, source) })
 }
 
 // desktopFirefox reports whether source names a Firefox profile but the

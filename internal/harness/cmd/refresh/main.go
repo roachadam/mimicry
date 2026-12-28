@@ -679,90 +679,16 @@ func (r *refreshRun) finish(ctx context.Context, cfg config) error {
 
 	// Derive: generators write only into each target's own staging
 	// directory, so every target derives at once. A target whose capture
-	// failed has no complete capture set to derive from.
-	var wg sync.WaitGroup
-	for _, o := range outcomes {
-		if o.capture {
-			continue
-		}
-
-		wg.Go(func() {
-			d, err := r.derive(ctx, o.p, o.rep)
-			if err != nil {
-				if refusal, ok := errors.AsType[*generatorRefusalError](err); ok {
-					o.failGenerator(refusal.generator, err)
-				} else {
-					o.fail(failOther, err)
-				}
-
-				log.Printf("%s: %v", o.p.Target, err)
-
-				return
-			}
-
-			o.derived = d
-			o.rep.derived = d
-		})
+	// failed has no complete capture set to derive from. A scenario a
+	// generator refuses a sample of is captured once more.
+	if err := r.deriveAll(ctx, outcomes); err != nil {
+		return err
 	}
 
-	wg.Wait()
-
 	if !cfg.deriveOnly {
-		// Install: copy each target's profile and captures atomically, then
-		// regenerate profiles/profiles.gen.go once. A failed target rolls
-		// back only its own changes; a failed generate restores all of
-		// them, and nothing is verified against an inconsistent tree.
-		tx, err := newInstallTxn(r.Dir)
+		installed, err := r.installAll(ctx, outcomes)
 		if err != nil {
 			return err
-		}
-
-		var installed []*outcome
-
-		for _, o := range outcomes {
-			if o.derived == "" {
-				continue
-			}
-
-			cp := tx.checkpoint()
-			if err := r.install(o.p, o.derived, tx); err != nil {
-				if rerr := tx.rollback(cp); rerr != nil {
-					log.Printf("%s: rolling back install: %v", o.p.Target, rerr)
-				}
-
-				o.fail(failOther, err)
-				log.Printf("%s: %v", o.p.Target, err)
-
-				continue
-			}
-
-			installed = append(installed, o)
-		}
-
-		if len(installed) > 0 {
-			if err := r.generateProfiles(ctx, tx); err != nil {
-				if rerr := tx.rollback(0); rerr != nil {
-					log.Printf("rolling back installs: %v", rerr)
-				}
-
-				for _, o := range installed {
-					o.fail(failOther, err)
-					log.Printf("%s: %v", o.p.Target, err)
-				}
-
-				installed = nil
-			} else {
-				if err := tx.commit(); err != nil {
-					log.Printf("removing install backup: %v", err)
-				}
-
-				for _, o := range installed {
-					o.rep.installed = true
-					log.Printf("%s: installed %s", o.p.Target, o.p.Name)
-				}
-			}
-		} else if err := tx.commit(); err != nil {
-			log.Printf("removing install backup: %v", err)
 		}
 
 		if len(installed) > 0 {
@@ -905,7 +831,7 @@ func (o *outcome) failRealcheck(counts realcheckCounts, err error) {
 
 // verify runs tests for every installed target at once and realcheck on
 // each machine's screen in turn, then each target's failed e2e tests once
-// more alone. The realcheck binary is built once per
+// more alone, and those that fail again on another capture (retakeFailed). The realcheck binary is built once per
 // GOOS and copied once per machine while that machine's first target takes
 // its turn.
 func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome) {
@@ -1010,8 +936,12 @@ func (r *refreshRun) verify(ctx context.Context, cfg config, outcomes []*outcome
 		if len(t.rerun) > 0 && ctx.Err() == nil {
 			r.rerunAlone(ctx, o.p, t)
 		}
+	}
 
-		if t.err != nil {
+	r.retakeFailed(ctx, outcomes)
+
+	for _, o := range outcomes {
+		if t := o.rep.tests; t != nil && t.err != nil {
 			o.failTests(t.failedTests, fmt.Errorf("tests failed: %w", t.err))
 			log.Printf("%s: tests failed: %v", o.p.Target, t.err)
 		}

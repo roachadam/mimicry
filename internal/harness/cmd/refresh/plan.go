@@ -284,6 +284,11 @@ type plan struct {
 	// (every file's SHA-256, sample count and browser version), so -resume
 	// or a retry can reuse them only when the staged set matches exactly.
 	Completed []scenarioProof `json:"completed,omitempty"`
+	// Retaken are the labels of the scenarios captured once more because a
+	// generator refused a sample of them (refreshRun.deriveAll).
+	Retaken []string `json:"retaken,omitempty"`
+	// prepared: this process has prepared p's machine, so it can capture.
+	prepared bool
 	// Name and Version (the major) are the profile's.
 	Name    string `json:"name"`
 	Version string `json:"version"`

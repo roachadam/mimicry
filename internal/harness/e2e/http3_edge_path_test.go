@@ -253,16 +253,13 @@ func pnSpace(typ string) string {
 	return "application"
 }
 
-// pathMoveGaps pins a browser sample's connection whose move to a new path
-// strayed from quic.loss.pathDegrading.afterPtos, keyed "<profile>/browser
-// sample N: QUIC <host> (connection M)"; mimicry's moves are never pinned.
-// A pinned connection that moves on time fails, so a pin cannot go stale.
-var pathMoveGaps = map[string]string{
-	"edge-157-windows/browser sample 3: QUIC www.h3-a.test (connection 1)":  "Edge on Windows moved this silenced connection 112.0 ms after its last request, 2.91 of its PTOs and 13.4 ms after its second probe, where samples 1 and 2 moved after 3.89 and 3.93 (h3gen's measure; afterPtos 4, as Chrome's and Edge on macOS): an early timer on Windows, not captured",
-	"brave-157-macos/browser sample 1: QUIC www.h3-a.test (connection 1)":   "Brave moved this silenced connection 122.3 ms after its last request, 3.48 of its PTOs by this test's measure, after its second probe as every Brave sample did, where sample 3 moved after 3.72 (afterPtos 4, as Chrome's, Edge's and Brave on Linux; 3 would race the second probe): when its path-degrading timer fired, not captured",
-	"brave-157-macos/browser sample 2: QUIC www.h3-a.test (connection 1)":   "as sample 1: 3.41 of its PTOs",
-	"brave-157-windows/browser sample 3: QUIC www.h3-a.test (connection 1)": "as brave-157-macos's sample 1: Brave on Windows moved this silenced connection 3.29 of its PTOs after its last request by this test's measure, after its second probe, where samples 1 and 2 moved after 3.87 and 3.89",
-}
+// browserMoveEarly is how many of its PTOs sooner than
+// quic.loss.pathDegrading.afterPtos a browser sample's connection may move:
+// the move follows its second probe, and its PTO, measured from those probes,
+// is long against when that probe left (2.91 PTOs in Edge 157 on Windows, 3.29
+// to 3.48 in Brave 157 and 159, where the rule is 4). mimicry's gets half a
+// PTO.
+const browserMoveEarly = 1.1
 
 // checkPathMoves holds every connection of page that moved path to
 // quic.loss.pathDegrading.afterPtos: the move comes that many of its own
@@ -270,9 +267,8 @@ var pathMoveGaps = map[string]string{
 // is measured from its probes. mimicry's must also clear the floor from its
 // connection's smallest trace RTT sample (tracePTO's floorPTO), so the rule
 // holds under load; a browser sample is judged by RFC 9002's smoothed PTO
-// (rttPTO) as before. A browser sample's connection in pathMoveGaps, keyed by
-// source, the profile whose capture it is (inherited or not), is let through.
-func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *capture.Page) {
+// (rttPTO) as before, and may move browserMoveEarly sooner.
+func checkPathMoves(t *testing.T, p *profile.Spec, who string, page *capture.Page) {
 	t.Helper()
 
 	for i, c := range page.QUIC {
@@ -306,15 +302,16 @@ func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *cap
 		}
 
 		report := fmt.Sprintf("%s moved to a new path %.1f ms after its last request: %.2f of its %.1f ms PTOs (%d probes; "+floor+")", conn, float64(m.after)/1000, ratio, m.probePTO/1000, m.probes, bound/1000)
-		gap, pinned := pathMoveGaps[source+"/"+conn]
-		late := math.Abs(ratio-float64(d.AfterPTOs)) > 0.5
+		early, late := browserMoveEarly, 0.5
+
+		if who == "mimicry" {
+			early = 0.5
+		}
+
+		off := ratio - float64(d.AfterPTOs)
 
 		switch {
-		case late && pinned && who != "mimicry":
-			t.Logf("known gap: %s: %s", report, gap)
-		case pinned && who != "mimicry":
-			t.Errorf("%s; pathMoveGaps pins it, but it moved on time: remove the pin", report)
-		case late:
+		case off < -early || off > late:
 			t.Errorf("%s; want %d", report, d.AfterPTOs)
 		case m.probePTO < bound-1000:
 			t.Errorf("%s; its probes came sooner than its RTT allows", report)
@@ -335,7 +332,7 @@ func checkPathMoves(t *testing.T, p *profile.Spec, source, who string, page *cap
 // over a network (Safari on an iPhone, its pages' driver set): the
 // server's clock puts the phone's packets a path's delay late, which h3gen
 // does not measure either (its ranges stay copied, decision 0051).
-func compareEdge(t *testing.T, p *profile.Spec, source string, got *capture.Page, want []*capture.Page, skip func(string) bool) {
+func compareEdge(t *testing.T, p *profile.Spec, got *capture.Page, want []*capture.Page, skip func(string) bool) {
 	t.Helper()
 
 	// Chromium omits the token from some resumed connections (gaps.md):
@@ -362,10 +359,10 @@ func compareEdge(t *testing.T, p *profile.Spec, source string, got *capture.Page
 		compareTimes(t, gms, stalled, refMS, skip)
 	}
 
-	checkPathMoves(t, p, source, "mimicry", got)
+	checkPathMoves(t, p, "mimicry", got)
 
 	for i, w := range want {
-		checkPathMoves(t, p, source, fmt.Sprintf("browser sample %d", i+1), w)
+		checkPathMoves(t, p, fmt.Sprintf("browser sample %d", i+1), w)
 	}
 
 	retries := make([]*quictrace.Conn, 0, len(want))

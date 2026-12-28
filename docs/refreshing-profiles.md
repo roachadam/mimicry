@@ -87,8 +87,8 @@ and a profile of it would have stood out more than 159's.
    by the version installed on that Mac, and the iPhone is left out;
 2. leaves out a profile with an open refresh pull request, a machine that
    does not answer, and a release already tried on three nights;
-3. runs `cmd/refresh -pr` for the rest, in quick mode, which opens a **draft**
-   pull request;
+3. runs `cmd/refresh -pr` for the rest, in full mode, for three hours at most,
+   which opens a **draft** pull request;
 4. keeps one issue, "Nightly refresh: could not refresh every profile", open
    while something is left, naming profiles only.
 
@@ -179,7 +179,21 @@ strings, or periodically. The browsers of a machine capture at once, and the
 pages read for milliseconds (`server.TimedScenarios`) come last, two targets
 at a time, with no other page running: four browsers took 57 minutes on the
 second Mac, and eight 1 h 53 min on the Windows PC and its WSL (2026-12-26).
-The generators can still question a sample of it. The risk of
+
+A generator that refuses a sample names its scenario, and refresh captures
+that scenario once more, all its samples, and derives again. The pull request
+lists the scenarios captured twice, and the first captures stay in the staging
+directory (`questioned`). A refusal that comes back is not retried: it is a
+new behaviour, or a rule to correct, and marks the pull request "needs a
+look". The same goes for a scenario an e2e test fails on twice, the second
+time alone; refresh then installs again and repeats those tests. Each
+scenario is captured again once at most. `-resume` retakes nothing unless it
+captures.
+
+The tests' known gaps carry over: an entry for a version applies to newer
+versions' own captures, until those have entries for the page themselves.
+
+The risk of
 quick mode: a rule that changes in a quickly refreshed version goes
 unnoticed until the next full refresh.
 

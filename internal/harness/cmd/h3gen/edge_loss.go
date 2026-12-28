@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -22,6 +23,10 @@ const (
 // probe timeout follows its RTT estimate, which grows a little with each
 // unanswered probe (2117 to 4816 ms after a 1212 ms interval, 12% late).
 const ptoSlack = 1.15
+
+// ptoEarlyMillis is how much sooner a probe may come, counted from the last
+// one, which itself left late (Firefox: 4795.9 ms after for 4800).
+const ptoEarlyMillis = 5
 
 // unanswered is a QUIC attempt the server never answered, with its page.
 type unanswered struct {
@@ -145,7 +150,14 @@ func (s *edgeSet) loss(q *profile.QUIC, e *collector) profile.QUICLoss {
 		out.Resumed = giveUp(q, resumed, "loss.resumed", s, e)
 
 	default:
-		edgeErr(e, s.set.name, "%d of %d unanswered attempts abandoned once a request went on TCP, the others not", abandoned, len(all))
+		// At the fewer ones, whose captures are the odd ones.
+		few := 2*abandoned <= len(all)
+
+		for _, u := range all {
+			if u.abandoned() == few {
+				edgeErr(e, u.at(), "abandoned %t once a request went on TCP, unlike most of the %d unanswered attempts", few, len(all))
+			}
+		}
 	}
 
 	out.PathDegrading = s.pathDegrading(q, e)
@@ -202,22 +214,34 @@ func (s *edgeSet) probes(out *profile.QUICLoss, fresh, resumed []unanswered, e *
 		return pinnedHere
 	})
 
-	first := math.Inf(1)
+	// The rule is the middle attempt's by its first probe, so one odd
+	// attempt is refused, not the others by it.
+	type firstProbe struct {
+		a  *attempt
+		ms float64
+	}
+
+	var probed []firstProbe
+
 	for _, u := range fresh {
 		if p := u.a.probes(); len(p) > 0 {
-			first = min(first, u.a.millis(p[0][0].Micros)-float64(u.a.start))
+			probed = append(probed, firstProbe{a: u.a, ms: u.a.millis(p[0][0].Micros) - float64(u.a.start)})
 		}
 	}
 
-	if math.IsInf(first, 1) {
+	if len(probed) == 0 {
 		edgeErr(e, s.set.name, "no fresh attempt sent a probe")
 
 		return
 	}
 
-	out.InitialPTOMillis = roundTo(first, 100)
-	out.Probe = probeKind(fresh[0].a)
-	out.SkipPacketNumber = skips(fresh[0].a)
+	slices.SortStableFunc(probed, func(x, y firstProbe) int { return cmp.Compare(x.ms, y.ms) })
+
+	middle := probed[len(probed)/2]
+
+	out.InitialPTOMillis = roundTo(middle.ms, 100)
+	out.Probe = probeKind(middle.a)
+	out.SkipPacketNumber = skips(middle.a)
 
 	for _, u := range fresh {
 		if bad := probeDiffs(out, u); bad != "" {
@@ -294,7 +318,7 @@ func probeDiffs(out *profile.QUICLoss, u unanswered) string {
 		t := u.a.millis(f[0].Micros)
 		want := float64(out.InitialPTOMillis) * math.Pow(2, float64(k))
 
-		if got := t - prev; got < want-2 || got > want*ptoSlack+10 {
+		if got := t - prev; got < want-ptoEarlyMillis || got > want*ptoSlack+10 {
 			diffs = append(diffs, fmt.Sprintf("probe %d %.1f ms after the last, want %.0f (up to %.0f%% later)", k+1, got, want, (ptoSlack-1)*100))
 		}
 
@@ -428,7 +452,7 @@ func giveUp(q *profile.QUIC, us []unanswered, feature string, s *edgeSet, e *col
 	)
 
 	for _, u := range us {
-		if s.set.hasPin(u.at() + ": " + feature) {
+		if _, ok := sampleGaps[u.at()+": "+feature]; ok {
 			var pe collector
 
 			g := attemptGaveUp(u, idle, &pe)
@@ -454,21 +478,26 @@ func giveUp(q *profile.QUIC, us []unanswered, feature string, s *edgeSet, e *col
 	case silent > 0:
 		edgeErr(e, s.set.name, "%s: %d attempts closed, %d ended silently", feature, len(closes), silent)
 	default:
-		out = closes[0].give
+		// The middle one by its time, so one odd attempt is refused, not
+		// the others by it.
+		slices.SortStableFunc(closes, func(x, y gaveUp) int { return cmp.Compare(x.at, y.at) })
 
-		first := math.Inf(1)
+		middle := closes[(len(closes)-1)/2]
 
+		out = middle.give
+
+		out.AfterMillis = roundTo(middle.at, 100)
 		for _, c := range closes {
-			first = min(first, c.at)
-		}
-
-		out.AfterMillis = roundTo(first, 100)
-		for _, c := range closes {
-			if g := c.give; !sameClose(g, out) {
-				edgeErrPin(e, c.u.at(), feature, "%s: closed %+v, others %+v", feature, g, out)
+			closed, timed := sameClose(c.give, out), inWindow(c, out)
+			if closed && timed || s.gap(c.u.at(), feature) {
+				continue
 			}
 
-			if !inWindow(c, out) {
+			if !closed {
+				edgeErrPin(e, c.u.at(), feature, "%s: closed %+v, others %+v", feature, c.give, out)
+			}
+
+			if !timed {
 				edgeErrPin(e, c.u.at(), feature, "%s: gave up %.1f ms in, not within %.0f ms of %d", feature, c.at, 20+c.u.p.slack, out.AfterMillis)
 			}
 		}

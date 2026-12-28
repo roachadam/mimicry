@@ -649,7 +649,7 @@ func gapsFor(t *testing.T, name string) (skip func(key string) bool, unused func
 
 	skip = func(key string) bool {
 		k := name + " " + key
-		if why, ok := h3Gaps[k]; ok {
+		if why, ok := carriedGap(h3Gaps, name, key); ok {
 			mu.Lock()
 
 			seen[k] = true

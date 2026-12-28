@@ -49,10 +49,10 @@ func TestRedirects2MatchesBrowser(t *testing.T) {
 				done := runRedirectsPage(t, p, sc, steps)
 				apart := redirectsApart(sc, steps)
 				got := mergeHosts(redirectsConnections(t, done, false, apart), redirectsMerged[gapSource(redirectsMerged, src)])
-				wantRows := redirectsConnections(t, want[0], redirectsReload[src], apart)
+				wantRows := redirectsConnections(t, want[0], redirectsReload[gapSource(redirectsReload, src)], apart)
 
 				for i, w := range want {
-					if d := rowsDiff(got, mergeHosts(redirectsConnections(t, w, redirectsReload[src], apart), redirectsMerged[gapSource(redirectsMerged, src)])); d != "" {
+					if d := rowsDiff(got, mergeHosts(redirectsConnections(t, w, redirectsReload[gapSource(redirectsReload, src)], apart), redirectsMerged[gapSource(redirectsMerged, src)])); d != "" {
 						t.Errorf("sample %d: connections differ: %s", i+1, d)
 					}
 				}

@@ -174,6 +174,6 @@ h3gen now keeps the rounded move after the last probe the browser sent
 before it (2^k−1 PTOs after the request for the k-th), so both profiles
 have `afterPtos` 4, as Chrome's, Edge's and `brave-157-linux`; mimicry
 sends both probes and moves 4.0 PTOs in. The three Brave samples that
-moved 3.29–3.48 PTOs in are now pinned in `pathMoveGaps`, and the three
+moved 3.29–3.48 PTOs in were pinned in `pathMoveGaps` (since in the test's `browserMoveEarly`), and the three
 that moved 3.72–3.89 in no longer are. Every other profile derives the
 same value as before.

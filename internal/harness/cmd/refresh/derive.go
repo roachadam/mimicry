@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -108,6 +107,8 @@ func generatorRuleName(raw string) string {
 type generatorRefusalError struct {
 	generator string
 	err       error
+	// output is all the generator wrote, of which err has the tail.
+	output string
 }
 
 func (e *generatorRefusalError) Error() string {
@@ -406,9 +407,10 @@ func (r *refreshRun) derive(ctx context.Context, p *plan, rep *report) (string, 
 	for _, gen := range []string{"hellogen", "h3gen", "kindsgen"} {
 		log.Printf("%s: %s", p.Target, gen)
 
-		if err := runLogged(ctx, logFile, ".", "go", "run", "./cmd/"+gen, "-captures", overlay, "-profile", path); err != nil {
+		if out, err := runOutput(ctx, logFile, ".", "go", "run", "./cmd/"+gen, "-captures", overlay, "-profile", path); err != nil {
 			return "", &generatorRefusalError{
 				generator: gen,
+				output:    out,
 				err:       fmt.Errorf("%s refused (the sample it names is in %s; pin a gap or fix the rule, then -resume %s): %w", gen, overlay, r.Dir, err),
 			}
 		}
@@ -502,6 +504,13 @@ func exists(path string) bool {
 // runLogged runs a command in dir, appending its output to logFile and, if
 // it fails, returning the output's tail with the error.
 func runLogged(ctx context.Context, logFile, dir, name string, args ...string) error {
+	_, err := runOutput(ctx, logFile, dir, name, args...)
+
+	return err
+}
+
+// runOutput is runLogged that also returns the whole output.
+func runOutput(ctx context.Context, logFile, dir, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // the tool's own commands
 
 	cmd.Dir = dir
@@ -515,10 +524,10 @@ func runLogged(ctx context.Context, logFile, dir, name string, args ...string) e
 	}
 
 	if err != nil {
-		return fmt.Errorf("%w:\n%s", err, tail(string(out), 40))
+		return string(out), fmt.Errorf("%w:\n%s", err, tail(string(out), 40))
 	}
 
-	return errors.Join(ferr)
+	return string(out), ferr
 }
 
 // tail is the last n lines of s.
