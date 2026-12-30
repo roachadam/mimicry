@@ -347,6 +347,36 @@ func (s *Server) serveQUIC(ctx context.Context, sc *Scenario, log *pageLog, issu
 	}
 }
 
+// clientCloseBeforeAccept is the close of a connection quic-go never
+// served, from the client's first CONNECTION_CLOSE frame, recorded as
+// recordClose would have recorded it; nil without one.
+func clientCloseBeforeAccept(c *quictrace.Conn) *quictrace.Close {
+	for _, d := range c.Datagrams {
+		for _, p := range d.Packets {
+			for _, f := range p.Frames {
+				if f.Type != quictrace.FrameConnectionClose || f.ErrorCode == nil {
+					continue
+				}
+
+				err := &quic.TransportError{
+					ErrorCode:    quic.TransportErrorCode(*f.ErrorCode),
+					FrameType:    f.FrameType,
+					ErrorMessage: f.Reason,
+					Remote:       true,
+				}
+
+				return &quictrace.Close{
+					By:     "client",
+					Millis: c.Millis + d.Micros/1000,
+					Error:  err.Error(),
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
 // quicConns decodes the datagrams into QUIC connections, ordered by first
 // datagram. All addresses are decoded together so a connection that migrates
 // to a new port keeps its datagrams.
@@ -398,6 +428,19 @@ func (l *pageLog) quicConns() []*quictrace.Conn {
 			}
 
 			match.H3, match.Close = h.snapshot()
+		}
+	}
+
+	// quic-go drops a connection the client closed before its accept
+	// goroutine saw it ready (baseServer.handleNewConn picks at random when
+	// both have happened, as on a loaded machine), so it was never served:
+	// its client close is read from its datagrams. A connection the server
+	// never answered (blackhole, silenced) keeps no close, as before.
+	if keyLogFile == "" {
+		for _, d := range decoded {
+			if d.H3 == nil && d.Close == nil && len(d.ServerTransportParameters) > 0 && !silenced[d.Addr] {
+				d.Close = clientCloseBeforeAccept(d)
+			}
 		}
 	}
 
