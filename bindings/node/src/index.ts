@@ -43,6 +43,7 @@ export {
   type ErrorCode,
   type Problem,
 } from "./errors.ts";
+export { createFetch, type FetchOptions, type MimicryFetch, type MimicryFetchInit } from "./fetch.ts";
 export { Header, canonicalHeaderName, type HeaderInit } from "./header.ts";
 export { Profile, listProfiles, machines, parseProfile, profileSpec, type ProfileList } from "./profiles.ts";
 export {

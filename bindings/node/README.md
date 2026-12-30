@@ -86,6 +86,69 @@ const client = await newClient({
 });
 ```
 
+## Use it with fetch or axios
+
+`createFetch` returns a function with global `fetch`'s signature that returns
+a WHATWG `Response`:
+
+```js
+import { createFetch, newClient, Kind } from "mimicry-http";
+
+const client = await newClient({ profile: "chrome-159-macos" });
+const fetch = createFetch(client);               // follows redirects, keeps cookies
+const res = await fetch("https://example.com/api", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ n: 1 }),
+});
+console.log(res.status, await res.json());
+
+// A page load instead of an API call:
+const pageFetch = createFetch(client, { kind: Kind.Navigate });
+```
+
+The init also accepts mimicry's `kind` (default `Kind.Fetch`), `page` and
+`proxy`. Pass a `Transport` instead of a `Client` to get one hop with
+redirects returned (`res.status === 302`). Request bodies stream
+(`ReadableStream`, async iterables, `Blob`, `FormData`, `URLSearchParams`),
+`Response.body` streams as mimicry receives it, and `Response.url` and
+`redirected` are set. `init.redirect` is not consulted: a `Client` follows
+and a `Transport` returns the redirect. Errors are `MimicryError`s; an
+aborted `signal` rejects with the signal's reason, as fetch does.
+
+The axios adapter is an optional peer dependency, exported from its own
+subpath so `axios` is only loaded when you import it:
+
+```js
+import axios from "axios";
+import { createAxiosAdapter } from "mimicry-http/axios";
+
+const client = await newClient({ profile: "chrome-159-macos" });
+const http = axios.create({ adapter: createAxiosAdapter(client), baseURL: "https://example.com" });
+const { data } = await http.get("/api");
+
+// A page load: createAxiosAdapter(client, { kind: Kind.Navigate })
+```
+
+It keeps axios's `baseURL` and `params` (including `paramsSerializer`),
+headers (axios's default `Accept` is dropped so the browser's wins), JSON,
+string, FormData and Node stream request bodies, `responseType` of `json`,
+`text`, `arraybuffer`, `blob` and `stream`, `validateStatus`,
+`maxContentLength` (buffered responses) and `timeout` (milliseconds, mapped
+to mimicry's whole-call timeout; rejects as an `AxiosError` with
+`ECONNABORTED`). `AbortSignal` cancellation rejects with `CanceledError`;
+other failures are `AxiosError`s with the `MimicryError` as `cause`.
+
+Gaps:
+
+- **Proxy and redirects** come from mimicry: axios's `proxy` option is
+  ignored (use `Config`'s `proxy` or `createFetch`/the adapter's `proxy`
+  option), and `maxRedirects` is not applied (a `Client` follows mimicry's
+  browser redirects; a `Transport` returns the 3xx).
+- `onUploadProgress` / `onDownloadProgress` are not called; only
+  `config.signal` cancels (not `cancelToken`); `responseEncoding` applies to
+  buffered text responses.
+
 ## Bodies and cancellation
 
 A response's `body` is a WHATWG `ReadableStream<Uint8Array>`, read as you

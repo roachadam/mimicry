@@ -14,7 +14,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./axios": {
+      "types": "./dist/axios.d.ts",
+      "default": "./dist/axios.js"
+    }
   },
   "files": [
     "dist"
@@ -39,8 +43,17 @@
     "@bufbuild/protoc-gen-es": "2.17.0",
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.5",
+    "axios": "1.23.0",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2"
+  },
+  "peerDependencies": {
+    "axios": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "axios": {
+      "optional": true
+    }
   }
 }

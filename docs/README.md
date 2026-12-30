@@ -14,6 +14,7 @@
 - [Client certificates](concepts/client-certificates.md)
 - [Traffic](concepts/traffic.md)
 - [Coming from tls-client](concepts/coming-from-tls-client.md)
+- [With your HTTP library](concepts/third-party-clients.md)
 
 ## Evaluating it
 

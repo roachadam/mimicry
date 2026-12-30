@@ -253,6 +253,10 @@ async function requestToPb(req: Request): Promise<[PbRequest, Streamed | null]> 
     r.proxy = req.proxy;
   }
 
+  if (req.timeout !== undefined) {
+    r.timeout = durationFromMs(req.timeout);
+  }
+
   const body: Body | null | undefined = req.body;
   if (body === undefined || body === null) {
     return [r, null];

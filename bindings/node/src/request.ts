@@ -103,6 +103,8 @@ export interface Request {
   contentLength?: number;
   /** Aborting it cancels the request (Go's context), its body included. */
   signal?: AbortSignal;
+  /** Bounds the call, response body included, in milliseconds (Go's Request timeout). */
+  timeout?: number;
   /** This request's proxy URL instead of the client's; "" connects directly. */
   proxy?: string;
   /** Set by asKind and withOptions; unset is a navigation. */

@@ -47,6 +47,21 @@ npm install mimicry-http   # Node 22.12+ or 24+
 
 Linux (glibc and musl), macOS 13+ and Windows, x64 and arm64. Each version is published from this repository's release workflow with provenance ([checking a release](docs/releasing.md#checking-a-release)). Usage: [Python](bindings/python/README.md) · [Node](bindings/node/README.md)
 
+## Integrations
+
+Keep the HTTP library you already use and send its requests through mimicry:
+
+- **Python:** `mimicry-http[requests]` and `mimicry-http[httpx]` extras add
+  `MimicryAdapter` (`requests.Session.mount`), `MimicryTransport` and
+  `AsyncMimicryTransport` (`httpx.Client` / `httpx.AsyncClient`). See
+  [Python adapters](bindings/python/README.md#use-it-with-requests-or-httpx).
+- **Node:** `createFetch(client)` returns a global `fetch`-compatible
+  function; `mimicry-http/axios` exports `createAxiosAdapter`. See
+  [Node adapters](bindings/node/README.md#use-it-with-fetch-or-axios).
+- **Go:** `mimicry.Transport` is an `http.RoundTripper` for any library that
+  accepts one, such as Colly and resty. See
+  [With your HTTP library](docs/concepts/third-party-clients.md).
+
 ## Why mimicry
 
 - **The whole browser, not just the TLS hello.** You say what a request is (a page load, a `fetch()`, an image) and mimicry sends what the browser would.
