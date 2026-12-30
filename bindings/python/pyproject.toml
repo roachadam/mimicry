@@ -31,6 +31,13 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+
+[project.optional-dependencies]
+# Adapters for libraries people already use; imported lazily by
+# mimicry.requests_adapter and mimicry.httpx_adapter.
+requests = ["requests>=2.31"]
+httpx = ["httpx>=0.27"]
+
 [project.urls]
 Homepage = "https://github.com/roachadam/mimicry"
 Source = "https://github.com/roachadam/mimicry/tree/main/bindings/python"
@@ -43,6 +50,9 @@ dev = [
     "pytest-timeout==2.4.0",
     "ruff==0.17.4",
     "types-protobuf==7.35.1.20260906",
+    "requests==2.33.1",
+    "httpx==0.28.1",
+    "types-requests==2.33.0.20261030",
 ]
 
 [tool.hatch.version]

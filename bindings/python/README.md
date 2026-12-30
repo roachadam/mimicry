@@ -80,6 +80,80 @@ Callbacks are data, as decision 0069 lists: `proxy=` (a URL, per client or per `
 
 In the sync API both run on worker threads (never the SDK's own), so they may block and call the SDK.
 
+## Use it with requests or httpx
+
+Adapters let existing code keep its library and send through mimicry. The
+adapter's dependency is an optional extra, imported only when its module is:
+
+```sh
+pip install "mimicry-http[requests]"   # or "mimicry-http[httpx]"
+```
+
+`MimicryAdapter` is a `requests.adapters.BaseAdapter`; mount it on a
+`Session` for both schemes:
+
+```python
+import mimicry
+import requests
+from mimicry import Config, Kind, profiles
+from mimicry.requests_adapter import MimicryAdapter
+
+transport = mimicry.new_transport(Config(profile=profiles.chrome_macos()))
+session = requests.Session()
+adapter = MimicryAdapter(transport)
+session.mount("https://", adapter)
+session.mount("http://", adapter)
+resp = session.get("https://www.shop.example/api/stock/42")
+```
+
+`MimicryTransport` and `AsyncMimicryTransport` are `httpx.BaseTransport` and
+`httpx.AsyncBaseTransport`:
+
+```python
+import httpx
+from mimicry import Config, profiles
+from mimicry.httpx_adapter import AsyncMimicryTransport, MimicryTransport
+
+with httpx.Client(transport=MimicryTransport(Config(profile=profiles.chrome_macos()))) as client:
+    resp = client.get("https://www.shop.example/api/stock/42")
+
+async with httpx.AsyncClient(transport=AsyncMimicryTransport(Config(profile=profiles.chrome_macos()))) as client:
+    resp = await client.get("https://www.shop.example/api/stock/42")
+```
+
+Both take a `mimicry.Transport` (`aio.AsyncTransport` for the async one) or a
+`Config` to make one from, and close the transport when the library closes
+them. Requests are sent as `Kind.FETCH`, like an API call; pass
+`kind=Kind.NAVIGATE` to the adapter or transport for a page load.
+
+What is kept:
+
+- **Cookies and redirects** stay with `requests.Session` / `httpx.Client`:
+  the adapter sends one hop and returns the response, and the library's jar
+  and redirect rules run as usual (mimicry's `Config.cookies` is not used).
+- **Streaming bodies** both ways: a file-like or iterable request body
+  (httpx's `ByteStream` or streaming stream) and response `iter_content` /
+  `iter_bytes` / `aiter_bytes` stream through without buffering.
+- **Headers:** the library's own defaults (`User-Agent`, `Accept`,
+  `Accept-Encoding`, `Connection`) are not forwarded, so the profile's
+  browser headers win; headers you set pass through. `Host` comes from the
+  URL, not the library's header.
+- **Timeouts and proxies:** `requests`' timeout (a number, or a
+  `(connect, read)` tuple, summed) and `httpx`'s per-phase timeout (the
+  larger of `connect` and `read`) become mimicry's whole-call timeout, since
+  mimicry bounds the exchange, not each phase. A `requests` `proxies` dict
+  picks the request's proxy; `Config(proxy=...)` is the default proxy.
+
+Gaps:
+
+- **TLS verification is mimicry's.** `verify=False`, `cert=...` and httpx
+  proxy mounts / `verify=` are not honoured; set `Config(root_cas=...)`,
+  `Config(client_certificates=...)` and `Config(proxy=...)` instead.
+- **Exceptions are mimicry's** (`MimicryError` subclasses; `DeadlineError`
+  is a `TimeoutError`), not `requests.exceptions.RequestException` or
+  `httpx.HTTPError`. A timeout raises `mimicry.DeadlineError`.
+- httpx has no per-request proxy; use the client's `Config(proxy=...)`.
+
 ## Errors
 
 Every exception is a `MimicryError`, with one class per kind of Go error: `NotMeasuredError`, `CORSError`, `ProxyError`, `PinError`, `BlockedError`, `PlacementError`, `CloseError`, `ValidationError`, `CanceledError`, `DeadlineError`, `NetError`, `InvalidError`, `VerifyError`, `InternalError`. Each carries `code`, `message` and `matches`, every kind its Go error chain matches (`errors.Is`/`errors.As`); the exception is an instance of each of them. A proxy that times out raises an error both `except ProxyError` and `except DeadlineError` catch. `DeadlineError` is also a `TimeoutError`, `NetError` a `ConnectionError` and `InvalidError` a `ValueError`. The typed fields are attributes: `ProxyError.status_code`, `CORSError.reason`, `CloseError.close_code`, `PinError.host`, `ValidationError.problems`.
