@@ -32,7 +32,9 @@ jobs:
   test:
     name: python (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # macOS waits longer: its arm64 runners can take over 15 minutes to pick
+    # a job up, and the wait counts against the timeout (macos.yml).
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 60 || 15 }}
     strategy:
       fail-fast: false
       # macOS only nightly (macos.yml) and before a release: GitHub's macOS

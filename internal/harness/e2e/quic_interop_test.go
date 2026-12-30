@@ -647,6 +647,9 @@ func (e *interopEnv) newConnection() {
 // ticketWait bounds newConnection's wait for a session ticket.
 const ticketWait = 2 * time.Second
 
+// pathWait bounds rebinding's wait for the server to validate the new path.
+const pathWait = 2 * time.Second
+
 // hasQUICTicket reports whether the client holds an HTTP/3 session ticket.
 func (e *interopEnv) hasQUICTicket() bool {
 	e.t.Helper()
@@ -822,7 +825,14 @@ func (e *interopEnv) rebinding(address bool) {
 		}
 	})
 
+	// The server moves to the new path only once it validates it, which on a
+	// loaded machine can finish after the download does: ask until it moves.
 	info := e.get("/info")
+	for end := time.Now().Add(pathWait); info.Conn == first.Conn && info.Remote == first.Remote && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+		info = e.get("/info")
+	}
+
 	if info.Conn != first.Conn {
 		e.t.Fatal("the connection did not survive the rebinding")
 	}
