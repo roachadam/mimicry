@@ -825,11 +825,26 @@ func (e *interopEnv) rebinding(address bool) {
 		}
 	})
 
+	want := "127.0.0.1"
+	if address {
+		want = "::1"
+	}
+
+	onWant := func(info connInfo) bool {
+		ap, err := netip.ParseAddrPort(info.Remote)
+
+		return err == nil && ap.Addr().Unmap().String() == want
+	}
+
 	// The server moves to the new path only once it validates it, which on a
-	// loaded machine can finish after the download does: ask until it moves.
+	// loaded machine can finish after the download does, and it may pass
+	// through another path of the old family first: ask until it is on a new
+	// path of the family wanted.
 	info := e.get("/info")
-	for end := time.Now().Add(pathWait); info.Conn == first.Conn && info.Remote == first.Remote && time.Now().Before(end); {
+
+	for end := time.Now().Add(pathWait); info.Conn == first.Conn && (info.Remote == first.Remote || !onWant(info)) && time.Now().Before(end); {
 		time.Sleep(10 * time.Millisecond)
+
 		info = e.get("/info")
 	}
 
@@ -841,12 +856,7 @@ func (e *interopEnv) rebinding(address bool) {
 		e.t.Fatalf("the server still sends to %s: the new path was never validated", info.Remote)
 	}
 
-	want := "127.0.0.1"
-	if address {
-		want = "::1"
-	}
-
-	if ap, err := netip.ParseAddrPort(info.Remote); err != nil || ap.Addr().Unmap().String() != want {
+	if !onWant(info) {
 		e.t.Fatalf("the server's path is %s, want an address %s", info.Remote, want)
 	}
 }
