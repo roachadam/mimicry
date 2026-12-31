@@ -117,18 +117,27 @@ func splitFrames(t *testing.T, tr *h2trace.Trace, path string) string {
 }
 
 // hpackLimitsCaptured are the profiles with captures of hpack-limits and
-// hpack-limits-2048 (2026-12-30, on macOS 27.3.1).
+// hpack-limits-2048: macOS 27.3.1 on 2026-12-30; Windows 10 and Linux
+// (WSL2, Ubuntu 24.04) on 2026-12-31.
 var hpackLimitsCaptured = []string{
 	"chrome-159-macos",
 	"firefox-162-macos",
 	"safari-27-macos",
+	"chrome-159-windows",
+	"edge-159-windows",
+	"brave-159-windows",
+	"firefox-162-windows",
+	"chrome-159-linux",
+	"edge-159-linux",
+	"brave-159-linux",
+	"firefox-162-linux",
 }
 
 // withHPACKLimitsMissing adds to missing an entry for each hpack-limits
 // scenario of every other built-in profile but the iPhone's, which
 // missingWhy covers, and of the synthetic inheriting one.
 func withHPACKLimitsMissing(missing map[string]string) map[string]string {
-	const why = "hpack-limits was captured from Chrome 159, Firefox 162 and Safari 27.3.1 on macOS only (2026-12-30)"
+	const why = "hpack-limits was not captured for this profile (hpackLimitsCaptured lists the profiles it was, 2026-12-30 and 2026-12-31)"
 
 	for _, name := range append(profiles.Names(), testprofiles.InheritingName) {
 		if slices.Contains(hpackLimitsCaptured, name) || strings.HasSuffix(name, "-ios") {

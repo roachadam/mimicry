@@ -125,3 +125,21 @@ for byte, so no behaviour or profile value changed.
 Each new scenario's replay fails when the code is broken the matching
 way: emptying after the block, rounding up, a strict bound, ignoring
 `maxTableSize`, indexing into a 0-byte table, or not indexing into it.
+
+## Amendment 2026-12-31: Windows and Linux
+
+The seven HPACK scenarios were captured on the Windows PC: on Windows 10,
+and in WSL2 (Ubuntu 24.04). Chrome 159, Edge 159, Brave 159 (1.101.68)
+and Firefox 162, 3 samples each, every sample agreeing.
+
+- Each engine behaves as on macOS in every scenario: the same frame cap,
+  the same limit and rounding, the 64 KiB and 0-byte tables, and Chrome's
+  emptying at the oversized entry. Edge and Brave behave as Chrome.
+- Both e2e tests pass for the eight profiles, with no code or profile
+  value changed. Their `maxHeaderFrame` is now W, their
+  `indexLimitPercent` F.
+- The new captures are checked: without its limit, `firefox-162-windows`
+  fails all 21 of its HPACK samples' replays; with a 16384 cap,
+  `chrome-159-linux` fails `TestHPACKLimitsMatchBrowser`.
+- The other profiles (older versions, Safari 26, the iPhone, and Edge and
+  Brave on macOS) keep copied values.
