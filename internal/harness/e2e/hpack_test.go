@@ -19,30 +19,33 @@ import (
 )
 
 // scenarioTraces returns the traces of every scenario p is checked against
-// (its own and those it inherits), by scenario, as captured: HPACK
-// reproduction compares the bytes sent, so inherited ones are not
-// rewritten to p's version.
+// (its own and those it inherits), gzipped or not, by scenario, as
+// captured: HPACK reproduction compares the bytes sent, so inherited ones
+// are not rewritten to p's version.
 func scenarioTraces(t *testing.T, p *profile.Spec) map[*server.Scenario][]*h2trace.Trace {
 	t.Helper()
 
-	files, err := capture.Files(captureDir, p, ".h2trace.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	out := map[*server.Scenario][]*h2trace.Trace{}
-	for _, f := range files {
-		sc, err := server.ScenarioByName(f.Scenario)
-		if err != nil {
-			t.Fatalf("%s: %v", f.Path, err)
-		}
 
-		traces, err := h2trace.Load(f.Path)
+	for _, suffix := range []string{".h2trace.json", ".h2trace.json.gz"} {
+		files, err := capture.Files(captureDir, p, suffix)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		out[sc] = traces
+		for _, f := range files {
+			sc, err := server.ScenarioByName(f.Scenario)
+			if err != nil {
+				t.Fatalf("%s: %v", f.Path, err)
+			}
+
+			traces, err := h2trace.Load(f.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			out[sc] = traces
+		}
 	}
 
 	return out

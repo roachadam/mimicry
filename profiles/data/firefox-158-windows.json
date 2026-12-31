@@ -306,6 +306,7 @@
     "firstStreamId": 3,
     "streamWindowUpdate": 12451840,
     "maxDataFrame": 16000,
+    "maxHeaderFrame": 16384,
     "streamUpdateThreshold": 4194304,
     "connectionUpdateThreshold": 4194304,
     "goawayReply": "NO_ERROR",
@@ -322,6 +323,7 @@
         "cookie": 20
       },
       "literalOnExactMatch": true,
+      "indexLimitPercent": 50,
       "nameMatch": "highest_index",
       "huffman": "always",
       "sizeUpdates": "always"

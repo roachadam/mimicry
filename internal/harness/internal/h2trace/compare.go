@@ -1,8 +1,11 @@
 package h2trace
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"slices"
@@ -10,11 +13,23 @@ import (
 	"strings"
 )
 
-// Load reads a trace file: a JSON array of traces, one per sample.
+// Load reads a trace file: a JSON array of traces, one per sample,
+// gunzipped when its name ends in .gz.
 func Load(path string) ([]*Trace, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+
+	if strings.HasSuffix(path, ".gz") {
+		r, err := gzip.NewReader(bytes.NewReader(data))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+
+		if data, err = io.ReadAll(r); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 
 	var traces []*Trace

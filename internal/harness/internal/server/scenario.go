@@ -36,6 +36,9 @@ type Scenario struct {
 	// HTTP/2 trace all its records (h2trace.Trace.Records); the traces
 	// are written gzipped (capture.Capture.Gzip).
 	recordUploads bool
+	// gzipTraces writes the scenario's traces gzipped, as recordUploads
+	// does (Gzipped): their header blocks run to megabytes.
+	gzipTraces bool
 	// Proxy, when set, has the browser reach the server through the
 	// capture proxy: ProxyHTTP, ProxyHTTPS, ProxySOCKS5, ProxySOCKS4 or
 	// ProxySOCKS4A.
@@ -98,6 +101,12 @@ type Scenario struct {
 // recorded after the browser has quit (RecordedQUIC), not at /done.
 func (sc *Scenario) QuitsBrowser() bool {
 	return sc.quitsBrowser
+}
+
+// Gzipped reports a scenario whose traces are written gzipped
+// (capture.Capture.Gzip: <name>.<scenario>.h2trace.json.gz).
+func (sc *Scenario) Gzipped() bool {
+	return sc.recordUploads || sc.gzipTraces
 }
 
 // ResolvesHosts reports a scenario whose hosts the browser looks up in DNS
@@ -238,6 +247,8 @@ var Scenarios = []*Scenario{
 			},
 		},
 	},
+	HPACKLimits,
+	HPACKLimits2048,
 	{
 		Name:    "slow-idle",
 		Doc:     "a 15 s trickle download, then 11 s idle before a request: window-update timers and pings",

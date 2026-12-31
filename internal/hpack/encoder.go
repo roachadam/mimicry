@@ -124,6 +124,11 @@ func (e *Encoder) appendField(dst []byte, f Field) []byte {
 		nameIdx = e.nameIndex(f.Name)
 	}
 
+	// An entry above the policy's share of the table is not indexed.
+	if p := e.policy.IndexLimitPercent; p > 0 && uint64(len(f.Name)+len(f.Value)+32)*100 > uint64(e.maxSize)*uint64(p) {
+		without = true
+	}
+
 	switch {
 	case never:
 		dst = appendInt(dst, 0x10, 4, nameIdx)

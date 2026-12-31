@@ -723,6 +723,13 @@ func (c *checker) checkHTTP2(h *HTTP2) {
 		c.add("http2.maxDataFrame", "exceeds the largest frame 2^24-1")
 	}
 
+	// A HEADERS frame's priority fields take 5 bytes of its payload.
+	if h.MaxHeaderFrame > maxMaxFrameSize {
+		c.add("http2.maxHeaderFrame", "exceeds the largest frame 2^24-1")
+	} else if h.MaxHeaderFrame != 0 && h.MaxHeaderFrame <= 5 {
+		c.add("http2.maxHeaderFrame", "leaves no room for a header block beside HEADERS' 5 priority bytes")
+	}
+
 	if h.HPACK == nil {
 		c.add("http2.hpack", "is required: how the browser encodes headers is not measured")
 	} else {
@@ -759,6 +766,10 @@ func (c *checker) checkHPACK(p *HPACK) {
 		if p.NeverIndexBelow[n] <= 0 {
 			c.add(path, "must be a positive length")
 		}
+	}
+
+	if p.IndexLimitPercent > 100 {
+		c.add("http2.hpack.indexLimitPercent", "must be a percentage of the table, at most 100")
 	}
 
 	if p.SizeUpdates != SizeUpdatesOnChange && p.SizeUpdates != SizeUpdatesAlways {

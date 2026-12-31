@@ -116,6 +116,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0064](decisions/0064-client-certificates.md) | Client certificates as each browser sends them: `tls.clientAuth` (schemes, resumption, Chrome's dropped first connection), unmeasured is `ErrNotMeasured` | Accepted |
 | [0068](decisions/0068-real-ech.md) | Real ECH from DNS HTTPS records, as each browser sends it (`tls.realEch`, hellogen from the `ech` capture): the browser's config, suite, inner hello and reconnection; GREASE over QUIC, through proxies and where not measured | Accepted |
 | [0074](decisions/0074-bounded-per-origin-state.md) | Per-origin state of a long-lived Transport is bounded (4,096 origins, least recently used out; in-use entries kept; Brave q hashed, not stored) | Accepted |
+| [0075](decisions/0075-hpack-index-limit-and-header-frames.md) | HPACK's indexing limit (`http2.hpack.indexLimitPercent`, a share of the table) and the longest HEADERS or CONTINUATION frame (`http2.maxHeaderFrame`) are profile data, measured by the `hpack-limits` scenarios | Accepted |
 
 ### Proxies and WebSockets
 

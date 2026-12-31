@@ -40,6 +40,9 @@ type peerConfig struct {
 	clock   clockwork.Clock
 	// wrap, if set, wraps the client's end of the pipe.
 	wrap func(net.Conn) net.Conn
+	// rawHeaders delivers HEADERS and CONTINUATION frames as sent,
+	// instead of joined and decoded (peer.headers).
+	rawHeaders bool
 }
 
 // newPeer connects a client for p to a raw server peer over net.Pipe. Frames
@@ -64,7 +67,10 @@ func newPeerWith(t *testing.T, cfg peerConfig) (*Conn, *peer) {
 		frames: make(chan http2.Frame, 256),
 	}
 
-	pr.fr.ReadMetaHeaders = xhpack.NewDecoder(4096, nil)
+	if !cfg.rawHeaders {
+		pr.fr.ReadMetaHeaders = xhpack.NewDecoder(4096, nil)
+	}
+
 	pr.enc = xhpack.NewEncoder(&pr.buf)
 
 	go func() {
@@ -81,12 +87,30 @@ func newPeerWith(t *testing.T, cfg peerConfig) (*Conn, *peer) {
 				return
 			}
 
-			// ReadFrame reuses DATA buffers; keep a copy of what tests need.
-			if d, ok := f.(*http2.DataFrame); ok {
+			// ReadFrame reuses its buffer for DATA payloads and header
+			// block fragments; keep a copy of what tests need.
+			switch fr := f.(type) {
+			case *http2.DataFrame:
 				f = &dataCopy{
-					stream: d.StreamID,
-					data:   bytes.Clone(d.Data()),
-					end:    d.StreamEnded(),
+					stream: fr.StreamID,
+					data:   bytes.Clone(fr.Data()),
+					end:    fr.StreamEnded(),
+				}
+
+			case *http2.HeadersFrame:
+				f = &fragmentCopy{
+					stream:   fr.StreamID,
+					length:   fr.Length,
+					fragment: bytes.Clone(fr.HeaderBlockFragment()),
+					end:      fr.HeadersEnded(),
+				}
+
+			case *http2.ContinuationFrame:
+				f = &fragmentCopy{
+					stream:   fr.StreamID,
+					length:   fr.Length,
+					fragment: bytes.Clone(fr.HeaderBlockFragment()),
+					end:      fr.HeadersEnded(),
 				}
 			}
 
@@ -191,6 +215,17 @@ type dataCopy struct {
 	stream uint32
 	data   []byte
 	end    bool
+}
+
+// fragmentCopy is a HEADERS or CONTINUATION frame under rawHeaders: its
+// payload length (HEADERS' priority fields included), its fragment, and
+// whether it ends the block.
+type fragmentCopy struct {
+	http2.Frame
+	stream   uint32
+	length   uint32
+	fragment []byte
+	end      bool
 }
 
 // next returns the next frame the client sent that is not part of its
@@ -447,27 +482,95 @@ func TestDataFrameCap(t *testing.T) {
 }
 
 // A header block larger than a frame splits into HEADERS and CONTINUATION
-// frames whose payloads, priority fields included, fit MAX_FRAME_SIZE:
-// a server reading strictly gets every frame.
-func TestHeadersSplitFitsFrameSize(t *testing.T) {
-	for _, p := range []*profile.Spec{profiles.ChromeMacOS().Spec(), profiles.FirefoxMacOS().Spec(), profiles.SafariMacOS().Spec()} {
-		t.Run(p.Name, func(t *testing.T) {
-			c, pr := newPeer(t, p, clockwork.NewRealClock())
-			pr.fr.SetMaxReadFrameSize(defaultFrameSize)
+// frames of the browser's length, priority fields included, however large
+// a MAX_FRAME_SIZE the server allows (hpack-limits-2048 captures: Chromium
+// 16374, Firefox and Safari 16384); none exceeds the default 16384.
+func TestHeadersSplit(t *testing.T) {
+	tests := []struct {
+		p     *profile.Spec
+		frame uint32
+	}{
+		{
+			p:     profiles.ChromeMacOS().Spec(),
+			frame: 16374,
+		},
+		{
+			p:     profiles.FirefoxMacOS().Spec(),
+			frame: 16384,
+		},
+		{
+			p:     profiles.SafariMacOS().Spec(),
+			frame: 16384,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.p.Name, func(t *testing.T) {
+			c, pr := newPeerWith(t, peerConfig{
+				profile:    tt.p,
+				clock:      clockwork.NewRealClock(),
+				rawHeaders: true,
+			})
+			// Read what the client sends up to what is allowed, so a frame
+			// longer than the browser's shows as its length.
+			pr.fr.SetMaxReadFrameSize(1 << 16)
 
-			req := get(t, "/big")
-			// Digits code to 5 or 6 bits in Huffman, so 40000 of them
-			// make a block of about 28 KB: two frames or more.
-			req.Header.Set("X-Big", strings.Repeat("0123456789", 4000))
-
-			result := roundTripAsync(c, req)
-			h := pr.headers()
-
-			if got := h.PseudoValue("path"); got != "/big" {
-				t.Fatalf(":path %q, want /big", got)
+			if err := pr.fr.WriteSettings(http2.Setting{
+				ID:  http2.SettingMaxFrameSize,
+				Val: 1 << 16,
+			}); err != nil {
+				t.Fatal(err)
 			}
 
-			pr.respond(h.StreamID, 0, nil, true)
+			pr.sync()
+
+			req := get(t, "/big")
+			// Digits code to 5 or 6 bits in Huffman, so 60000 of them
+			// make a block of about 43 KB: three frames.
+			req.Header.Set("X-Big", strings.Repeat("0123456789", 6000))
+
+			result := roundTripAsync(c, req)
+
+			var (
+				block   []byte
+				lengths []uint32
+				stream  uint32
+			)
+
+			for {
+				f, ok := pr.next().(*fragmentCopy)
+				if !ok {
+					continue
+				}
+
+				stream = f.stream
+				block = append(block, f.fragment...)
+				lengths = append(lengths, f.length)
+
+				if f.end {
+					break
+				}
+			}
+
+			last := len(lengths) - 1
+			if last < 2 || lengths[last] > tt.frame || slices.ContainsFunc(lengths[:last], func(n uint32) bool {
+				return n != tt.frame
+			}) {
+				t.Fatalf("header block frames %v, want three or more, each %d but the last", lengths, tt.frame)
+			}
+
+			fields, err := xhpack.NewDecoder(4096, nil).DecodeFull(block)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !slices.Contains(fields, xhpack.HeaderField{
+				Name:  ":path",
+				Value: "/big",
+			}) {
+				t.Fatalf("header block %v, want :path /big", fields)
+			}
+
+			pr.respond(stream, 0, nil, true)
 
 			if r := <-result; r.err != nil {
 				t.Fatal(r.err)

@@ -68,9 +68,9 @@ type Capture struct {
 	// Scenario names how the server answered (server.Scenario).
 	Scenario string
 	// Gzip writes the HTTP/2 and HTTP/1.1 traces gzipped
-	// (<name>.<scenario>.h2trace.json.gz, .h1trace.json.gz): they hold
-	// every TLS record the client sent (server.Scenario's
-	// recordUploads), thousands per upload.
+	// (<name>.<scenario>.h2trace.json.gz, .h1trace.json.gz) for a
+	// scenario whose traces are large (server.Scenario's Gzipped): every
+	// TLS record of an upload, or megabytes of header blocks.
 	Gzip bool
 }
 

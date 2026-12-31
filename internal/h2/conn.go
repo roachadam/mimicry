@@ -897,6 +897,10 @@ func (c *Conn) writeHeaders(s *stream, head requestHead) error {
 	c.streams[id] = s
 
 	frameSize := int(c.maxFrameSize)
+	if m := c.h2.MaxHeaderFrame; m > 0 {
+		frameSize = min(frameSize, int(m))
+	}
+
 	c.mu.Unlock()
 
 	c.hblock = c.henc.AppendBlock(c.hblock[:0], head.fields)
@@ -904,9 +908,9 @@ func (c *Conn) writeHeaders(s *stream, head requestHead) error {
 	block := c.hblock
 	first := block
 
-	// MAX_FRAME_SIZE bounds the whole payload (RFC 9113, section 4.2): a
-	// HEADERS frame's priority fields take 5 bytes of it, as Firefox
-	// reserves them.
+	// The frame size bounds the whole payload (RFC 9113, section 4.2): a
+	// HEADERS frame's priority fields take 5 bytes of it, as Firefox and
+	// Chromium count them.
 	firstSize := frameSize
 	if c.h2.HeadersPriority != nil {
 		firstSize -= headersPrioritySize

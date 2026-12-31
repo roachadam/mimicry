@@ -91,6 +91,7 @@ All in `internal/harness/e2e`:
 - **`TestURLsMatchBrowser`**: the urls page's URLs.
   - Request target, `Host` or `:authority`, and SNI.
 - **`TestHPACKReproducesBrowserBlocks`**.
+- **`TestHPACKLimitsMatchBrowser`**: how a long header block is split into HEADERS and CONTINUATION frames.
 
 Plan checks (`checkPlans`):
 

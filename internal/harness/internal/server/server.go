@@ -332,7 +332,7 @@ func (s *Server) handle(ctx context.Context, conn net.Conn, cfg *tls.Config, sc 
 
 	c := &capture.Capture{
 		Scenario: sc.Name,
-		Gzip:     sc.recordUploads,
+		Gzip:     sc.Gzipped(),
 	}
 	if p, ok := conn.(interface{ ProxyConn() int }); ok {
 		// A connection the capture proxy let through.

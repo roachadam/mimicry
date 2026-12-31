@@ -203,7 +203,9 @@ retried on another connection. The request is then written:
 
 - **HTTP/2** (`internal/h2`): pseudo-headers in the browser's order, the
   plan's headers, cookies split as the browser splits them, HPACK encoded
-  as the browser encodes, and the stream priority.
+  as the browser encodes (which fields enter the table, up to its share of
+  the table), the stream priority, and a long header block split into
+  frames of the browser's length (`http2.maxHeaderFrame`).
 - **HTTP/1.1** (`internal/h1`): the plan's HTTP/1.1 list, names cased as
   the browser sends them. Headers the profile does not name keep the
   caller's spelling.

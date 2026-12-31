@@ -183,3 +183,4 @@ Behaviour mimicry's code fixes for every profile. Each item: what it does, the e
   - the Brave profiles (0067);
   - `chrome-157-macos`, quick refresh.
 - 2026-12-24: `edge-157-linux`, `edge-158-linux` and `edge-159-linux` (0059).
+- 2026-12-30: the `maxHeaderFrame` and `indexLimitPercent` rows, with the `hpack-limits` captures (0075).

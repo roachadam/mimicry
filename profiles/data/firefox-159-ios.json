@@ -221,6 +221,7 @@
       ":path"
     ],
     "maxDataFrame": 16374,
+    "maxHeaderFrame": 16384,
     "streamUpdateThreshold": 507904,
     "connectionUpdateThreshold": 5242880,
     "splitCookie": true,
@@ -235,6 +236,7 @@
       "neverIndexBelow": {
         "cookie": 20
       },
+      "indexLimitPercent": 75,
       "nameMatch": "static_first",
       "huffman": "shorter",
       "maxTableSize": 4096,
