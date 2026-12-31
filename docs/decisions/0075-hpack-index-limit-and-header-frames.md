@@ -153,5 +153,15 @@ at 16374 whatever MAX_FRAME_SIZE allows. Their copied values were right,
 so no profile changed; `edge-159-macos` and `brave-159-macos` are now
 measured (W, F).
 
-The other profiles (older versions, Safari 26 and the iPhone's) keep
-copied values.
+## Amendment 2026-12-31: the iPhone
+
+Safari 27.3.1, Chrome 160.8195.43 and Firefox 162.1.1 on an iPhone 15 Pro
+(iOS 27.3.1, over Wi-Fi) were captured on all seven HPACK scenarios, 3
+samples each. All three are WebKit and behave as macOS Safari: a limit of
+three quarters, HEADERS and CONTINUATION filled to 16384, the table capped
+at 4096. Both e2e tests pass for `safari-27-ios`, `chrome-160-ios` and
+`firefox-162-ios` with no profile changed, and `server.IOSScenarios` now
+takes the seven scenarios so an iPhone refresh captures them.
+
+The other profiles (older versions, Safari 26 and the older iPhone ones)
+keep copied values.

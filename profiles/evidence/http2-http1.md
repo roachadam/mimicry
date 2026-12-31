@@ -46,7 +46,8 @@ Notes:
     - Chrome caps CONTINUATION at 16374 too, so its HEADERS carries 16369 bytes of block.
     - Every browser keeps its cap when the server allows 64 KiB frames (`hpack-limits-2048`).
     - Edge 159.0.4402.72 and Brave 1.101.63 (Chromium 159) on macOS: the same, every sample of both scenarios, 2026-12-31, macOS 27.3.1 (fetched builds).
-    - W for `chrome-159-macos`, `edge-159-macos`, `brave-159-macos`, `firefox-162-macos`, `safari-27-macos`, `chrome-159-windows`, `edge-159-windows`, `brave-159-windows`, `firefox-162-windows`, `chrome-159-linux`, `edge-159-linux`, `brave-159-linux` and `firefox-162-linux`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
+    - iPhone 15 Pro, iOS 27.3.1, over Wi-Fi, 2026-12-31: Safari 27.3.1, Chrome 160.8195.43 and Firefox 162.1.1 each split at 16384, as macOS Safari.
+    - W for `chrome-159-macos`, `edge-159-macos`, `brave-159-macos`, `firefox-162-macos`, `safari-27-macos`, `chrome-159-windows`, `edge-159-windows`, `brave-159-windows`, `firefox-162-windows`, `chrome-159-linux`, `edge-159-linux`, `brave-159-linux`, `firefox-162-linux`, `safari-27-ios`, `chrome-160-ios` and `firefox-162-ios`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
 13. `TestHPACKLimitsMatchBrowser`: the frames of mimicry's 48 KB block but its last, against every sample of both scenarios.
     - `TestHeadersSplit` (unit: a 43 KB block against a peer allowing 64 KiB frames).
 
@@ -193,7 +194,8 @@ Notes:
    - At 65536 (`hpack-table-65536`): Firefox 32768 and 32769. Safari holds 4096 bytes, so 3072 and 3073 [10].
    - Against a 0-byte table (`hpack-table-0`, 3 samples), every entry is over the limit: Firefox and Safari send every field not matched in the static table as a literal without indexing, from their first request, which goes after they acknowledge the server's SETTINGS.
    - Firefox 162 on Windows and Linux (2026-12-31, captures as in the short claims' note 12): the same as on macOS at every table size, 0 and 65536 included.
-   - F for `firefox-162-macos`, `firefox-162-windows`, `firefox-162-linux` and `safari-27-macos`. Every other Firefox, Safari and iPhone profile: C.
+   - The iPhone's Safari 27.3.1, Chrome 160 and Firefox 162 (all WebKit; iPhone 15 Pro, iOS 27.3.1, over Wi-Fi, 2026-12-31): all seven `hpack-*` scenarios, 3 samples each, every block re-encoded byte for byte at 75.
+   - F for `firefox-162-macos`, `firefox-162-windows`, `firefox-162-linux`, `safari-27-macos`, `safari-27-ios`, `chrome-160-ios` and `firefox-162-ios`. Every other Firefox, Safari and iPhone profile: C.
 10. `hpack-table-65536`: the server allows a 64 KiB table, 3 samples each, 2026-12-30.
     - Chrome 159 and Firefox 162 announce 65536, and refer to all 12 of the 24 KB of entries the page sends twice.
     - Safari 27.3.1 announces 4096 and refers to none of them the second time.

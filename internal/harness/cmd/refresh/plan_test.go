@@ -41,20 +41,31 @@ func TestInheritOnlyCapturedScenarios(t *testing.T) {
 }
 
 // A quick iPhone refresh captures what the older profile has no iPhone's
-// captures of too: safari-26-ios takes nav-redirect-so and others from macOS.
+// captures of too: safari-26-ios takes nav-redirect-so and others from macOS,
+// and the profiles before chrome-160-ios and safari-27-ios the hpack-*
+// scenarios.
 func TestQuickWithMissing(t *testing.T) {
 	t.Chdir("../..") // capturesDir is relative to internal/harness
 
 	quick := server.IOSQuickScenarios()
+
+	hpack := 0
+
+	for _, s := range server.IOSScenarios() {
+		if strings.HasPrefix(s.Scenario.Name, "hpack-") {
+			hpack++
+		}
+	}
 
 	for _, c := range []struct {
 		previous string
 		full     []server.Planned
 		added    int
 	}{
-		{"chrome-157-ios", server.IOSScenarios(), 0},
+		{"chrome-157-ios", server.IOSScenarios(), hpack},
+		{"chrome-160-ios", server.IOSScenarios(), 0},
 		{"safari-27-ios", server.IOSSafariScenarios(), 0},
-		{"safari-26-ios", server.IOSSafariScenarios(), len(server.IOSSafariScenarios()) - len(server.IOSScenarios())},
+		{"safari-26-ios", server.IOSSafariScenarios(), len(server.IOSSafariScenarios()) - len(server.IOSScenarios()) + hpack},
 	} {
 		if got := withMissing(slices.Clone(quick), c.full, c.previous)[len(quick):]; len(got) != c.added {
 			t.Errorf("from %s: %d scenarios beside the quick set, want %d", c.previous, len(got), c.added)
