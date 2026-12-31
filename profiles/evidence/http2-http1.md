@@ -157,6 +157,7 @@ All rows **F**, checked by `TestHPACKReproducesBrowserBlocks`.
 - It covers every header block of every sample of every scenario.
 - It also covers every connection of the six replayed pages for every profile (4249 connections).
 - Each block is re-encoded byte for byte.
+- `TestHPACKRequestsMatchBrowser` sends the seven `hpack-*` pages through mimicry's own connection and compares, against every sample: the navigation's fields (where the browser sent it before acknowledging the server's SETTINGS), and for every request the table size updates sent so far and its page-set headers. The replay sets the table size where the browser acknowledged; this checks mimicry's connection gets there at the same point.
 
 | Claim (`http2.hpack.…`) | Chrome 155 | Firefox 158 | Safari 27 | Safari 26 |
 |---|---|---|---|---|

@@ -81,6 +81,9 @@
 16         -         ./e2e            TestChainedPrioritiesMatchBrowserTraces|TestHPACKReproducesBrowserBlocks
 15         protocol  ./e2e            TestChainedPrioritiesMatchBrowserTraces norace
 15         core      ./e2e            TestHPACKReproducesBrowserBlocks       norace
+# Seven pages through mimicry per captured profile (16), sequentially.
+# Estimated from a local run (32 s under -race), not yet from the runner.
+40         core      ./e2e            TestHPACKRequestsMatchBrowser
 10         protocol  ./e2e            TestConnectionMatchesBrowserTrace
 135        protocol  ./e2e            TestHTTP3DownloadMatchesBrowser
 # h3-discovery waits about 51 s (its pauses and the 35 s idle) in every
