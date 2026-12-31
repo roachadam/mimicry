@@ -68,6 +68,9 @@ const (
 	defaultWindow    = 65535
 	defaultFrameSize = 16384
 	defaultTableSize = 4096
+	// headersPrioritySize is a HEADERS frame's priority fields: the stream
+	// dependency and weight (RFC 9113, 6.2).
+	headersPrioritySize = 5
 	// defaultHeaderListSize bounds a response's header list when the
 	// profile advertises no SETTINGS_MAX_HEADER_LIST_SIZE.
 	defaultHeaderListSize = 1 << 20
@@ -901,8 +904,16 @@ func (c *Conn) writeHeaders(s *stream, head requestHead) error {
 	block := c.hblock
 	first := block
 
-	if len(first) > frameSize {
-		first = block[:frameSize]
+	// MAX_FRAME_SIZE bounds the whole payload (RFC 9113, section 4.2): a
+	// HEADERS frame's priority fields take 5 bytes of it, as Firefox
+	// reserves them.
+	firstSize := frameSize
+	if c.h2.HeadersPriority != nil {
+		firstSize -= headersPrioritySize
+	}
+
+	if len(first) > firstSize {
+		first = block[:firstSize]
 	}
 
 	param := http2.HeadersFrameParam{
