@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-30
-- Commits: (this change)
+- Commits: `90b4f1b`
 
 **Summary.** Two HTTP/2 encoder choices are now profile data, measured
 against the real browsers: the largest entry HPACK adds to its dynamic
