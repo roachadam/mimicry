@@ -151,9 +151,11 @@ type HPACK struct {
 	// IndexLimitPercent is the largest entry, as a percentage of the
 	// dynamic table's size, that enters the table: Firefox 50, Safari 75
 	// (2048 indexed and 2049 not at 4096 for Firefox; 3072 and 3073 for
-	// Safari). A larger field sent with indexing goes as a literal without
-	// indexing instead. Zero: no limit, and an entry larger than the
-	// whole table still enters it, emptying it (Chromium).
+	// Safari). The share is rounded down: 2047 and 2048 at 4095 for
+	// Firefox. A larger field sent with indexing goes as a literal without
+	// indexing instead: at a table of 0, every field the static table does
+	// not hold. Zero: no limit, and an entry larger than the whole table
+	// still enters it, emptying it as it is encoded (Chromium).
 	IndexLimitPercent uint32 `json:"indexLimitPercent,omitempty"`
 	// NameMatch chooses which entry a literal's name refers to when several
 	// carry it: NameMatchStaticFirst or NameMatchHighestIndex.

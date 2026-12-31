@@ -42,9 +42,12 @@ Notes:
     - `TestGoAwayReply` (unit: idle, stream in flight, none).
 12. `maxHeaderFrame`: the payload of every HEADERS and CONTINUATION frame of a header block but its last, HEADERS' priority fields included.
     - Captures: `hpack-limits` and `hpack-limits-2048`, 3 samples each, 2026-12-30, macOS 27.3.1: Chrome 159.0.8154.113, Firefox 162.0.2, Safari 27.3.1. A 39–40 KB block: HEADERS, CONTINUATION, CONTINUATION.
+    - 2026-12-31, Windows 10 and Linux (WSL2, Ubuntu 24.04): these two and the other five HPACK scenarios, 3 samples each. Chrome 159.0.8154.113 and 159.0.8154.112, Edge 159.0.4402.78 and 159.0.4402.72, Brave 1.101.68, Firefox 162.0.2. Chrome, Edge and Brave split as Chrome on macOS, Firefox as on macOS.
     - Chrome caps CONTINUATION at 16374 too, so its HEADERS carries 16369 bytes of block.
     - Every browser keeps its cap when the server allows 64 KiB frames (`hpack-limits-2048`).
-    - W for `chrome-159-macos`, `firefox-162-macos` and `safari-27-macos`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
+    - Edge 159.0.4402.72 and Brave 1.101.63 (Chromium 159) on macOS: the same, every sample of both scenarios, 2026-12-31, macOS 27.3.1 (fetched builds).
+    - iPhone 15 Pro, iOS 27.3.1, over Wi-Fi, 2026-12-31: Safari 27.3.1, Chrome 160.8195.43 and Firefox 162.1.1 each split at 16384, as macOS Safari.
+    - W for `chrome-159-macos`, `edge-159-macos`, `brave-159-macos`, `firefox-162-macos`, `safari-27-macos`, `chrome-159-windows`, `edge-159-windows`, `brave-159-windows`, `firefox-162-windows`, `chrome-159-linux`, `edge-159-linux`, `brave-159-linux`, `firefox-162-linux`, `safari-27-ios`, `chrome-160-ios` and `firefox-162-ios`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
 13. `TestHPACKLimitsMatchBrowser`: the frames of mimicry's 48 KB block but its last, against every sample of both scenarios.
     - `TestHeadersSplit` (unit: a 43 KB block against a peer allowing 64 KiB frames).
 
@@ -154,6 +157,7 @@ All rows **F**, checked by `TestHPACKReproducesBrowserBlocks`.
 - It covers every header block of every sample of every scenario.
 - It also covers every connection of the six replayed pages for every profile (4249 connections).
 - Each block is re-encoded byte for byte.
+- `TestHPACKRequestsMatchBrowser` sends the seven `hpack-*` pages through mimicry's own connection and compares, against every sample: the navigation's fields (where the browser sent it before acknowledging the server's SETTINGS), and for every request the table size updates sent so far and its page-set headers. The replay sets the table size where the browser acknowledged; this checks mimicry's connection gets there at the same point.
 
 | Claim (`http2.hpack.…`) | Chrome 155 | Firefox 158 | Safari 27 | Safari 26 |
 |---|---|---|---|---|
@@ -164,7 +168,7 @@ All rows **F**, checked by `TestHPACKReproducesBrowserBlocks`.
 | `indexLimitPercent` | — (none) [8] | 50 [9] | 75 [9] | C (75) |
 | `nameMatch` | static first | highest index | static first | static first |
 | `huffman` | when shorter | always | when shorter | when shorter |
-| `maxTableSize` | server's | server's | 4096 (`huge-table`) | 4096 |
+| `maxTableSize` | server's [10] | server's [10] | 4096 (`huge-table`, `hpack-table-65536` [10]) | 4096 |
 | `sizeUpdates` | on change [7] | always | always | always |
 
 Notes:
@@ -177,8 +181,23 @@ Notes:
 6. 19 never, 20 indexed.
 7. `huge-table`, `explicit-table`.
 8. Chrome 159 indexes every probe, up to two and a half tables (10240 bytes at 4096): an entry larger than the table empties it.
+   - It empties the table at that entry, as it encodes it (`hpack-evict`, 3 samples, 2026-12-30). Headers before it in the block are referred to. Those after it, already in the table, go as literals with incremental indexing and re-enter it. The oversized literal's name refers to the entry of the same name it is about to evict.
+   - Against a 0-byte table (`hpack-table-0`, 3 samples) it keeps sending every field but `:path` and static matches as a literal with incremental indexing, on every request after the first. Each evicts itself. Its first request goes before it acknowledges the server's SETTINGS, so it indexes into 4096 bytes.
+   - Both follow from no limit and RFC 7541 4.4 emptying.
+   - Chrome, Edge and Brave 159 on Windows and Linux (2026-12-31, captures as in the short claims' note 12) do the same in all seven HPACK scenarios. Brave sends one more field in each request, `sec-gpc`.
+   - Edge 159.0.4402.72 and Brave 1.101.63 on macOS, all seven HPACK scenarios, 3 samples each, 2026-12-31: every header Chrome sends has Chrome's representation and kind of reference, request by request. Brave's one extra header, `sec-gpc`, changes none of them.
+   - F for `chrome-159-macos`, `edge-159-macos`, `brave-159-macos` and the Chrome, Edge and Brave 159 profiles of Windows and Linux. Every other Chromium profile: C.
 9. `hpack-limits` (4096-byte table) and `hpack-limits-2048` (2048), 3 samples each, 2026-12-30 (captures as in the short claims' note 12).
    - Firefox 162: 2048 indexed and 2049 without indexing at 4096; 1024 and 1025 at 2048.
    - Safari 27.3.1: 3072 and 3073 at 4096; 1536 and 1537 at 2048.
    - An entry is its name, value and 32 bytes. Probes every 64 bytes (32 at 2048) from a quarter of the table to a quarter past it, and every byte within 2 of a half, three quarters and all of it: one change each.
-   - F for `firefox-162-macos` and `safari-27-macos`. Every other Firefox, Safari and iPhone profile: C.
+   - Rounding (`hpack-limits-3000`, `hpack-limits-4095`, 3 samples each, 2026-12-30): the share is rounded down, and an entry of exactly the share is indexed. Firefox 1500 and 1501 at 3000, 2047 and 2048 at 4095. Safari 2250 and 2251 at 3000, 3071 and 3072 at 4095.
+   - At 65536 (`hpack-table-65536`): Firefox 32768 and 32769. Safari holds 4096 bytes, so 3072 and 3073 [10].
+   - Against a 0-byte table (`hpack-table-0`, 3 samples), every entry is over the limit: Firefox and Safari send every field not matched in the static table as a literal without indexing, from their first request, which goes after they acknowledge the server's SETTINGS.
+   - Firefox 162 on Windows and Linux (2026-12-31, captures as in the short claims' note 12): the same as on macOS at every table size, 0 and 65536 included.
+   - The iPhone's Safari 27.3.1, Chrome 160 and Firefox 162 (all WebKit; iPhone 15 Pro, iOS 27.3.1, over Wi-Fi, 2026-12-31): all seven `hpack-*` scenarios, 3 samples each, every block re-encoded byte for byte at 75.
+   - F for `firefox-162-macos`, `firefox-162-windows`, `firefox-162-linux`, `safari-27-macos`, `safari-27-ios`, `chrome-160-ios` and `firefox-162-ios`. Every other Firefox, Safari and iPhone profile: C.
+10. `hpack-table-65536`: the server allows a 64 KiB table, 3 samples each, 2026-12-30.
+    - Chrome 159 and Firefox 162 announce 65536, and refer to all 12 of the 24 KB of entries the page sends twice.
+    - Safari 27.3.1 announces 4096 and refers to none of them the second time.
+    - Chrome, Edge and Brave 159 and Firefox 162 on Windows and Linux (2026-12-31) announce 65536 and refer to all 12 too.

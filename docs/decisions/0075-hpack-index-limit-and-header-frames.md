@@ -95,3 +95,73 @@ must remove its entries. The captures add about 7 MB, gzipped.
 
 A capture of another platform or version disagrees, or a browser's limit
 moves with something other than the table size.
+
+## Amendment 2026-12-30: rounding, tables of 0 and 64 KiB, oversized entries
+
+Five more scenarios (`hpack-limits-3000`, `hpack-limits-4095`,
+`hpack-table-0`, `hpack-table-65536`, `hpack-evict`; issues
+[#254](https://github.com/roachadam/mimicry/issues/254) and
+[#256](https://github.com/roachadam/mimicry/issues/256)) checked the
+rest of the post's claims about these fields. Same browsers, 3 samples
+each, every sample agreeing. mimicry already re-encoded every block byte
+for byte, so no behaviour or profile value changed.
+
+- **Rounding:** the share is rounded down, and an entry of exactly the
+  share is indexed. Firefox indexes 1500 and not 1501 at 3000, 2047 and
+  not 2048 at 4095; Safari 2250 and 2251, 3071 and 3072. The existing
+  `size*100 > table*percent` test is that.
+- **A 64 KiB table:** Chrome and Firefox take it (Firefox indexes 32768
+  and not 32769); Safari still announces and uses 4096 (`maxTableSize`).
+- **A 0-byte table:** Firefox and Safari send literals without indexing;
+  Chrome keeps sending literals with incremental indexing, each evicting
+  itself. Both follow from the limit (none for Chrome) and the table in
+  effect.
+- **An entry larger than the table:** Chrome empties its table at that
+  entry while it encodes the block, as `internal/hpack` does. Headers
+  before it are referred to; those after it go as literals and re-enter
+  the table. The post's "never empties fully" is these re-entered
+  entries.
+
+Each new scenario's replay fails when the code is broken the matching
+way: emptying after the block, rounding up, a strict bound, ignoring
+`maxTableSize`, indexing into a 0-byte table, or not indexing into it.
+
+## Amendment 2026-12-31: Windows and Linux
+
+The seven HPACK scenarios were captured on the Windows PC: on Windows 10,
+and in WSL2 (Ubuntu 24.04). Chrome 159, Edge 159, Brave 159 (1.101.68)
+and Firefox 162, 3 samples each, every sample agreeing.
+
+- Each engine behaves as on macOS in every scenario: the same frame cap,
+  the same limit and rounding, the 64 KiB and 0-byte tables, and Chrome's
+  emptying at the oversized entry. Edge and Brave behave as Chrome.
+- Both e2e tests pass for the eight profiles, with no code or profile
+  value changed. Their `maxHeaderFrame` is now W, their
+  `indexLimitPercent` F.
+- The new captures are checked: without its limit, `firefox-162-windows`
+  fails all 21 of its HPACK samples' replays; with a 16384 cap,
+  `chrome-159-linux` fails `TestHPACKLimitsMatchBrowser`.
+
+## Amendment 2026-12-31: Edge and Brave
+
+Edge 159.0.4402.72 and Brave 1.101.63 (Chromium 159), fetched builds,
+macOS 27.3.1, were captured on all seven HPACK scenarios, 3 samples
+each, every sample agreeing. They behave as Chrome 159 on each: no
+indexing limit, the same emptying at an oversized entry and against a
+0-byte table, a 64 KiB table taken, and HEADERS and CONTINUATION capped
+at 16374 whatever MAX_FRAME_SIZE allows. Their copied values were right,
+so no profile changed; `edge-159-macos` and `brave-159-macos` are now
+measured (W, F).
+
+## Amendment 2026-12-31: the iPhone
+
+Safari 27.3.1, Chrome 160.8195.43 and Firefox 162.1.1 on an iPhone 15 Pro
+(iOS 27.3.1, over Wi-Fi) were captured on all seven HPACK scenarios, 3
+samples each. All three are WebKit and behave as macOS Safari: a limit of
+three quarters, HEADERS and CONTINUATION filled to 16384, the table capped
+at 4096. Both e2e tests pass for `safari-27-ios`, `chrome-160-ios` and
+`firefox-162-ios` with no profile changed, and `server.IOSScenarios` now
+takes the seven scenarios so an iPhone refresh captures them.
+
+The other profiles (older versions, Safari 26 and the older iPhone ones)
+keep copied values.
