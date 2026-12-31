@@ -36,19 +36,48 @@ The upload scenarios (`http1-upload`, `h2-upload`) keep every TLS record the cli
 Their traces are gzipped (`.h1trace.json.gz`, `.h2trace.json.gz`).
 See [decision 0052](../decisions/0052-http1-upload-records.md).
 
-## HPACK limits
+## HPACK scenarios
 
-`hpack-limits` and `hpack-limits-2048` (`internal/server/hpacklimits.go`) send page-set headers of chosen sizes by `fetch()`, one request after another (`server.HPACKLimitsRequests`).
+The HPACK scenarios (`internal/server/hpacklimits.go`) run the capture page, then send page-set headers by `fetch()`, one request after another on the page's connection (`Scenario.HPACKRequests`).
 
-- **`/big-block`**: 12 headers of 4000 characters, a header block of about 40 KB: how the browser splits it into HEADERS and CONTINUATION frames.
-- **`/probe/<size>`**: one `x-hpack-probe` header whose HPACK entry (name, value and 32) has that size (`server.HPACKProbeSizes`): which entries the browser keeps out of its dynamic table.
+- **Values**: deterministic, so every sample and mimicry send the same bytes.
+- **Traces**: gzipped (`.h2trace.json.gz`), as they run to megabytes.
+- **Used by**: `TestHPACKReproducesBrowserBlocks`, which re-encodes every block; `hpack-limits` and `hpack-limits-2048` also by `TestHPACKLimitsMatchBrowser`.
+
+### `hpack-limits`, `hpack-limits-2048`
+
+- **`/big-block`**: 12 headers of 4000 characters, a header block of about 40 KB: how the browser splits it into HEADERS and CONTINUATION frames (`http2.maxHeaderFrame`).
+- **`/probe/<size>`**: one `x-hpack-probe` header whose HPACK entry (name, value and 32) has that size (`server.HPACKProbeSizes`): which entries the browser keeps out of its dynamic table (`http2.hpack.indexLimitPercent`).
   - Every table/64 bytes from a quarter of the table to a quarter past it.
   - Every byte within 2 of a half, three quarters and all of the table.
   - Two and a half tables.
 - **Settings**: `hpack-limits` keeps the defaults (a 4096-byte table, 16384-byte frames). `hpack-limits-2048` allows a 2048-byte table and 64 KiB frames: whether the indexing limit is a share of the table, and whether the split follows MAX_FRAME_SIZE.
-- **Values**: deterministic, so every sample and mimicry send the same bytes.
-- **Traces**: gzipped (`.h2trace.json.gz`), as they run to megabytes.
-- **Used by**: `http2.hpack.indexLimitPercent` (`TestHPACKReproducesBrowserBlocks`) and `http2.maxHeaderFrame` (`TestHPACKLimitsMatchBrowser`).
+
+### `hpack-limits-3000`, `hpack-limits-4095`
+
+- **Settings**: a 3000- or a 4095-byte table.
+  - At 3000, a half and three quarters are whole bytes (1500, 2250): is an entry of exactly that share indexed?
+  - At 4095, they fall between bytes (2047.5, 3071.25): which way is the share rounded?
+- **`/probe/<size>`**: as above, but only every byte within 2 of a half, three quarters and all of the table (`hpackRoundingSizes`).
+
+### `hpack-table-0`
+
+- **Settings**: a 0-byte table.
+- **`/repeat/1` to `/repeat/5`**: the same two page-set headers each time: whether the browser stops indexing, or keeps sending literals with incremental indexing that evict themselves.
+
+### `hpack-table-65536`
+
+- **Settings**: a 64 KiB table.
+- **`/fill/1`, `/fill/2`**: 12 headers of 2000-byte entries, twice: whether the second refers to them, so whether the browser's table holds 24 KB (`http2.hpack.maxTableSize`).
+- **`/probe/<size>`**: either side of a half and three quarters of 4096 and of 65536 bytes: the indexing limit at the table the browser took.
+
+### `hpack-evict`
+
+- **Settings**: the defaults (a 4096-byte table).
+- **Headers**: `x-hpack-evict-a`, `-b`, `-c`, `-m`, `-x`, `-y`, `-z`, short values. Chrome mixes them in among its own headers.
+- **`/evict/warm-1`, `/evict/warm-2`**: put them in the table, then refer to them.
+- **`/evict/oversized`**: `x-hpack-evict-m` with a 6000-byte entry, larger than the table: when a browser that indexes it (Chrome) empties its table. Emptied at that entry, the headers before it are referred to and those after it are not. Emptied once the block is encoded, all of them are referred to.
+- **`/evict/after-1`, `/evict/after-2`**: the warm request again: what the table kept.
 
 ## HelloRetryRequest
 

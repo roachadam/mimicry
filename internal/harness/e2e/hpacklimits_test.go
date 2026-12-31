@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/net/http2"
-
 	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/harness/internal/h2trace"
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
@@ -19,7 +17,7 @@ import (
 )
 
 // The hpack-limits pages through mimicry: the navigation, then each fetch()
-// of server.HPACKLimitsRequests with its page-set headers. The big block's
+// of the scenario's HPACKRequests with its page-set headers. The big block's
 // HEADERS and CONTINUATION frames, all but its last, are as long as the
 // browser's in every sample: the most each browser puts in one frame,
 // whatever SETTINGS_MAX_FRAME_SIZE allows (64 KiB in hpack-limits-2048).
@@ -70,12 +68,7 @@ func TestHPACKLimitsMatchBrowser(t *testing.T) {
 
 					send("/", nil, mimicry.Request{})
 
-					table := uint32(4096)
-					if v, ok := sc.Setting(http2.SettingHeaderTableSize); ok {
-						table = v
-					}
-
-					for _, r := range server.HPACKLimitsRequests(int(table)) {
+					for _, r := range sc.HPACKRequests() {
 						send(r.Path, r.Headers, mimicry.Request{
 							Kind: mimicry.Fetch,
 							From: page,

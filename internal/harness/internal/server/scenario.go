@@ -39,6 +39,9 @@ type Scenario struct {
 	// gzipTraces writes the scenario's traces gzipped, as recordUploads
 	// does (Gzipped): their header blocks run to megabytes.
 	gzipTraces bool
+	// hpackRequests are an HPACK scenario's fetch() requests after the
+	// capture page (HPACKRequests).
+	hpackRequests []HPACKRequest
 	// Proxy, when set, has the browser reach the server through the
 	// capture proxy: ProxyHTTP, ProxyHTTPS, ProxySOCKS5, ProxySOCKS4 or
 	// ProxySOCKS4A.
@@ -249,6 +252,11 @@ var Scenarios = []*Scenario{
 	},
 	HPACKLimits,
 	HPACKLimits2048,
+	HPACKLimits3000,
+	HPACKLimits4095,
+	HPACKTable0,
+	HPACKTable65536,
+	HPACKEvict,
 	{
 		Name:    "slow-idle",
 		Doc:     "a 15 s trickle download, then 11 s idle before a request: window-update timers and pings",

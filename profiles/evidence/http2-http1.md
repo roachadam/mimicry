@@ -164,7 +164,7 @@ All rows **F**, checked by `TestHPACKReproducesBrowserBlocks`.
 | `indexLimitPercent` | — (none) [8] | 50 [9] | 75 [9] | C (75) |
 | `nameMatch` | static first | highest index | static first | static first |
 | `huffman` | when shorter | always | when shorter | when shorter |
-| `maxTableSize` | server's | server's | 4096 (`huge-table`) | 4096 |
+| `maxTableSize` | server's [10] | server's [10] | 4096 (`huge-table`, `hpack-table-65536` [10]) | 4096 |
 | `sizeUpdates` | on change [7] | always | always | always |
 
 Notes:
@@ -177,8 +177,17 @@ Notes:
 6. 19 never, 20 indexed.
 7. `huge-table`, `explicit-table`.
 8. Chrome 159 indexes every probe, up to two and a half tables (10240 bytes at 4096): an entry larger than the table empties it.
+   - It empties the table at that entry, as it encodes it (`hpack-evict`, 3 samples, 2026-12-30). Headers before it in the block are referred to. Those after it, already in the table, go as literals with incremental indexing and re-enter it. The oversized literal's name refers to the entry of the same name it is about to evict.
+   - Against a 0-byte table (`hpack-table-0`, 3 samples) it keeps sending every field but `:path` and static matches as a literal with incremental indexing, on every request after the first. Each evicts itself. Its first request goes before it acknowledges the server's SETTINGS, so it indexes into 4096 bytes.
+   - Both follow from no limit and RFC 7541 4.4 emptying.
 9. `hpack-limits` (4096-byte table) and `hpack-limits-2048` (2048), 3 samples each, 2026-12-30 (captures as in the short claims' note 12).
    - Firefox 162: 2048 indexed and 2049 without indexing at 4096; 1024 and 1025 at 2048.
    - Safari 27.3.1: 3072 and 3073 at 4096; 1536 and 1537 at 2048.
    - An entry is its name, value and 32 bytes. Probes every 64 bytes (32 at 2048) from a quarter of the table to a quarter past it, and every byte within 2 of a half, three quarters and all of it: one change each.
+   - Rounding (`hpack-limits-3000`, `hpack-limits-4095`, 3 samples each, 2026-12-30): the share is rounded down, and an entry of exactly the share is indexed. Firefox 1500 and 1501 at 3000, 2047 and 2048 at 4095. Safari 2250 and 2251 at 3000, 3071 and 3072 at 4095.
+   - At 65536 (`hpack-table-65536`): Firefox 32768 and 32769. Safari holds 4096 bytes, so 3072 and 3073 [10].
+   - Against a 0-byte table (`hpack-table-0`, 3 samples), every entry is over the limit: Firefox and Safari send every field not matched in the static table as a literal without indexing, from their first request, which goes after they acknowledge the server's SETTINGS.
    - F for `firefox-162-macos` and `safari-27-macos`. Every other Firefox, Safari and iPhone profile: C.
+10. `hpack-table-65536`: the server allows a 64 KiB table, 3 samples each, 2026-12-30.
+    - Chrome 159 and Firefox 162 announce 65536, and refer to all 12 of the 24 KB of entries the page sends twice.
+    - Safari 27.3.1 announces 4096 and refers to none of them the second time.

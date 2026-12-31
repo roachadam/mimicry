@@ -95,3 +95,33 @@ must remove its entries. The captures add about 7 MB, gzipped.
 
 A capture of another platform or version disagrees, or a browser's limit
 moves with something other than the table size.
+
+## Amendment 2026-12-30: rounding, tables of 0 and 64 KiB, oversized entries
+
+Five more scenarios (`hpack-limits-3000`, `hpack-limits-4095`,
+`hpack-table-0`, `hpack-table-65536`, `hpack-evict`; issues
+[#254](https://github.com/roachadam/mimicry/issues/254) and
+[#256](https://github.com/roachadam/mimicry/issues/256)) checked the
+rest of the post's claims about these fields. Same browsers, 3 samples
+each, every sample agreeing. mimicry already re-encoded every block byte
+for byte, so no behaviour or profile value changed.
+
+- **Rounding:** the share is rounded down, and an entry of exactly the
+  share is indexed. Firefox indexes 1500 and not 1501 at 3000, 2047 and
+  not 2048 at 4095; Safari 2250 and 2251, 3071 and 3072. The existing
+  `size*100 > table*percent` test is that.
+- **A 64 KiB table:** Chrome and Firefox take it (Firefox indexes 32768
+  and not 32769); Safari still announces and uses 4096 (`maxTableSize`).
+- **A 0-byte table:** Firefox and Safari send literals without indexing;
+  Chrome keeps sending literals with incremental indexing, each evicting
+  itself. Both follow from the limit (none for Chrome) and the table in
+  effect.
+- **An entry larger than the table:** Chrome empties its table at that
+  entry while it encodes the block, as `internal/hpack` does. Headers
+  before it are referred to; those after it go as literals and re-enter
+  the table. The post's "never empties fully" is these re-entered
+  entries.
+
+Each new scenario's replay fails when the code is broken the matching
+way: emptying after the block, rounding up, a strict bound, ignoring
+`maxTableSize`, indexing into a 0-byte table, or not indexing into it.
