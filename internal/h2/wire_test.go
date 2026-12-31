@@ -446,6 +446,36 @@ func TestDataFrameCap(t *testing.T) {
 	<-result
 }
 
+// A header block larger than a frame splits into HEADERS and CONTINUATION
+// frames whose payloads, priority fields included, fit MAX_FRAME_SIZE:
+// a server reading strictly gets every frame.
+func TestHeadersSplitFitsFrameSize(t *testing.T) {
+	for _, p := range []*profile.Spec{profiles.ChromeMacOS().Spec(), profiles.FirefoxMacOS().Spec(), profiles.SafariMacOS().Spec()} {
+		t.Run(p.Name, func(t *testing.T) {
+			c, pr := newPeer(t, p, clockwork.NewRealClock())
+			pr.fr.SetMaxReadFrameSize(defaultFrameSize)
+
+			req := get(t, "/big")
+			// Digits code to 5 or 6 bits in Huffman, so 40000 of them
+			// make a block of about 28 KB: two frames or more.
+			req.Header.Set("X-Big", strings.Repeat("0123456789", 4000))
+
+			result := roundTripAsync(c, req)
+			h := pr.headers()
+
+			if got := h.PseudoValue("path"); got != "/big" {
+				t.Fatalf(":path %q, want /big", got)
+			}
+
+			pr.respond(h.StreamID, 0, nil, true)
+
+			if r := <-result; r.err != nil {
+				t.Fatal(r.err)
+			}
+		})
+	}
+}
+
 // Chrome returns any owed credit 5 s after its last WINDOW_UPDATE,
 // connection first, as in the slow-idle captures.
 func TestWindowUpdateInterval(t *testing.T) {
