@@ -40,6 +40,12 @@ type HTTP2 struct {
 	// MaxDataFrame caps the payload of the DATA frames carrying a request
 	// body. Zero uses the peer's SETTINGS_MAX_FRAME_SIZE; the smaller wins.
 	MaxDataFrame uint32 `json:"maxDataFrame,omitempty"`
+	// MaxHeaderFrame caps the payload of the HEADERS and CONTINUATION
+	// frames carrying a header block, HEADERS' priority fields included:
+	// Chromium 16374, Firefox and Safari 16384, whatever larger
+	// SETTINGS_MAX_FRAME_SIZE the server allows. Zero uses the peer's
+	// SETTINGS_MAX_FRAME_SIZE; the smaller wins.
+	MaxHeaderFrame uint32 `json:"maxHeaderFrame,omitempty"`
 	// StreamUpdateThreshold and ConnectionUpdateThreshold are how many
 	// received bytes the reader consumes before a WINDOW_UPDATE returns them,
 	// per stream and for the connection. Zero means half the window.
@@ -142,6 +148,13 @@ type HPACK struct {
 	// entry exactly as a literal naming that entry (Firefox), instead of as
 	// an indexed field (Chromium, Safari).
 	LiteralOnExactMatch bool `json:"literalOnExactMatch,omitempty"`
+	// IndexLimitPercent is the largest entry, as a percentage of the
+	// dynamic table's size, that enters the table: Firefox 50, Safari 75
+	// (2048 indexed and 2049 not at 4096 for Firefox; 3072 and 3073 for
+	// Safari). A larger field sent with indexing goes as a literal without
+	// indexing instead. Zero: no limit, and an entry larger than the
+	// whole table still enters it, emptying it (Chromium).
+	IndexLimitPercent uint32 `json:"indexLimitPercent,omitempty"`
 	// NameMatch chooses which entry a literal's name refers to when several
 	// carry it: NameMatchStaticFirst or NameMatchHighestIndex.
 	NameMatch NameMatchRule `json:"nameMatch"`

@@ -706,6 +706,27 @@ func TestValidate(t *testing.T) {
 			want: "positive length",
 		},
 		{
+			name: "index limit above the table",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.HTTP2.HPACK = &HPACK{
+					IndexLimitPercent: 101,
+					NameMatch:         NameMatchStaticFirst,
+					Huffman:           HuffmanShorter,
+					SizeUpdates:       SizeUpdatesOnChange,
+				}
+			},
+			path: "http2.hpack.indexLimitPercent",
+			want: "at most 100",
+		},
+		{
+			name: "header frame too small for a block",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.HTTP2.MaxHeaderFrame = 5
+			},
+			path: "http2.maxHeaderFrame",
+			want: "no room for a header block",
+		},
+		{
 			name: "unknown size update rule",
 			mutate: func(_ *testing.T, p *Spec) {
 				p.HTTP2.HPACK = &HPACK{

@@ -272,7 +272,12 @@ func dropSideConnections(p *profile.Spec, pages []*capture.Page) {
 func loadH2Traces(t testing.TB, p *profile.Spec, scenario string) ([]*h2trace.Trace, error) {
 	t.Helper()
 
-	path, file, rw := capturePath(t, p, scenario, ".h2trace.json")
+	rest := ".h2trace.json"
+	if sc, err := server.ScenarioByName(scenario); err == nil && sc.Gzipped() {
+		rest += ".gz"
+	}
+
+	path, file, rw := capturePath(t, p, scenario, rest)
 	skipIfMissing(t, path, file)
 
 	traces, err := h2trace.Load(path)
@@ -458,7 +463,7 @@ func missingWhy(file string) (string, bool) {
 // needing one is skipped. Any other missing capture fails. Keyed by the file
 // of the profile that holds the scenario's captures, so a profile that
 // inherits the scenario (capturesFrom) inherits the entry too.
-var missingCaptures = withClientCertMissing(withTwinsMissing(map[string]string{
+var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMissing(map[string]string{
 	"safari-26-macos.proxy-auth.proxytrace.json":    "Safari 26 proxy credentials were never captured",
 	"safari-26-macos.proxy-plain-auth.h1trace.json": "Safari 26 proxy credentials were never captured",
 	// Safari answers a proxy's 407 only with credentials macOS holds: a
@@ -525,7 +530,7 @@ var missingCaptures = withClientCertMissing(withTwinsMissing(map[string]string{
 	// TestInheritedProfile's synthetic profile inherits only the scenarios
 	// chrome-155-macos has captures of.
 	testprofiles.InheritingName: "chrome-155-macos, whose captures it inherits, has none",
-}))
+})))
 
 // withTwinsMissing adds to missing an entry for each cookie twin
 // (server.CookieTwins) of each profile in profiles, with why.

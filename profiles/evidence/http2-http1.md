@@ -11,6 +11,7 @@
 | `pseudoHeaderOrder` | W+ | W+ | W+ | `TestProfilesMatchCaptures` |
 | `firstStreamId`, `streamWindowUpdate` | — (1, none) | W+: stream 3, 12451840 per stream | — | `TestProfilesMatchCaptures` |
 | `maxDataFrame` [3] | W+: 16375 | W+: 16000 | W+: 16374 | [4] |
+| `maxHeaderFrame` [12] | W: 16374 | W: 16384 | W: 16384 (26: C) | [13] |
 | `streamUpdateThreshold`, `connectionUpdateThreshold` | W | W | W | [5] |
 | `windowUpdateIntervalMs` [6] | W (`slow-idle`) | — | — | `TestWindowUpdateInterval` [7] |
 | `idlePingMs` [8] | W (`slow-idle`) | — (never pings) | — (never pings) | `TestIdlePing` [7] |
@@ -39,6 +40,13 @@ Notes:
     - The trace keeps no last stream ID; mimicry sends 0.
 11. `TestHTTP3EdgeMatchesBrowser`: the GOAWAY on each TCP connection of the h3 pages.
     - `TestGoAwayReply` (unit: idle, stream in flight, none).
+12. `maxHeaderFrame`: the payload of every HEADERS and CONTINUATION frame of a header block but its last, HEADERS' priority fields included.
+    - Captures: `hpack-limits` and `hpack-limits-2048`, 3 samples each, 2026-12-30, macOS 27.3.1: Chrome 159.0.8154.113, Firefox 162.0.2, Safari 27.3.1. A 39–40 KB block: HEADERS, CONTINUATION, CONTINUATION.
+    - Chrome caps CONTINUATION at 16374 too, so its HEADERS carries 16369 bytes of block.
+    - Every browser keeps its cap when the server allows 64 KiB frames (`hpack-limits-2048`).
+    - W for `chrome-159-macos`, `firefox-162-macos` and `safari-27-macos`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
+13. `TestHPACKLimitsMatchBrowser`: the frames of mimicry's 48 KB block but its last, against every sample of both scenarios.
+    - `TestHeadersSplit` (unit: a 43 KB block against a peer allowing 64 KiB frames).
 
 ## Long claims
 
@@ -71,7 +79,7 @@ How the preface, SETTINGS, WINDOW_UPDATE and the first request's frames are cut 
   - `TestConnectionMatchesBrowserTrace` compares mimicry's cut with it.
   - A request's frames go out in one write (`internal/h2`).
   - Firefox's HEADERS and stream WINDOW_UPDATE share a record on every request captured.
-  - A header block long enough for CONTINUATION is not captured.
+  - The records of a header block long enough for CONTINUATION are not captured: the `hpack-limits` block comes after a connection's first 16 records.
   - Decision 0042.
 
 ### `chainPriorities`
@@ -153,6 +161,7 @@ All rows **F**, checked by `TestHPACKReproducesBrowserBlocks`.
 | `neverIndexed` | — | `authorization` (replays) | `authorization` [4] | `authorization` [5] |
 | `neverIndexBelow` | — (indexes every cookie) | `cookie` under 20 bytes [6] | same | same |
 | `literalOnExactMatch` | — | yes | — | — |
+| `indexLimitPercent` | — (none) [8] | 50 [9] | 75 [9] | C (75) |
 | `nameMatch` | static first | highest index | static first | static first |
 | `huffman` | when shorter | always | when shorter | when shorter |
 | `maxTableSize` | server's | server's | 4096 (`huge-table`) | 4096 |
@@ -167,3 +176,9 @@ Notes:
 5. Its own replays: nytimes 3, zillow 9, as Safari 27.
 6. 19 never, 20 indexed.
 7. `huge-table`, `explicit-table`.
+8. Chrome 159 indexes every probe, up to two and a half tables (10240 bytes at 4096): an entry larger than the table empties it.
+9. `hpack-limits` (4096-byte table) and `hpack-limits-2048` (2048), 3 samples each, 2026-12-30 (captures as in the short claims' note 12).
+   - Firefox 162: 2048 indexed and 2049 without indexing at 4096; 1024 and 1025 at 2048.
+   - Safari 27.3.1: 3072 and 3073 at 4096; 1536 and 1537 at 2048.
+   - An entry is its name, value and 32 bytes. Probes every 64 bytes (32 at 2048) from a quarter of the table to a quarter past it, and every byte within 2 of a half, three quarters and all of it: one change each.
+   - F for `firefox-162-macos` and `safari-27-macos`. Every other Firefox, Safari and iPhone profile: C.

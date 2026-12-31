@@ -36,6 +36,20 @@ The upload scenarios (`http1-upload`, `h2-upload`) keep every TLS record the cli
 Their traces are gzipped (`.h1trace.json.gz`, `.h2trace.json.gz`).
 See [decision 0052](../decisions/0052-http1-upload-records.md).
 
+## HPACK limits
+
+`hpack-limits` and `hpack-limits-2048` (`internal/server/hpacklimits.go`) send page-set headers of chosen sizes by `fetch()`, one request after another (`server.HPACKLimitsRequests`).
+
+- **`/big-block`**: 12 headers of 4000 characters, a header block of about 40 KB: how the browser splits it into HEADERS and CONTINUATION frames.
+- **`/probe/<size>`**: one `x-hpack-probe` header whose HPACK entry (name, value and 32) has that size (`server.HPACKProbeSizes`): which entries the browser keeps out of its dynamic table.
+  - Every table/64 bytes from a quarter of the table to a quarter past it.
+  - Every byte within 2 of a half, three quarters and all of the table.
+  - Two and a half tables.
+- **Settings**: `hpack-limits` keeps the defaults (a 4096-byte table, 16384-byte frames). `hpack-limits-2048` allows a 2048-byte table and 64 KiB frames: whether the indexing limit is a share of the table, and whether the split follows MAX_FRAME_SIZE.
+- **Values**: deterministic, so every sample and mimicry send the same bytes.
+- **Traces**: gzipped (`.h2trace.json.gz`), as they run to megabytes.
+- **Used by**: `http2.hpack.indexLimitPercent` (`TestHPACKReproducesBrowserBlocks`) and `http2.maxHeaderFrame` (`TestHPACKLimitsMatchBrowser`).
+
 ## HelloRetryRequest
 
 The `hrr` scenario's page fetches three times from `www.hrr-b.test`.

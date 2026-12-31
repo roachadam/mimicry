@@ -439,6 +439,7 @@
       ":path"
     ],
     "maxDataFrame": 16375,
+    "maxHeaderFrame": 16374,
     "streamUpdateThreshold": 3145729,
     "connectionUpdateThreshold": 7864321,
     "windowUpdateIntervalMs": 5000,
