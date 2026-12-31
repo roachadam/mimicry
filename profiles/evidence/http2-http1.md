@@ -45,7 +45,8 @@ Notes:
     - 2026-12-31, Windows 10 and Linux (WSL2, Ubuntu 24.04): these two and the other five HPACK scenarios, 3 samples each. Chrome 159.0.8154.113 and 159.0.8154.112, Edge 159.0.4402.78 and 159.0.4402.72, Brave 1.101.68, Firefox 162.0.2. Chrome, Edge and Brave split as Chrome on macOS, Firefox as on macOS.
     - Chrome caps CONTINUATION at 16374 too, so its HEADERS carries 16369 bytes of block.
     - Every browser keeps its cap when the server allows 64 KiB frames (`hpack-limits-2048`).
-    - W for `chrome-159-macos`, `firefox-162-macos`, `safari-27-macos`, `chrome-159-windows`, `edge-159-windows`, `brave-159-windows`, `firefox-162-windows`, `chrome-159-linux`, `edge-159-linux`, `brave-159-linux` and `firefox-162-linux`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
+    - Edge 159.0.4402.72 and Brave 1.101.63 (Chromium 159) on macOS: the same, every sample of both scenarios, 2026-12-31, macOS 27.3.1 (fetched builds).
+    - W for `chrome-159-macos`, `edge-159-macos`, `brave-159-macos`, `firefox-162-macos`, `safari-27-macos`, `chrome-159-windows`, `edge-159-windows`, `brave-159-windows`, `firefox-162-windows`, `chrome-159-linux`, `edge-159-linux`, `brave-159-linux` and `firefox-162-linux`. Every other profile: C from its engine's (Chrome, Edge and Brave from Chrome; desktop Firefox from Firefox; Safari and the iPhone's Chrome and Firefox from Safari).
 13. `TestHPACKLimitsMatchBrowser`: the frames of mimicry's 48 KB block but its last, against every sample of both scenarios.
     - `TestHeadersSplit` (unit: a 43 KB block against a peer allowing 64 KiB frames).
 
@@ -182,7 +183,8 @@ Notes:
    - Against a 0-byte table (`hpack-table-0`, 3 samples) it keeps sending every field but `:path` and static matches as a literal with incremental indexing, on every request after the first. Each evicts itself. Its first request goes before it acknowledges the server's SETTINGS, so it indexes into 4096 bytes.
    - Both follow from no limit and RFC 7541 4.4 emptying.
    - Chrome, Edge and Brave 159 on Windows and Linux (2026-12-31, captures as in the short claims' note 12) do the same in all seven HPACK scenarios. Brave sends one more field in each request, `sec-gpc`.
-   - F for `chrome-159-macos` and the Chrome, Edge and Brave 159 profiles of Windows and Linux. Every other Chromium profile: C.
+   - Edge 159.0.4402.72 and Brave 1.101.63 on macOS, all seven HPACK scenarios, 3 samples each, 2026-12-31: every header Chrome sends has Chrome's representation and kind of reference, request by request. Brave's one extra header, `sec-gpc`, changes none of them.
+   - F for `chrome-159-macos`, `edge-159-macos`, `brave-159-macos` and the Chrome, Edge and Brave 159 profiles of Windows and Linux. Every other Chromium profile: C.
 9. `hpack-limits` (4096-byte table) and `hpack-limits-2048` (2048), 3 samples each, 2026-12-30 (captures as in the short claims' note 12).
    - Firefox 162: 2048 indexed and 2049 without indexing at 4096; 1024 and 1025 at 2048.
    - Safari 27.3.1: 3072 and 3073 at 4096; 1536 and 1537 at 2048.

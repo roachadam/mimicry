@@ -186,3 +186,4 @@ Behaviour mimicry's code fixes for every profile. Each item: what it does, the e
 - 2026-12-30: the `maxHeaderFrame` and `indexLimitPercent` rows, with the `hpack-limits` captures (0075).
 - 2026-12-30: `indexLimitPercent` rounding, `maxTableSize` at 65536, a 0-byte table and Chrome's oversized entries, with the `hpack-limits-3000`, `hpack-limits-4095`, `hpack-table-0`, `hpack-table-65536` and `hpack-evict` captures (0075, amendment).
 - 2026-12-31: the `maxHeaderFrame` and `indexLimitPercent` rows of Chrome, Edge and Brave 159 and Firefox 162 on Windows and Linux, C to W and F, with their captures of the seven HPACK scenarios (0075, amendment 2026-12-31).
+- 2026-12-31: `maxHeaderFrame` W and `indexLimitPercent` F for `edge-159-macos` and `brave-159-macos`, with their captures of the seven HPACK scenarios (0075, amendment).

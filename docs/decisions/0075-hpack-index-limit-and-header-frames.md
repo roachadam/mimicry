@@ -141,5 +141,17 @@ and Firefox 162, 3 samples each, every sample agreeing.
 - The new captures are checked: without its limit, `firefox-162-windows`
   fails all 21 of its HPACK samples' replays; with a 16384 cap,
   `chrome-159-linux` fails `TestHPACKLimitsMatchBrowser`.
-- The other profiles (older versions, Safari 26, the iPhone, and Edge and
-  Brave on macOS) keep copied values.
+
+## Amendment 2026-12-31: Edge and Brave
+
+Edge 159.0.4402.72 and Brave 1.101.63 (Chromium 159), fetched builds,
+macOS 27.3.1, were captured on all seven HPACK scenarios, 3 samples
+each, every sample agreeing. They behave as Chrome 159 on each: no
+indexing limit, the same emptying at an oversized entry and against a
+0-byte table, a 64 KiB table taken, and HEADERS and CONTINUATION capped
+at 16374 whatever MAX_FRAME_SIZE allows. Their copied values were right,
+so no profile changed; `edge-159-macos` and `brave-159-macos` are now
+measured (W, F).
+
+The other profiles (older versions, Safari 26 and the iPhone's) keep
+copied values.

@@ -117,10 +117,12 @@ func splitFrames(t *testing.T, tr *h2trace.Trace, path string) string {
 }
 
 // hpackLimitsCaptured are the profiles with captures of hpack-limits and
-// hpack-limits-2048: macOS 27.3.1 on 2026-12-30; Windows 10 and Linux
-// (WSL2, Ubuntu 24.04) on 2026-12-31.
+// hpack-limits-2048: macOS 27.3.1 on 2026-12-30 (Edge and Brave on
+// 2026-12-31); Windows 10 and Linux (WSL2, Ubuntu 24.04) on 2026-12-31.
 var hpackLimitsCaptured = []string{
+	"brave-159-macos",
 	"chrome-159-macos",
+	"edge-159-macos",
 	"firefox-162-macos",
 	"safari-27-macos",
 	"chrome-159-windows",
