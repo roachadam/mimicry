@@ -88,8 +88,13 @@ type Relay struct {
 	target   Target
 	imp      [2]Impairment
 	sessions map[netip.AddrPort]*session
-	stats    Stats
-	closed   bool
+	// v6: RebindAddress moved the relay to IPv6, so a session started
+	// since (a client that moved to a new local port: Chrome's
+	// pathDegrading migrate) reaches the server from IPv6 too, as behind
+	// the network that changed.
+	v6     bool
+	stats  Stats
+	closed bool
 
 	sched scheduler
 	wg    sync.WaitGroup
@@ -187,6 +192,14 @@ func (r *Relay) rebind(family bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if family {
+		if !r.v6 && !r.target.IPv6.IsValid() {
+			return errors.New("udprelay: the target has no IPv6 address")
+		}
+
+		r.v6 = !r.v6
+	}
+
 	for _, s := range r.sessions {
 		v6 := s.v6 != family
 		if v6 && !s.target.IPv6.IsValid() {
@@ -275,7 +288,7 @@ func (r *Relay) session(from netip.AddrPort) (*session, error) {
 		return nil, net.ErrClosed
 	}
 
-	up, err := listenUpstream(false)
+	up, err := listenUpstream(r.v6)
 	if err != nil {
 		return nil, err
 	}
@@ -284,6 +297,7 @@ func (r *Relay) session(from netip.AddrPort) (*session, error) {
 	s := &session{
 		client: from,
 		target: r.target,
+		v6:     r.v6,
 		up:     up,
 		rng: [2]*rand.Rand{
 			rand.New(rand.NewPCG(r.seed, 2*n)),   //nolint:gosec // impairments are seeded on purpose
