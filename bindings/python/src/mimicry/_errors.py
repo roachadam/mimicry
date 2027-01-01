@@ -60,6 +60,16 @@ class MimicryError(Exception):
         return (_rebuild, (_base_of(type(self)), self.message, tuple(self.matches), self.__dict__))
 
 
+class DeprecatedProfileWarning(FutureWarning):
+    """A client was made with a deprecated built-in profile (decision 0035).
+
+    The profile still works. It is a snapshot of a browser version older
+    than the supported ones: it is no longer refreshed and may drift from
+    the real browser. Silence it with
+    ``warnings.simplefilter("ignore", mimicry.DeprecatedProfileWarning)``.
+    """
+
+
 class InternalError(MimicryError):
     """Any error without a code of its own; also a bug in the core."""
 

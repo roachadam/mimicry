@@ -37,7 +37,10 @@ export interface ProfileList {
 
 /** Lists the built-in profiles. */
 export async function listProfiles(): Promise<ProfileList> {
-  const core = await defaultCore();
+  return listProfilesOn(await defaultCore());
+}
+
+async function listProfilesOn(core: Core): Promise<ProfileList> {
   const r = await core.call({ case: "listProfiles", value: {} });
   if (r.result.case !== "profiles") {
     throw new ProtocolError("mimicry: ListProfiles' reply has no profiles");
@@ -47,6 +50,37 @@ export async function listProfiles(): Promise<ProfileList> {
     names: r.result.value.names,
     supported: r.result.value.supported,
   };
+}
+
+const profileLists = new WeakMap<Core, Promise<ProfileList>>();
+const warnedDeprecated = new Set<string>();
+
+/**
+ * Warns, once per name, when a client is made with a deprecated built-in
+ * profile (decision 0035): it still works, but is a snapshot of an older
+ * browser version. Node prints it as a DeprecationWarning; code
+ * MIMICRY_DEPRECATED_PROFILE.
+ */
+export async function warnIfDeprecated(core: Core, name: string): Promise<void> {
+  if (warnedDeprecated.has(name)) {
+    return;
+  }
+
+  let list = profileLists.get(core);
+  if (list === undefined) {
+    list = listProfilesOn(core);
+    list.catch(() => profileLists.delete(core));
+    profileLists.set(core, list);
+  }
+
+  const { names, supported } = await list;
+  if (names.includes(name) && !supported.includes(name) && !warnedDeprecated.has(name)) {
+    warnedDeprecated.add(name);
+    process.emitWarning(
+      `mimicry: profile "${name}" is deprecated: a snapshot of an older browser version, no longer refreshed, that may drift from the real browser. listProfiles().supported lists the supported ones.`,
+      { type: "DeprecationWarning", code: "MIMICRY_DEPRECATED_PROFILE" },
+    );
+  }
 }
 
 async function readAll(core: Core, method: Method): Promise<[string, string, Uint8Array]> {

@@ -37,6 +37,7 @@ import {
   asKind,
   exact,
   fetchPins,
+  listProfiles,
   newClient,
   newJar,
   newTicketCache,
@@ -659,5 +660,33 @@ describe("the core", () => {
     const again = closing(await newClient({ profile }));
     assert.notEqual(await defaultCore(), core);
     await (await again.do({ url: `${server.plain}/` })).text();
+  });
+});
+
+describe("profiles", () => {
+  test("a deprecated built-in profile warns once; a supported one does not", async () => {
+    const { names, supported } = await listProfiles();
+    const deprecated = names.find((n) => !supported.includes(n));
+    assert.ok(deprecated !== undefined, "no deprecated built-in profile to test with");
+
+    const warned: Error[] = [];
+    const onWarning = (w: Error & { code?: string }): void => {
+      if (w.code === "MIMICRY_DEPRECATED_PROFILE") {
+        warned.push(w);
+      }
+    };
+    process.on("warning", onWarning);
+    try {
+      closing(await newClient({ profile: supported[0] ?? "" }));
+      closing(await newClient({ profile: deprecated }));
+      closing(await newClient({ profile: deprecated }));
+      await sleep(10); // warnings are emitted on the next tick
+    } finally {
+      process.off("warning", onWarning);
+    }
+
+    assert.equal(warned.length, 1);
+    assert.equal(warned[0]?.name, "DeprecationWarning");
+    assert.match(warned[0].message, new RegExp(`"${deprecated}" is deprecated`));
   });
 });

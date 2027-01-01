@@ -32,6 +32,8 @@ console.log(await api.json());
 await client.close();
 ```
 
+A client made with a deprecated profile (older than the newest three versions of its browser on its platform; Safari's newest only) still works, and Node prints a `DeprecationWarning` (code `MIMICRY_DEPRECATED_PROFILE`) once per profile: it is a snapshot that is no longer refreshed. `listProfiles()` returns the supported ones in `supported`.
+
 - Node 22.12 or later (the current LTS lines: 22, 24, 26). ES modules with
   types; `require("mimicry-http")` works too, through Node's `require(esm)`.
 - One dependency, `@bufbuild/protobuf`, plus the core for your platform,
