@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import os
 import struct
+import warnings
 import weakref
 from collections.abc import AsyncIterable, AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
@@ -25,7 +26,7 @@ from typing import IO, Any, TypeVar, Union
 
 from . import _types as t
 from ._core import AsyncCore, Call, abandon_on_collect, default_core, is_awaitable
-from ._errors import InvalidError, MimicryError, ProtocolError, from_pb
+from ._errors import DeprecatedProfileWarning, InvalidError, MimicryError, ProtocolError, from_pb
 from ._pb.mimicry.v1 import mimicry_pb2 as pb
 from ._types import (
     CertPin,
@@ -158,16 +159,41 @@ async def _profile_ref(core: AsyncCore, profile: Any) -> pb.ProfileRef:
     if isinstance(profile, AsyncProfile):
         return pb.ProfileRef(id=profile._oid())
     if isinstance(profile, Newest):
-        names = getattr(core, "_profile_names", None)
-        if names is None:
-            names = (await list_profiles(core=core)).supported
-            core._profile_names = names  # type: ignore[attr-defined]
-        return pb.ProfileRef(name=profile.resolve(names))
+        return pb.ProfileRef(name=profile.resolve((await _profile_list(core)).supported))
     if isinstance(profile, str):
         return pb.ProfileRef(name=profile)
     raise TypeError(
         f"Config.profile must be a profile's name, a mimicry.profiles accessor's or a parsed profile, not {profile!r}"
     )
+
+
+async def _profile_list(core: AsyncCore) -> ProfileList:
+    """The core's built-in profiles, listed once per core."""
+    lst = getattr(core, "_profile_list", None)
+    if lst is None:
+        lst = await list_profiles(core=core)
+        core._profile_list = lst  # type: ignore[attr-defined]
+    return lst
+
+
+_warned_deprecated: set[str] = set()
+
+
+async def _warn_if_deprecated(core: AsyncCore, name: str) -> None:
+    """Warns, once per name, when a client is made with a deprecated
+    built-in profile (decision 0035): it still works, but is a snapshot."""
+    if name in _warned_deprecated:
+        return
+    lst = await _profile_list(core)
+    if name in lst.names and name not in lst.supported:
+        _warned_deprecated.add(name)
+        warnings.warn(
+            f"mimicry: profile {name!r} is deprecated: a snapshot of an older browser version, no longer "
+            "refreshed, that may drift from the real browser. mimicry.list_profiles().supported lists the "
+            "supported ones.",
+            DeprecatedProfileWarning,
+            stacklevel=2,
+        )
 
 
 _CONFIG_OBJECTS = ("cookies", "client_hint_store", "alt_svc", "tickets", "traffic")
@@ -188,6 +214,8 @@ async def _config(core: AsyncCore | None, config: Config) -> tuple[AsyncCore, pb
     prof = _async_of(config.profile)
     core = await _core_for(core, *objs.values(), prof)
     ids = {k: v._oid() for k, v in objs.items()}
+    if isinstance(prof, str):
+        await _warn_if_deprecated(core, prof)
     return core, config._to_pb(await _profile_ref(core, prof), ids)
 
 

@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import tracemalloc
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -198,6 +199,21 @@ def test_profile_names_resolve() -> None:
     for fn in (mimicry.profiles.chrome_macos, mimicry.profiles.firefox_windows, mimicry.profiles.safari_ios):
         name = fn().resolve(lst.supported)
         assert name in lst.supported and name.startswith(fn().browser)
+
+
+def test_deprecated_profile_warns_once() -> None:
+    lst = mimicry.list_profiles()
+    deprecated = next((n for n in lst.names if n not in lst.supported), None)
+    assert deprecated is not None, "no deprecated built-in profile to test with"
+
+    with warnings.catch_warnings(record=True) as got:
+        warnings.simplefilter("always")
+        for name in (lst.supported[0], deprecated, deprecated):
+            mimicry.new_client(mimicry.Config(profile=name)).close()
+
+    ours = [w for w in got if issubclass(w.category, mimicry.DeprecatedProfileWarning)]
+    assert len(ours) == 1
+    assert repr(deprecated) in str(ours[0].message)
 
 
 def test_exit_with_a_body_half_read(server: Server) -> None:

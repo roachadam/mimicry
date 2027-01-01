@@ -50,6 +50,8 @@ async def main() -> None:
 
 A request the profile can't describe fails with `NotMeasuredError` before anything is sent, rather than guessing.
 
+A client made with a deprecated profile (older than the newest three versions of its browser on its platform; Safari's newest only) still works, and warns once per profile with `mimicry.DeprecatedProfileWarning`: the profile is a snapshot that is no longer refreshed. `list_profiles().supported` lists the rest.
+
 ## Go's names
 
 The SDK uses mimicry's Go names in Python casing, so [the Go guides](https://github.com/roachadam/mimicry/blob/main/docs/README.md) apply as they are. Three Go names are Python keywords or clash, and change:

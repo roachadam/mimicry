@@ -28,7 +28,7 @@ import {
   type Response as PbResponse,
 } from "./gen/mimicry/v1/mimicry_pb.js";
 import { type Header, type HeaderInit, headerFromPb, headerToPb } from "./header.ts";
-import { type Profile, profileRef } from "./profiles.ts";
+import { type Profile, profileRef, warnIfDeprecated } from "./profiles.ts";
 import type { Body, Kind, Options, Place, Request } from "./request.ts";
 import { AltSvcCache, ClientHintStore, Jar, TicketCache, TrafficMeter } from "./state.ts";
 import { WebSocket, type WebSocketOptions, openWebSocket } from "./websocket.ts";
@@ -157,6 +157,10 @@ async function coreFor(cfg: Config): Promise<Core> {
   const core = objects[0]?.core ?? (await defaultCore());
   if (objects.some((o) => o.core !== core)) {
     throw new TypeError("mimicry: the config's objects come from different cores (one died in between)");
+  }
+
+  if (typeof cfg.profile === "string") {
+    await warnIfDeprecated(core, cfg.profile);
   }
 
   return core;
