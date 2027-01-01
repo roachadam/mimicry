@@ -3,6 +3,7 @@
   "browser": "firefox",
   "version": "159",
   "platform": "windows",
+  "deprecated": true,
   "capturesFrom": {
     "connections": "firefox-158-windows",
     "cookies": "firefox-158-windows",

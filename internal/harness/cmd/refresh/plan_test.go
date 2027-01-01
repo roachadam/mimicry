@@ -15,22 +15,30 @@ import (
 )
 
 // A new profile inherits a scenario only from a profile holding captures
-// of it: Chrome 156 captured proxy-socks4 but, having no SOCKS4A, never
-// proxy-socks4a, and its proxy-socks5 captures are Chrome 155's.
+// of it: Chrome 158 captured proxy-socks4 but, having no SOCKS4A, never
+// proxy-socks4a; its proxy-socks5 captures are Chrome 155's.
 func TestInheritOnlyCapturedScenarios(t *testing.T) {
 	t.Chdir("../..") // capturesDir is relative to internal/harness
 
-	prev := profiles.Chrome156MacOS().Spec()
+	builtins := map[string]*profile.Spec{}
+	for _, name := range []string{"chrome-155-macos", "chrome-157-macos", "chrome-158-macos"} {
+		p, err := profiles.ByName(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		builtins[name] = p.Spec()
+	}
+
+	prev := builtins["chrome-158-macos"]
 	got := inherit(&plan{
-		Name:     "chrome-157-macos",
+		Name:     "chrome-159-macos",
 		Previous: prev.Name,
 		Platform: prev.Platform,
-	}, map[string]*profile.Spec{
-		prev.Name: prev,
-	})
+	}, builtins)
 
 	for scenario, want := range map[string]string{
-		"proxy-socks4":  "chrome-156-macos",
+		"proxy-socks4":  "chrome-157-macos",
 		"proxy-socks4a": "",
 		"proxy-socks5":  "chrome-155-macos",
 	} {

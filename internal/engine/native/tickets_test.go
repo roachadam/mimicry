@@ -440,14 +440,14 @@ func TestTicketStoreIsOneBrowsers(t *testing.T) {
 		return err
 	}
 
-	chrome := profiles.Chrome156MacOS().Spec()
+	chrome := profiles.ChromeMacOS().Spec()
 
 	store := handshake.NewStore()
 	if err := newEngineWith(chrome, store); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := newEngineWith(profiles.Chrome155MacOS().Spec(), store); err != nil {
+	if err := newEngineWith(profiles.Chrome157MacOS().Spec(), store); err != nil {
 		t.Errorf("another Chrome version: %v", err)
 	}
 

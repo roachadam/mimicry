@@ -84,8 +84,8 @@ moon run :test-full         # every supported profile, not only each browser's n
 - **Profiles.** One complete file per browser version and platform, nothing inherited between files (decision 0004).
   - Captures may be inherited per scenario through `capturesFrom` (decision 0035).
   - A profile without its captures in `internal/harness/testdata/captures/` is not finished.
-  - Examples, docs and tests use the newest-version accessors (`profiles.ChromeMacOS()`, `FirefoxMacOS()`, `SafariMacOS()`, `ChromeWindows()`), unless the version matters to what they show. An example whose output prints the user agent keeps its versioned accessor.
-  - Every version stays supported: adding one never retires another (decision 0035).
+  - Examples, docs and tests use the newest-version accessors (`profiles.ChromeMacOS()`, `FirefoxMacOS()`, `SafariMacOS()`, `ChromeWindows()`), unless the version matters to what they show. An example whose output prints the user agent keeps a versioned accessor, not a deprecated one.
+  - The newest three versions per browser and platform are supported (Safari: newest only); older ones are marked `deprecated: true` and stay usable snapshots (decision 0035).
 - **Docs in the same commit.**
   - A change that makes, changes or reverses a design decision adds or updates its record in `docs/decisions/`: copy `template.md`, take the next number, add it to the index in `docs/README.md`. Write the reasoning while it is fresh; the options rejected and the evidence matter more than polish.
   - A feature that lands updates its concept doc in `docs/concepts/`.

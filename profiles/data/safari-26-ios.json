@@ -3,6 +3,7 @@
   "browser": "safari",
   "version": "26",
   "platform": "ios",
+  "deprecated": true,
   "capturesFrom": {
     "cookies-edge": "safari-26-macos",
     "nav-redirect-cs": "safari-26-macos",

@@ -33,6 +33,8 @@ Below in this file: [how rows are classed](#how-rows-are-classed), [behaviour in
 | Edge | `edge-157-macos`, `edge-157-windows`, `edge-157-linux`, `edge-158-linux`, `edge-159-linux` |
 | Brave | `brave-157-macos`, `brave-157-windows`, `brave-157-linux` |
 
+Marked `deprecated: true` (older than the newest three, or Safari's newest): `chrome-155-macos`, `chrome-156-macos`, `chrome-156-windows`, `firefox-158-macos`, `firefox-158-linux`, `firefox-158-windows`, `firefox-159-macos`, `firefox-159-linux`, `firefox-159-windows`, `safari-26-macos`, `safari-26-ios`. Their rows keep their last class; they are snapshots, not refreshed.
+
 Where each was captured:
 
 - **macOS:**
@@ -84,6 +86,7 @@ How classes change over a profile's life:
 - A new version's column starts as **I** for every row whose evidence is a scenario in its `capturesFrom`.
 - Rows from the scenarios a quick refresh recaptures (the fingerprint layer, `server.QuickScenarios`) get their own class.
 - A full refresh replaces every **I** with the class its new captures earn.
+- Deprecated profiles keep their class as last reviewed.
 
 Browser source code and other clients' presets:
 

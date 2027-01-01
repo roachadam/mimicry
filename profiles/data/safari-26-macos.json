@@ -3,6 +3,7 @@
   "browser": "safari",
   "version": "26",
   "platform": "macos",
+  "deprecated": true,
   "capturesFrom": {
     "proxy-socks4": "safari-27-macos",
     "proxy-socks4a": "safari-27-macos"

@@ -6,10 +6,27 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/roachadam/mimicry/internal/harness/internal/capture"
+	"github.com/roachadam/mimicry/profile"
 )
+
+// supported is how many versions per browser and platform stay supported
+// (decision 0035); older ones are deprecated. Safari supports only its
+// newest version on each platform.
+const supported = 3
+
+// supportWindow is how many of browser's newest versions on each platform
+// stay supported: supported, or 1 for Safari (decision 0035).
+func supportWindow(browser string) int {
+	if browser == "safari" {
+		return 1
+	}
+
+	return supported
+}
 
 // install copies p's derived profile and staged captures into the
 // repository, recording every file it changes in tx so a failed target can
@@ -87,6 +104,25 @@ func (r *refreshRun) installAll(ctx context.Context, outcomes []*outcome) ([]*ou
 	}
 
 	if len(installed) > 0 {
+		browsers := map[string]bool{}
+		for _, o := range installed {
+			browsers[o.p.Browser] = true
+		}
+
+		marked, err := deprecateInstalled(tx, browsers)
+		if err != nil {
+			if rerr := tx.rollback(0); rerr != nil {
+				log.Printf("rolling back installs: %v", rerr)
+			}
+
+			for _, o := range installed {
+				o.fail(failOther, err)
+				log.Printf("%s: %v", o.p.Target, err)
+			}
+
+			return nil, nil
+		}
+
 		if err := generateProfilesFn(r, ctx, tx); err != nil {
 			if rerr := tx.rollback(0); rerr != nil {
 				log.Printf("rolling back installs: %v", rerr)
@@ -99,6 +135,11 @@ func (r *refreshRun) installAll(ctx context.Context, outcomes []*outcome) ([]*ou
 
 			return nil, nil
 		}
+
+		// Recorded only once the install stands: a rollback undoes the marks.
+		for _, o := range installed {
+			o.rep.deprecated = marked[o.p.Browser]
+		}
 	}
 
 	if err := tx.commit(); err != nil {
@@ -108,9 +149,78 @@ func (r *refreshRun) installAll(ctx context.Context, outcomes []*outcome) ([]*ou
 	for _, o := range installed {
 		o.rep.installed = true
 		log.Printf("%s: installed %s", o.p.Target, o.p.Name)
+
+		for _, name := range o.rep.deprecated {
+			log.Printf("%s: deprecated %s (more than %d supported %s versions)", o.p.Target, name, supportWindow(o.p.Browser), o.p.Browser)
+		}
 	}
 
 	return installed, nil
+}
+
+// deprecateInstalled marks deprecated every built-in profile older than its
+// platform's newest supportWindow versions (decision 0035), and returns the
+// names it marked for each browser in browsers.
+func deprecateInstalled(tx *installTxn, browsers map[string]bool) (map[string][]string, error) {
+	builtins, err := loadProfiles()
+	if err != nil {
+		return nil, err
+	}
+
+	type family struct{ browser, platform string }
+
+	byFamily := map[family][]*profile.Spec{}
+
+	for _, p := range builtins {
+		f := family{browser: p.Browser, platform: p.Platform}
+
+		byFamily[f] = append(byFamily[f], p)
+	}
+
+	marked := map[string][]string{}
+
+	for _, ps := range byFamily {
+		if !browsers[ps[0].Browser] {
+			continue
+		}
+
+		slices.SortFunc(ps, func(a, b *profile.Spec) int {
+			av, _ := major(a.Version)
+			bv, _ := major(b.Version)
+
+			return bv - av
+		})
+
+		for _, p := range ps[min(supportWindow(ps[0].Browser), len(ps)):] {
+			if p.Deprecated {
+				continue
+			}
+
+			p.Deprecated = true
+
+			data, err := profile.Encode(p)
+			if err != nil {
+				return nil, err
+			}
+
+			path := filepath.Join(profilesDir, p.Name+".json")
+			if err := tx.snapshot(path); err != nil {
+				return nil, err
+			}
+
+			if err := os.WriteFile(path, data, 0o600); err != nil {
+				return nil, err
+			}
+
+			marked[p.Browser] = append(marked[p.Browser], p.Name)
+		}
+	}
+
+	for _, names := range marked {
+		slices.Sort(names)
+	}
+
+	return marked, nil
 }
 
 // generateProfilesFn is generateProfiles; tests replace it.

@@ -111,9 +111,9 @@ func (c *scriptConn) SetWriteDeadline(time.Time) error {
 // client's writes (TLS records) and allocations, per profile.
 func BenchmarkOpen(b *testing.B) {
 	for _, p := range []*profile.Spec{
-		profiles.Chrome156MacOS().Spec(),
-		profiles.Firefox158MacOS().Spec(),
-		profiles.Safari26MacOS().Spec(),
+		profiles.ChromeMacOS().Spec(),
+		profiles.FirefoxMacOS().Spec(),
+		profiles.SafariMacOS().Spec(),
 	} {
 		b.Run(p.Name, func(b *testing.B) {
 			firstID := p.HTTP2.FirstStreamID

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/roachadam/mimicry"
-	"github.com/roachadam/mimicry/profile"
 	"github.com/roachadam/mimicry/profiles"
 )
 
@@ -740,58 +739,55 @@ func TestSafariIOSProxyCredentials(t *testing.T) {
 
 	defer shop.Close()
 
-	for _, p := range []profile.Profile{profiles.Safari27IOS(), profiles.Safari26IOS()} {
-		t.Run(p.Name(), func(t *testing.T) {
-			px := startProxy(shop, "alice", "right")
+	p := profiles.SafariIOS()
+	px := startProxy(shop, "alice", "right")
 
-			defer px.Close()
+	defer px.Close()
 
-			get := func(browserAuth bool) error {
-				tr, err := mimicry.NewTransport(mimicry.Config{
-					Profile:          p,
-					Proxy:            http.ProxyURL(px.URL),
-					RootCAs:          shop.RootCAs,
-					BrowserProxyAuth: browserAuth,
-				})
-				if err != nil {
-					return err
-				}
-
-				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://www.shop.test/", nil)
-				if err != nil {
-					return err
-				}
-
-				resp, err := tr.RoundTrip(req)
-				if err != nil {
-					return err
-				}
-
-				_ = resp.Body.Close()
-
-				if resp.StatusCode != http.StatusOK {
-					t.Errorf("got %s, want 200", resp.Status)
-				}
-
-				return nil
-			}
-
-			if err := get(false); err != nil {
-				t.Fatalf("by default: %v", err)
-			}
-
-			want := []string{"CONNECT www.shop.test:443 as alice: 200"}
-			if got := px.Log(); !slices.Equal(got, want) {
-				t.Errorf("proxy was asked %q, want %q", got, want)
-			}
-
-			if err := get(true); !errors.Is(err, mimicry.ErrNotMeasured) {
-				t.Errorf("BrowserProxyAuth: got %v, want ErrNotMeasured", err)
-			}
-
-			if got := px.Log(); !slices.Equal(got, want) {
-				t.Errorf("with BrowserProxyAuth the proxy was asked %q", got[len(want):])
-			}
+	get := func(browserAuth bool) error {
+		tr, err := mimicry.NewTransport(mimicry.Config{
+			Profile:          p,
+			Proxy:            http.ProxyURL(px.URL),
+			RootCAs:          shop.RootCAs,
+			BrowserProxyAuth: browserAuth,
 		})
+		if err != nil {
+			return err
+		}
+
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://www.shop.test/", nil)
+		if err != nil {
+			return err
+		}
+
+		resp, err := tr.RoundTrip(req)
+		if err != nil {
+			return err
+		}
+
+		_ = resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("got %s, want 200", resp.Status)
+		}
+
+		return nil
+	}
+
+	if err := get(false); err != nil {
+		t.Fatalf("by default: %v", err)
+	}
+
+	want := []string{"CONNECT www.shop.test:443 as alice: 200"}
+	if got := px.Log(); !slices.Equal(got, want) {
+		t.Errorf("proxy was asked %q, want %q", got, want)
+	}
+
+	if err := get(true); !errors.Is(err, mimicry.ErrNotMeasured) {
+		t.Errorf("BrowserProxyAuth: got %v, want ErrNotMeasured", err)
+	}
+
+	if got := px.Log(); !slices.Equal(got, want) {
+		t.Errorf("with BrowserProxyAuth the proxy was asked %q", got[len(want):])
 	}
 }

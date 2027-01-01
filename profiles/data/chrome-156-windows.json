@@ -3,6 +3,7 @@
   "browser": "chrome",
   "version": "156",
   "platform": "windows",
+  "deprecated": true,
   "tls": {
     "recordVersion": "0x0301",
     "legacyVersion": "0x0303",
