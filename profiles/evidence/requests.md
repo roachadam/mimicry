@@ -286,13 +286,13 @@ Notes:
   - `accept-encoding: identity` in every browser, and `range` in the browser's place.
   - Conditions: same-origin and cross-site over HTTP/2; same-site over HTTP/2 and HTTP/1.1.
   - Evidence: W (`range`, 3 samples each, 2027-01-01). Every request carrying `Range` sent `identity`: 771 over HTTP/2, 192 over HTTP/1.1, the `<video>`'s included.
-  - Captured: Chrome, Firefox and Brave, three versions each, on macOS, Linux and Windows, but Chrome 158 on Linux; Edge 157–159 on Linux and 159 on macOS and Windows; Safari 27 macOS.
+  - Captured: Chrome, Firefox and Brave, three versions each, on macOS, Linux and Windows, but Chrome 158 on Linux; Edge 157–159 on Linux and 159 on macOS and Windows; Safari 27 macOS; on the iPhone (iOS 27, over Wi-Fi) Safari 27, Chrome 160 and Firefox 162.
   - Checked by: `TestRangeMatchesBrowser`, `TestRegenerateReproducesProfiles`; refusals by `TestRefusedRequests`.
   - Notes:
     - Chrome: `range` after `accept-language`, before `priority`, not in Blink's table.
     - Firefox: where its `*` slot is; `Range` over HTTP/1.1.
     - Safari: `range` and `accept-encoding` in its table's run (`accept-encoding` before `accept-language`, not last).
-    - Not measured, unchanged (the kind's lists, `Range` a page header): the iPhone profiles, `chrome-158-linux`, `edge-157-macos`, `edge-158-macos`, `edge-157-windows`, `edge-158-windows`; deprecated: `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
+    - Not measured, unchanged (the kind's lists, `Range` a page header): `chrome-157-ios`, `firefox-159-ios`, `chrome-158-linux`, `edge-157-macos`, `edge-158-macos`, `edge-157-windows`, `edge-158-windows`; deprecated: `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
 
 ### Weights, WebSocket, priority and page-set slot
 

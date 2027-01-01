@@ -55,7 +55,7 @@ sends it as before.
   lists, with `Range` as a page header. They are not measured and stay
   unchanged. That covers the deprecated profiles (decision 0035's
   amendment) and the supported ones no capture machine could install or
-  reach: the iPhone profiles until captured, `chrome-158-linux`, and Edge
+  reach: `chrome-157-ios`, `firefox-159-ios`, `chrome-158-linux`, and Edge
   157 and 158 on macOS and Windows.
   - This departs from decision 0008 (unmeasured is an error) on purpose,
     the maintainer's call (2027-01-01): refusing would break ranged
@@ -89,10 +89,12 @@ The `range` capture, 3 samples per browser, 2027-01-01.
 - A supported profile without a `range` capture still sends ranged fetch()
   and XHR requests the old way, with the kind's `Accept-Encoding`, until it
   is captured:
-  - the iPhone profiles (`chrome-157-ios`, `chrome-160-ios`,
-    `firefox-159-ios`, `firefox-162-ios`, `safari-27-ios`). They do not
-    inherit macOS Safari's capture: it holds CORS-mode requests
-    (`iosCORSOrder`).
+  - `chrome-157-ios` and `firefox-159-ios`: the App Store offers only the
+    newest app. The iPhone profiles do not inherit macOS Safari's capture:
+    it holds CORS-mode requests (`iosCORSOrder`). `safari-27-ios`,
+    `chrome-160-ios` and `firefox-162-ios` have their own (iPhone 15 Pro,
+    iOS 27, over Wi-Fi, 3 samples each: all 27 ranged requests of each sent
+    `identity`), and `range` is in `server.IOSScenarios`.
   - `chrome-158-linux`: Google's apt repository keeps only the newest
     Chrome.
   - `edge-157-macos`, `edge-158-macos`, `edge-157-windows`,

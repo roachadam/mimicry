@@ -532,6 +532,8 @@ var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMiss
 	"edge-158-macos.range.pagetrace.json.gz":                 "range came after Edge 158 left Microsoft's feed",
 	"edge-157-windows.range.pagetrace.json.gz":               "range came after Edge 157 left Microsoft's feed, and Windows captures the installed Edge",
 	"edge-158-windows.range.pagetrace.json.gz":               "range came after Edge 158 left Microsoft's feed, and Windows captures the installed Edge",
+	"chrome-157-ios.range.pagetrace.json.gz":                 "range came after Chrome 157 left the App Store, which offers only the newest",
+	"firefox-159-ios.range.pagetrace.json.gz":                "range came after Firefox 159 left the App Store, which offers only the newest",
 	"chrome-155-macos.range.pagetrace.json.gz":               "deprecated: range not measured, unchanged",
 	"chrome-156-macos.range.pagetrace.json.gz":               "deprecated: range not measured, unchanged",
 	"chrome-156-windows.range.pagetrace.json.gz":             "deprecated: range not measured, unchanged",
@@ -542,6 +544,7 @@ var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMiss
 	"firefox-158-windows.range.pagetrace.json.gz":            "deprecated: range not measured, unchanged",
 	"firefox-159-windows.range.pagetrace.json.gz":            "deprecated: range not measured, unchanged",
 	"safari-26-macos.range.pagetrace.json.gz":                "deprecated: range not measured, unchanged",
+	"safari-26-ios.range.pagetrace.json.gz":                  "deprecated: range not measured, unchanged",
 	testprofiles.InheritingName + ".range.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
 }, map[string]string{
 	// The cookie twins (server.CookieTwins) came after Chrome 155, which

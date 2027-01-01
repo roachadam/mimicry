@@ -343,9 +343,9 @@ asked.
   alongside other headers of the page's own, to an `http://` URL, over
   HTTP/1.1 to the page's origin or another site (measured over HTTP/2
   only). A profile without a `range` capture sends it as before, with the
-  kind's `Accept-Encoding`: the deprecated profiles, the iPhone profiles,
-  `chrome-158-linux`, and Edge 157 and 158 on macOS and Windows. Other
-  kinds with `Range` are sent as any header you set.
+  kind's `Accept-Encoding`: the deprecated profiles, `chrome-157-ios`,
+  `firefox-159-ios`, `chrome-158-linux`, and Edge 157 and 158 on macOS and
+  Windows. Other kinds with `Range` are sent as any header you set.
 - **A lone `%` in a path** cannot be written in a URL: Go's `url.Parse`
   refuses it inside `http.NewRequest`, where browsers send it as written.
   Send it with `req.URL.Opaque` (above).
