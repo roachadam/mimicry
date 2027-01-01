@@ -292,8 +292,7 @@ Notes:
     - Chrome: `range` after `accept-language`, before `priority`, not in Blink's table.
     - Firefox: where its `*` slot is; `Range` over HTTP/1.1.
     - Safari: `range` and `accept-encoding` in its table's run (`accept-encoding` before `accept-language`, not last).
-    - Without a Range variant a supported profile refuses such a request: the iPhone profiles, `chrome-158-linux`, `edge-157-macos`, `edge-158-macos`, `edge-157-windows`, `edge-158-windows`.
-    - Deprecated: not measured, unchanged (the kind's lists, `Range` a page header): `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
+    - Not measured, unchanged (the kind's lists, `Range` a page header): the iPhone profiles, `chrome-158-linux`, `edge-157-macos`, `edge-158-macos`, `edge-157-windows`, `edge-158-windows`; deprecated: `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
 
 ### Weights, WebSocket, priority and page-set slot
 

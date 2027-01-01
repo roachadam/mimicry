@@ -101,16 +101,6 @@ func TestRefusedRequests(t *testing.T) {
 			}
 		})
 	}
-	// noRange: Range requests not measured (no Range variants).
-	noRange := func() profile.Profile {
-		return profiles.ChromeMacOS().With(func(s *profile.Spec) {
-			k := s.Kinds[profile.KindFetch]
-
-			k.Variants = slices.DeleteFunc(k.Variants, func(v profile.Variant) bool {
-				return v.Range
-			})
-		})
-	}
 	ranged := http.Header{"Range": {"bytes=0-99"}}
 
 	for _, tc := range []struct {
@@ -135,7 +125,6 @@ func TestRefusedRequests(t *testing.T) {
 		{name: "form POST without its variant", profile: noFormPost, method: http.MethodPost, url: "https://www.a.test/submit", body: strings.NewReader("a=1"), r: &Request{}, notMeasured: true},
 		{name: "clicked form POST measured only by script", profile: scriptFormPost, method: http.MethodPost, url: "https://www.a.test/submit", body: strings.NewReader("a=1"), r: &Request{}, notMeasured: true},
 		{name: "unmeasured fetchpriority", method: http.MethodGet, r: &Request{Kind: Script, Priority: PriorityHigh}, notMeasured: true},
-		{name: "Range without its variant", profile: noRange, method: http.MethodGet, header: ranged, r: &Request{Kind: Fetch}, notMeasured: true},
 		{name: "Range with a page header", method: http.MethodGet, header: http.Header{"Range": {"bytes=0-99"}, "X-A": {"1"}}, r: &Request{Kind: Fetch}, notMeasured: true},
 		{name: "Range to a non-secure origin", method: http.MethodGet, url: "http://www.a.test/x", header: ranged, r: &Request{Kind: Fetch}, notMeasured: true},
 		{name: "redirected body without GetBody", method: http.MethodPut, url: "https://www.a.test/r", body: io.NopCloser(strings.NewReader("x")), r: &Request{Kind: Fetch}, follow: true, sent: 1},
@@ -212,13 +201,11 @@ func TestRefusedRequests(t *testing.T) {
 	}
 }
 
-// A deprecated profile without Range variants (not measured) sends a
-// ranged fetch() as before: the kind's Accept-Encoding, Range a header of
-// the page's. A supported one refuses it (TestRefusedRequests).
-func TestDeprecatedRangeAsBefore(t *testing.T) {
+// A profile without Range variants (no range capture) sends a ranged
+// fetch() as before: the kind's Accept-Encoding, Range a header of the
+// page's (decision 0076).
+func TestRangeWithoutVariantsAsBefore(t *testing.T) {
 	p := profiles.ChromeMacOS().With(func(s *profile.Spec) {
-		s.Deprecated = true
-
 		k := s.Kinds[profile.KindFetch]
 
 		k.Variants = slices.DeleteFunc(k.Variants, func(v profile.Variant) bool {

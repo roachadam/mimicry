@@ -7,8 +7,9 @@
 **Summary.** A fetch() or XHR carrying `Range` takes a Range variant of its
 kind, derived by kindsgen from the `range` capture. Its lists send
 `Accept-Encoding: identity` and put `Range` where the browser does. A
-supported profile without that variant refuses the request with
-`ErrNotMeasured`; a deprecated one sends it as before.
+profile with Range variants refuses a ranged request none of them
+describes with `ErrNotMeasured`. A profile with none (no `range` capture)
+sends it as before.
 
 ## Problem
 
@@ -50,9 +51,15 @@ supported profile without that variant refuses the request with
   - No exact variant means `ErrNotMeasured`. So does `Range` alongside
     other page-set headers: no capture shows that.
   - A caller's own `Accept-Encoding` still wins, as everywhere.
-- **Deprecated profiles** (decision 0035's amendment) without Range variants
-  keep the old behaviour: the kind's lists, with `Range` as a page header.
-  They are not measured and stay unchanged.
+- **Profiles without Range variants** keep the old behaviour: the kind's
+  lists, with `Range` as a page header. They are not measured and stay
+  unchanged. That covers the deprecated profiles (decision 0035's
+  amendment) and the supported ones no capture machine could install or
+  reach: the iPhone profiles until captured, `chrome-158-linux`, and Edge
+  157 and 158 on macOS and Windows.
+  - This departs from decision 0008 (unmeasured is an error) on purpose,
+    the maintainer's call (2027-01-01): refusing would break ranged
+    requests that work today on profiles nobody can capture any more.
 - **Other kinds** (navigations, elements) with `Range` are unchanged. No
   page can set `Range` on them. A `<video>`'s own ranged load is no kind
   of mimicry's.
@@ -79,8 +86,9 @@ The `range` capture, 3 samples per browser, 2027-01-01.
 
 ## Consequences
 
-- A supported profile without a `range` capture refuses ranged fetch() and
-  XHR requests until it is captured:
+- A supported profile without a `range` capture still sends ranged fetch()
+  and XHR requests the old way, with the kind's `Accept-Encoding`, until it
+  is captured:
   - the iPhone profiles (`chrome-157-ios`, `chrome-160-ios`,
     `firefox-159-ios`, `firefox-162-ios`, `safari-27-ios`). They do not
     inherit macOS Safari's capture: it holds CORS-mode requests

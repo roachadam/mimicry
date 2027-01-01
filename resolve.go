@@ -350,11 +350,11 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 	// rng: a fetch() or XHR carrying Range takes only a Range variant,
 	// whose lists place Range and send the Accept-Encoding the browser
 	// sends with it (identity); Range is then none of the page's own
-	// headers. A deprecated profile without one sends it as before, a
-	// page header in the kind's lists.
+	// headers. A profile without Range variants (no range capture) sends
+	// it as before, a page header in the kind's lists (decision 0076).
 	rng := false
 	if (r.Kind == Fetch || r.Kind == XHR) && carries(h, "Range") {
-		rng = !p.Deprecated || slices.ContainsFunc(variants, func(v profile.Variant) bool {
+		rng = slices.ContainsFunc(variants, func(v profile.Variant) bool {
 			return v.Range
 		})
 	}

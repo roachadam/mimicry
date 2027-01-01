@@ -525,8 +525,8 @@ var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMiss
 	// range (2027-01-01) was captured from every supported version the
 	// capture machines could install: Edge keeps no older version on macOS
 	// or Windows, nor Google's apt repository an older Chrome than the
-	// newest but the one installed in WSL (157). The deprecated profiles
-	// (decision 0035's amendment) keep their Range requests as before.
+	// newest but the one installed in WSL (157). Without the capture a
+	// profile keeps its Range requests as before (decision 0076).
 	"chrome-158-linux.range.pagetrace.json.gz":               "range came after Chrome 158 left Google's apt repository",
 	"edge-157-macos.range.pagetrace.json.gz":                 "range came after Edge 157 left Microsoft's feed",
 	"edge-158-macos.range.pagetrace.json.gz":                 "range came after Edge 158 left Microsoft's feed",
