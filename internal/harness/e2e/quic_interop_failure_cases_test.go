@@ -151,7 +151,10 @@ var interopFailureCases = []interopCase{
 
 			start := time.Now()
 
-			e.downloadWith(4*mib, 23, 512*kib, func() {
+			// On the relay's count, not the reader's: under load the
+			// client can buffer the whole body before its reader passes
+			// 512 KiB, and the blackhole would then cut nothing.
+			e.relay.AfterForwarded(udprelay.ToClient, 512*kib, func() {
 				e.relay.SetBoth(udprelay.Impairment{
 					Blackhole: true,
 				})
@@ -159,6 +162,7 @@ var interopFailureCases = []interopCase{
 					e.relay.SetBoth(udprelay.Impairment{})
 				})
 			})
+			e.download(4*mib, 23)
 
 			if d := time.Since(start); d < 2*time.Second {
 				e.t.Errorf("the download ended %v after it started, inside the blackhole", d)

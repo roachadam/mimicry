@@ -62,6 +62,13 @@ type Impairment struct {
 type Target struct {
 	IPv4 netip.AddrPort
 	IPv6 netip.AddrPort
+	// CIDTag, when not zero, is the first byte of every connection ID the
+	// server issues. A client that moves to a new local port (its first
+	// datagram a short header: Chrome's pathDegrading migrate) goes to the
+	// target whose tag its destination connection ID starts with, as a
+	// QUIC load balancer routes by connection ID, not to the one SetTarget
+	// gives new clients.
+	CIDTag byte
 }
 
 // Stats is what the relay has seen.
@@ -88,6 +95,8 @@ type Relay struct {
 	target   Target
 	imp      [2]Impairment
 	sessions map[netip.AddrPort]*session
+	// targets are every Target the relay was given, for CIDTag.
+	targets []Target
 	// v6: RebindAddress moved the relay to IPv6, so a session started
 	// since (a client that moved to a new local port: Chrome's
 	// pathDegrading migrate) reaches the server from IPv6 too, as behind
@@ -95,9 +104,28 @@ type Relay struct {
 	v6     bool
 	stats  Stats
 	closed bool
+	// after is AfterForwarded's hook, nil once called.
+	after *afterHook
 
 	sched scheduler
 	wg    sync.WaitGroup
+}
+
+// afterHook calls fn once direction d has forwarded at bytes in all.
+type afterHook struct {
+	d  Dir
+	at int64
+	fn func()
+}
+
+// AfterForwarded calls fn, once, when n more bytes have been forwarded in
+// direction d: an impairment set there lands at a point of the transfer
+// the relay sees, however far behind the application reading it is.
+func (r *Relay) AfterForwarded(d Dir, n int64, fn func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.after = &afterHook{d: d, at: r.stats.ForwardedBytes[d] + n, fn: fn}
 }
 
 // session is one client address and its upstream socket.
@@ -126,6 +154,7 @@ func New(target Target, seed uint64) (*Relay, error) {
 		pc:       pc,
 		seed:     seed,
 		target:   target,
+		targets:  []Target{target},
 		sessions: map[netip.AddrPort]*session{},
 	}
 	r.sched.start(&r.wg)
@@ -166,6 +195,7 @@ func (r *Relay) SetTarget(t Target) {
 	defer r.mu.Unlock()
 
 	r.target = t
+	r.targets = append(r.targets, t)
 }
 
 // Stats returns what the relay has seen so far.
@@ -266,7 +296,7 @@ func (r *Relay) readClients() {
 			return
 		}
 
-		s, err := r.session(from)
+		s, err := r.session(from, buf[:n])
 		if err != nil {
 			continue
 		}
@@ -275,8 +305,9 @@ func (r *Relay) readClients() {
 	}
 }
 
-// session returns from's session, starting it on its first datagram.
-func (r *Relay) session(from netip.AddrPort) (*session, error) {
+// session returns from's session, starting it on its first datagram,
+// first.
+func (r *Relay) session(from netip.AddrPort, first []byte) (*session, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -296,7 +327,7 @@ func (r *Relay) session(from netip.AddrPort) (*session, error) {
 	n := uint64(len(r.sessions))
 	s := &session{
 		client: from,
-		target: r.target,
+		target: r.targetFor(first),
 		v6:     r.v6,
 		up:     up,
 		rng: [2]*rand.Rand{
@@ -312,6 +343,22 @@ func (r *Relay) session(from netip.AddrPort) (*session, error) {
 	})
 
 	return s, nil
+}
+
+// targetFor is the server a new client whose first datagram is first goes
+// to: by connection ID for a short header (Target.CIDTag), else r.target.
+func (r *Relay) targetFor(first []byte) Target {
+	if len(first) < 2 || first[0]&0x80 != 0 {
+		return r.target
+	}
+
+	for _, t := range slices.Backward(r.targets) {
+		if t.CIDTag != 0 && t.CIDTag == first[1] {
+			return t
+		}
+	}
+
+	return r.target
 }
 
 func (r *Relay) readServer(s *session, up *net.UDPConn) {
@@ -383,9 +430,22 @@ func (r *Relay) forward(s *session, d Dir, b []byte) {
 func (r *Relay) send(s *session, d Dir, p []byte) {
 	r.mu.Lock()
 
+	if r.imp[d].Blackhole {
+		// A datagram delayed in the relay is in flight too.
+		r.stats.Dropped[d]++
+		r.mu.Unlock()
+
+		return
+	}
+
 	r.stats.Forwarded[d]++
 
 	r.stats.ForwardedBytes[d] += int64(len(p))
+
+	var fire func()
+	if h := r.after; h != nil && h.d == d && r.stats.ForwardedBytes[d] >= h.at {
+		r.after, fire = nil, h.fn
+	}
 
 	var (
 		up *net.UDPConn
@@ -408,6 +468,10 @@ func (r *Relay) send(s *session, d Dir, p []byte) {
 	}
 
 	r.mu.Unlock()
+
+	if fire != nil {
+		defer fire()
+	}
 
 	if d == ToServer {
 		_, _ = up.WriteToUDPAddrPort(p, to)
