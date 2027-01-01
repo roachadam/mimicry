@@ -262,16 +262,20 @@ var hpackLimitsCaptured = []string{
 	"edge-159-linux",
 	"brave-159-linux",
 	"firefox-162-linux",
+	"chrome-160-ios",
+	"firefox-162-ios",
+	"safari-27-ios",
 }
 
 // withHPACKLimitsMissing adds to missing an entry for each HPACK scenario
-// (hpackScenarios) of every other built-in profile but the iPhone's, which
-// missingWhy covers, and of the synthetic inheriting one.
+// (hpackScenarios) of every other built-in profile, older iPhone ones
+// included (server.IOSScenarios lists these scenarios, so missingWhy would
+// expect them), and of the synthetic inheriting one.
 func withHPACKLimitsMissing(missing map[string]string) map[string]string {
 	const why = "hpack-limits was not captured for this profile (hpackLimitsCaptured lists the profiles it was, 2026-12-30 and 2026-12-31)"
 
 	for _, name := range append(profiles.Names(), testprofiles.InheritingName) {
-		if slices.Contains(hpackLimitsCaptured, name) || strings.HasSuffix(name, "-ios") {
+		if slices.Contains(hpackLimitsCaptured, name) {
 			continue
 		}
 
