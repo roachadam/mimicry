@@ -4,10 +4,10 @@
 //	go run ./cmd/kindsgen -captures testdata/captures -profile ../../profiles/data/chrome-155-macos.json
 //
 // It reads the profile's kinds, cookies, cors, cors-edge-cookies, redirects2,
-// nav-redirect, headers-order, websocket, h3-discovery, h3-page, bodiless
-// and client-hints page captures (or the inherited ones, rewritten to the
-// profile's version). It refuses to write when the captures disagree or a
-// request was captured over one protocol only.
+// nav-redirect, headers-order, websocket, h3-discovery, h3-page, bodiless,
+// client-hints and range page captures (or the inherited ones, rewritten to
+// the profile's version). It refuses to write when the captures disagree or
+// a request was captured over one protocol only.
 package main
 
 import (

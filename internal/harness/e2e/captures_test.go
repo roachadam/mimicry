@@ -522,6 +522,27 @@ var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMiss
 	// chrome-155-macos has no urls rules.
 	"chrome-155-macos.urls.pagetrace.json.gz":               "urls came after Chrome 155, no longer installable as branded Chrome; Chrome for Testing 155's capture feeds tls.trailingDotSni alone",
 	testprofiles.InheritingName + ".urls.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
+	// range (2027-01-01) was captured from every supported version the
+	// capture machines could install: Edge keeps no older version on macOS
+	// or Windows, nor Google's apt repository an older Chrome than the
+	// newest but the one installed in WSL (157). The deprecated profiles
+	// (decision 0035's amendment) keep their Range requests as before.
+	"chrome-158-linux.range.pagetrace.json.gz":               "range came after Chrome 158 left Google's apt repository",
+	"edge-157-macos.range.pagetrace.json.gz":                 "range came after Edge 157 left Microsoft's feed",
+	"edge-158-macos.range.pagetrace.json.gz":                 "range came after Edge 158 left Microsoft's feed",
+	"edge-157-windows.range.pagetrace.json.gz":               "range came after Edge 157 left Microsoft's feed, and Windows captures the installed Edge",
+	"edge-158-windows.range.pagetrace.json.gz":               "range came after Edge 158 left Microsoft's feed, and Windows captures the installed Edge",
+	"chrome-155-macos.range.pagetrace.json.gz":               "deprecated: range not measured, unchanged",
+	"chrome-156-macos.range.pagetrace.json.gz":               "deprecated: range not measured, unchanged",
+	"chrome-156-windows.range.pagetrace.json.gz":             "deprecated: range not measured, unchanged",
+	"firefox-158-macos.range.pagetrace.json.gz":              "deprecated: range not measured, unchanged",
+	"firefox-159-macos.range.pagetrace.json.gz":              "deprecated: range not measured, unchanged",
+	"firefox-158-linux.range.pagetrace.json.gz":              "deprecated: range not measured, unchanged",
+	"firefox-159-linux.range.pagetrace.json.gz":              "deprecated: range not measured, unchanged",
+	"firefox-158-windows.range.pagetrace.json.gz":            "deprecated: range not measured, unchanged",
+	"firefox-159-windows.range.pagetrace.json.gz":            "deprecated: range not measured, unchanged",
+	"safari-26-macos.range.pagetrace.json.gz":                "deprecated: range not measured, unchanged",
+	testprofiles.InheritingName + ".range.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
 }, map[string]string{
 	// The cookie twins (server.CookieTwins) came after Chrome 155, which
 	// is no longer installable as branded Chrome; capturesFrom names only

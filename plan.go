@@ -332,6 +332,7 @@ func conditionOf(v profile.Variant) []string {
 		{"originBeforeRedirect", v.OriginBeforeRedirect},
 		{"methodChangedByRedirect", v.MethodChangedByRedirect},
 		{"insecureBeforeRedirect", v.InsecureBeforeRedirect},
+		{"range", v.Range},
 		{"insecure", v.Insecure},
 	} {
 		if f.set {

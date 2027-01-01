@@ -134,6 +134,12 @@ type Variant struct {
 	// stays on its site (nav-redirect-page). Navigations only; needs
 	// CrossOriginRedirect.
 	CrossSiteRedirect bool `json:"crossSiteRedirect,omitempty"`
+	// Range is a fetch() or XHR carrying a Range header the page set: its
+	// lists place Range, and hold the Accept-Encoding the browser sends
+	// with it (identity, the range capture; decision 0076). Range is
+	// then none of the page's own headers (PageSet). Without a Range
+	// variant, such a request is not measured.
+	Range bool `json:"range,omitempty"`
 	// Insecure is a request to a URL that is not potentially trustworthy
 	// (plain http:// to non-loopback). Such a variant has HTTP1 and no
 	// Headers. A non-secure request with no exact match takes the kind's
@@ -388,8 +394,12 @@ func (c *checker) checkHeaderTable(p *Spec) {
 			"http1":   k.HTTP1,
 		}
 		for i, v := range k.Variants {
-			if v.Redirected && !t.Redirected {
-				// The table does not order these.
+			if v.Redirected && !t.Redirected || v.Range {
+				// The table does not order these: a redirect's where
+				// its captures did not show it, and a ranged request's,
+				// which carries no header of the page's own (Safari's
+				// Range and identity Accept-Encoding join its table,
+				// the list as captured).
 				continue
 			}
 
@@ -433,7 +443,7 @@ func tableRun(list []Header, members map[string]bool) bool {
 func (c *checker) checkVariants(path string, vs []Variant, others bool) {
 	type condition struct {
 		method, site                                     string
-		cors, pageSet, redirected, insecure              bool
+		cors, pageSet, redirected, insecure, rng         bool
 		crossOriginRedirect, originBefore, methodChanged bool
 		insecureBefore, crossSiteRedirect                bool
 	}
@@ -482,6 +492,10 @@ func (c *checker) checkVariants(path string, vs []Variant, others bool) {
 			c.add(at+".crossSiteRedirect", "is a navigation's condition, not a request kind's")
 		}
 
+		if v.Range && (!others || v.Insecure) {
+			c.add(at+".range", "is a secure fetch() or XHR's condition, not a navigation's or a non-secure request's")
+		}
+
 		cond := condition{
 			method:              v.Method,
 			site:                v.Site,
@@ -489,6 +503,7 @@ func (c *checker) checkVariants(path string, vs []Variant, others bool) {
 			pageSet:             v.PageSet,
 			redirected:          v.Redirected,
 			insecure:            v.Insecure,
+			rng:                 v.Range,
 			crossOriginRedirect: v.CrossOriginRedirect,
 			originBefore:        v.OriginBeforeRedirect,
 			methodChanged:       v.MethodChangedByRedirect,

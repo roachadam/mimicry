@@ -1,6 +1,6 @@
 # 0006: Header order: a default per kind plus measured variants
 
-- Status: Accepted; amended 2026-10-24 by [0021](0021-page-headers-hash-table-order.md) (page-set headers placed by name)
+- Status: Accepted; amended 2026-10-24 by [0021](0021-page-headers-hash-table-order.md) (page-set headers placed by name); amended 2027-01-01 by [0076](0076-range-requests.md) (the `range` condition)
 - Date: 2026-10-24
 - Commits: `157e4c6`, `3fa3983`; extended in `96bdaa0` (`pageSet`, variants measured over HTTP/2 only)
 
@@ -61,6 +61,9 @@ in a list marks where page-set headers go.
 A variant derived only from HTTP/2 captures (the `cors` and `cookies`
 pages run over HTTP/2) has no HTTP/1.1 list. Sent over HTTP/1.1 it is not
 measured, and the connection refuses it (0008).
+
+A fetch() or XHR carrying `Range` has a condition of its own, `range`,
+and takes only an exact Range variant (0076).
 
 Redirect hops have conditions of their own, each found by testing which
 one explains every captured hop (`cors-edge`, `redirects2`,

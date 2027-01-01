@@ -347,6 +347,25 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		combinePageHeaders(h, list)
 	}
 
+	// rng: a fetch() or XHR carrying Range takes only a Range variant,
+	// whose lists place Range and send the Accept-Encoding the browser
+	// sends with it (identity); Range is then none of the page's own
+	// headers. A deprecated profile without one sends it as before, a
+	// page header in the kind's lists.
+	rng := false
+	if (r.Kind == Fetch || r.Kind == XHR) && carries(h, "Range") {
+		rng = !p.Deprecated || slices.ContainsFunc(variants, func(v profile.Variant) bool {
+			return v.Range
+		})
+	}
+
+	if rng {
+		without := h.Clone()
+		delHeader(without, "Range")
+
+		set = pageSet(without, list)
+	}
+
 	cond := profile.Variant{
 		Site:        map[string]string{"same-site": profile.SiteSameSite, "cross-site": profile.SiteCrossSite, "none": profile.SiteNone}[targetSite],
 		CORSChecked: (sendOrigin || set) && r.Kind != kindWebSocket,
@@ -354,6 +373,7 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		// A preflight for a redirect's next URL is a request of its own.
 		Redirected: redirected && r.Kind != Preflight,
 		Insecure:   insecure,
+		Range:      rng,
 	}
 	if req.Method != http.MethodGet {
 		cond.Method = req.Method
@@ -380,6 +400,11 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		}
 	}
 
+	if cond.Range && cond.PageSet {
+		// No capture shows a ranged request with headers of the page's own.
+		return nil, fmt.Errorf("%w: profile %s has no %s request carrying Range with other headers the page set", ErrNotMeasured, p.Name, r.Kind)
+	}
+
 	i := slices.IndexFunc(variants, func(v profile.Variant) bool {
 		return sameCondition(v, cond)
 	})
@@ -399,6 +424,10 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		i = slices.IndexFunc(variants, func(v profile.Variant) bool {
 			return sameCondition(v, base)
 		})
+	}
+
+	if i < 0 && cond.Range {
+		return nil, fmt.Errorf("%w: profile %s has no %s request carrying Range for method %q, site %q, CORS-checked %v, redirected %v, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.Redirected, cond.Insecure)
 	}
 
 	if i < 0 && cond.Redirected && slices.ContainsFunc(variants, func(v profile.Variant) bool {
@@ -652,7 +681,7 @@ func combinePageHeaders(h http.Header, list []profile.Header) {
 // sameCondition reports whether variant v is for exactly the requests cond
 // describes.
 func sameCondition(v, cond profile.Variant) bool {
-	return v.Method == cond.Method && v.Site == cond.Site && v.CORSChecked == cond.CORSChecked && v.PageSet == cond.PageSet && v.Redirected == cond.Redirected && v.CrossOriginRedirect == cond.CrossOriginRedirect && v.CrossSiteRedirect == cond.CrossSiteRedirect && v.OriginBeforeRedirect == cond.OriginBeforeRedirect && v.MethodChangedByRedirect == cond.MethodChangedByRedirect && v.InsecureBeforeRedirect == cond.InsecureBeforeRedirect && v.Insecure == cond.Insecure
+	return v.Method == cond.Method && v.Site == cond.Site && v.CORSChecked == cond.CORSChecked && v.PageSet == cond.PageSet && v.Redirected == cond.Redirected && v.CrossOriginRedirect == cond.CrossOriginRedirect && v.CrossSiteRedirect == cond.CrossSiteRedirect && v.OriginBeforeRedirect == cond.OriginBeforeRedirect && v.MethodChangedByRedirect == cond.MethodChangedByRedirect && v.InsecureBeforeRedirect == cond.InsecureBeforeRedirect && v.Insecure == cond.Insecure && v.Range == cond.Range
 }
 
 // userNavigation reports whether navigation req sends Sec-Fetch-User: after
@@ -776,6 +805,17 @@ func preflightOrigin(req *http.Request, r Request, from *url.URL) string {
 func hasHeader(h http.Header, name string) bool {
 	for k := range h {
 		if strings.EqualFold(k, name) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// carries reports whether h sends name, in any case: with a value.
+func carries(h http.Header, name string) bool {
+	for k, v := range h {
+		if len(v) > 0 && strings.EqualFold(k, name) {
 			return true
 		}
 	}

@@ -159,7 +159,7 @@ Notes:
 
 ## Request kinds
 
-- **Derived** from the `kinds`, `kinds-http1`, `kinds-plain`, `cookies`, `cors` and `bodiless` captures by `internal/harness/cmd/kindsgen`.
+- **Derived** from the `kinds`, `kinds-http1`, `kinds-plain`, `cookies`, `cors`, `bodiless` and `range` captures by `internal/harness/cmd/kindsgen`.
   - It refuses captures that disagree.
   - Covers every profile.
   - Safari 26's equal Safari 27's apart from its user agent and `accept-encoding`.
@@ -279,6 +279,21 @@ Notes:
       - Safari: async_script `u=3, i`; script, defer_script and preload_script `u=1, i`; image `u=5, i`.
     - A combination not captured takes the kind's non-secure default, never the secure lists.
     - Loopback hosts count as secure (Secure Contexts specification, not captured).
+
+### Range variants
+
+- **`kinds.fetch`, `kinds.xhr` variants with `range`: a fetch() or XHR carrying a `Range` the page set** ([decision 0076](../../docs/decisions/0076-range-requests.md))
+  - `accept-encoding: identity` in every browser, and `range` in the browser's place.
+  - Conditions: same-origin and cross-site over HTTP/2; same-site over HTTP/2 and HTTP/1.1.
+  - Evidence: W (`range`, 3 samples each, 2027-01-01). Every request carrying `Range` sent `identity`: 771 over HTTP/2, 192 over HTTP/1.1, the `<video>`'s included.
+  - Captured: Chrome, Firefox and Brave, three versions each, on macOS, Linux and Windows, but Chrome 158 on Linux; Edge 157–159 on Linux and 159 on macOS and Windows; Safari 27 macOS.
+  - Checked by: `TestRangeMatchesBrowser`, `TestRegenerateReproducesProfiles`; refusals by `TestRefusedRequests`.
+  - Notes:
+    - Chrome: `range` after `accept-language`, before `priority`, not in Blink's table.
+    - Firefox: where its `*` slot is; `Range` over HTTP/1.1.
+    - Safari: `range` and `accept-encoding` in its table's run (`accept-encoding` before `accept-language`, not last).
+    - Without a Range variant a supported profile refuses such a request: the iPhone profiles, `chrome-158-linux`, `edge-157-macos`, `edge-158-macos`, `edge-157-windows`, `edge-158-windows`.
+    - Deprecated: not measured, unchanged (the kind's lists, `Range` a page header): `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
 
 ### Weights, WebSocket, priority and page-set slot
 

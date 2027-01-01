@@ -76,7 +76,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | # | Decision | Status |
 |---|---|---|
 | [0005](decisions/0005-request-kinds-api.md) | Request kinds: defaults exact, deviations visible | Amended by 0036, 0039 |
-| [0006](decisions/0006-header-order-variants.md) | Header order: a default per kind plus measured variants | Amended by 0021 |
+| [0006](decisions/0006-header-order-variants.md) | Header order: a default per kind plus measured variants | Amended by 0021, 0076 |
 | [0007](decisions/0007-navigation-stays-top-level.md) | The navigation stays the profile's top-level request | Accepted |
 | [0015](decisions/0015-non-secure-origins.md) | Requests to non-secure origins as captured | Accepted |
 | [0016](decisions/0016-literal-urls-no-https-upgrade.md) | Requests go to the URL given; no HTTPS upgrades or HSTS by default | Accepted |
@@ -88,6 +88,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0054](decisions/0054-empty-request-bodies.md) | Requests without a body: `content-length: 0` and the stream's end from a measured `emptyBody`, as before where none is measured | Accepted |
 | [0055](decisions/0055-client-hints-opt-in.md) | Chrome's client hints opt-in: `Accept-CH` stored per origin, the `Critical-CH` restart, `Clear-Site-Data`, captured machines' values, delegation stated per request | Accepted |
 | [0057](decisions/0057-url-parsing-measured.md) | URLs take the form the `urls` capture measures (`'` in a query, paths, IPv4 forms); browser differences in the profile's `urls` | Amended |
+| [0076](decisions/0076-range-requests.md) | A fetch() or XHR carrying `Range` takes its kind's Range variant (`range` capture): `Accept-Encoding: identity`, `Range` where the browser puts it; none measured is `ErrNotMeasured`, but on a deprecated profile | Accepted |
 
 ### Cookies
 

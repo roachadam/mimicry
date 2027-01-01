@@ -31,6 +31,8 @@ type pages struct {
 	// navRedirects are the nav-redirect-<x> pages (cookie twins too),
 	// possibly none.
 	navRedirects []scenarioPages
+	// rng is the range page's samples, none without its capture.
+	rng []*capture.Page
 }
 
 // scenarioPages are a scenario's capture, a page per sample.
@@ -114,6 +116,20 @@ func loadPages(dir string, p *profile.Spec) (*pages, error) {
 		})
 	}
 
+	ranges, err := server.RangeCaptures(dir, p)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, f := range ranges {
+		got, err := loadFile(f)
+		if err != nil {
+			return nil, err
+		}
+
+		out.rng = append(out.rng, got...)
+	}
+
 	return out, nil
 }
 
@@ -173,6 +189,8 @@ type request struct {
 	// tableGap is a headersGaps request: it only names the browser's
 	// headers that enter the header table.
 	tableGap bool
+	// rng is a range page request carrying Range.
+	rng bool
 }
 
 // labelSite is the site relation a kinds page label names: so, ss or cs.
@@ -474,6 +492,13 @@ func collect(pg *pages) ([]*request, error) {
 	}
 
 	out = append(out, hdrs...)
+
+	ranged, err := rangeRequests(pg.rng)
+	if err != nil {
+		errs = append(errs, err)
+	}
+
+	out = append(out, ranged...)
 
 	sockets, err := websocketRequests(pg.websocket, pg.websocketH2)
 	if err != nil {
@@ -915,7 +940,7 @@ func headerValue(hs []profile.Header, name string) (string, bool) {
 // contextHeaders depend on the request, never on the kind: always slots.
 var contextHeaders = []string{
 	"referer", "origin", "cookie", "sec-fetch-site", "sec-fetch-storage-access",
-	"content-type", "content-length", "host",
+	"content-type", "content-length", "host", "range",
 	// WebSocket key, protocols and extensions vary per handshake.
 	"sec-websocket-key", "sec-websocket-protocol", "sec-websocket-extensions",
 	"access-control-request-method", "access-control-request-headers",
@@ -977,7 +1002,7 @@ var kindSources = []kindSource{
 	{kind: profile.KindFont, own: []string{"font-css"}, all: fonts},
 	{kind: profile.KindPreloadFont, own: []string{"preload-font"}, all: fonts},
 	{kind: profile.KindFetch, own: []string{"fetch"}, all: fetches, high: "fetch-high", low: "fetch-low"},
-	{kind: profile.KindXHR, own: []string{"xhr"}, all: []string{"xhr", "hdr-xhr", "redir-" + server.RedirectXHR}},
+	{kind: profile.KindXHR, own: []string{"xhr"}, all: []string{"xhr", "hdr-xhr", "redir-" + server.RedirectXHR, rangeXHR}},
 	{kind: profile.KindBeacon, own: []string{"beacon"}, all: []string{"beacon"}},
 	// Preflights: the kinds page's, for headers the page set; the
 	// redirects2 page's, for PATCH alone.
@@ -997,7 +1022,7 @@ var (
 	// pages' fetches.
 	fetches = []string{"fetch", "fetch-include", "fetch-omit", "fetch-nocors", "fetch-json", "fetch-custom", "fetch-high", "fetch-low", "fetch-redirect",
 		"cors-put", "cors-setcookie", "cors-include", "cors-maxage", "cors-default", "cors-redirect", "cors-redirect-target", "cors-cleanup", "cors-multi",
-		"cors-edge", "redir-" + server.RedirectFetch, "hdr-fetch"}
+		"cors-edge", "redir-" + server.RedirectFetch, "hdr-fetch", rangeFetch}
 	// navigations include typed ones, form POSTs and redirect chains.
 	navigations = []string{"form-post", "c-nav-post", "redir-" + server.RedirectForm, "redir-" + server.RedirectNavigate, navRedirectBase}
 )
@@ -1027,7 +1052,15 @@ func derive(p *profile.Spec, reqs []*request) error {
 		return slices.Concat(pick(kindSources[i].all, false, false), pick(kindSources[i].all, true, false))
 	}
 
-	table, err := deriveTable(all(profile.KindFetch), all(profile.KindXHR))
+	// Requests carrying Range send their own Accept-Encoding, which the
+	// table never orders: their variants keep what they sent.
+	unranged := func(rs []*request) []*request {
+		return slices.DeleteFunc(rs, func(r *request) bool {
+			return r.rng
+		})
+	}
+
+	table, err := deriveTable(unranged(all(profile.KindFetch)), unranged(all(profile.KindXHR)))
 	tableOK := err == nil
 
 	if err != nil {
@@ -1125,6 +1158,8 @@ type condition struct {
 	methodChanged  bool
 	insecureBefore bool
 	insecure       bool
+	// rng is a fetch() or XHR carrying a Range the page set.
+	rng bool
 }
 
 func (r *request) condition() condition {
@@ -1147,6 +1182,7 @@ func (r *request) condition() condition {
 		methodChanged:  r.methodChanged,
 		insecureBefore: r.insecureBefore,
 		insecure:       r.plain,
+		rng:            r.rng,
 	}
 	if r.method == "OPTIONS" {
 		// A preflight names the page's headers in
@@ -1300,9 +1336,10 @@ func orders(own, all []*request, seed *orderPair, table *profile.HeaderTable, va
 		}
 
 		switch {
-		case c.insecure:
+		case c.insecure, c.rng:
 			// Non-secure lists are kept exactly as sent (no secure-only
-			// headers, own Accept-Encoding). Always a variant.
+			// headers, own Accept-Encoding), and so are those of requests
+			// carrying Range (Accept-Encoding identity). Always a variant.
 		case seed != nil:
 			// The seed stays as measured; any differing group is a variant.
 			if slices.Equal(base.h2, o.h2) && slices.Equal(base.h1, o.h1) {
@@ -1329,6 +1366,13 @@ func orders(own, all []*request, seed *orderPair, table *profile.HeaderTable, va
 		return !r.plain
 	})
 	for _, c := range conflicting {
+		vals := values
+		if c.rng {
+			// A Range variant's values are its own requests': the
+			// Accept-Encoding they send with Range is not the kind's.
+			vals = groupValues(groups[c], values)
+		}
+
 		v := profile.Variant{
 			Method:                  c.method,
 			Site:                    c.site,
@@ -1336,13 +1380,14 @@ func orders(own, all []*request, seed *orderPair, table *profile.HeaderTable, va
 			PageSet:                 c.pageSet,
 			Redirected:              c.redirected,
 			Insecure:                c.insecure,
+			Range:                   c.rng,
 			CrossOriginRedirect:     c.crossOrigin,
 			CrossSiteRedirect:       c.crossSite,
 			OriginBeforeRedirect:    c.originBefore,
 			MethodChangedByRedirect: c.methodChanged,
 			InsecureBeforeRedirect:  c.insecureBefore,
-			Headers:                 fill(others[c].h2, values(false)),
-			HTTP1:                   fill(others[c].h1, values(true)),
+			Headers:                 fill(others[c].h2, vals(false)),
+			HTTP1:                   fill(others[c].h1, vals(true)),
 		}
 		if c.insecure {
 			v.HTTP1 = fill(others[c].h1, insecureValue(mine[c], ownPlain, groups[c]))

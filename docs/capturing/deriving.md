@@ -169,6 +169,7 @@ kindsgen's captures, and what each gives the profile:
   - Their requests are read with their original's and grouped by the same conditions.
   - So a hop variant gains the `cookie` slot where the twin's hops carried cookies. Their orders must merge.
 - `<name>.headers-order.pagetrace.json.gz`: `context.headerTable`, and fetch/XHR requests with headers the page set.
+- `<name>.range.pagetrace.json.gz` (optional): the fetch and XHR kinds' Range variants (`range`, decision 0076), their lists and values as the ranged requests sent them. Without it the kinds have none.
 - `<name>.websocket.pagetrace.json.gz` and `<name>.websocket-h2.pagetrace.json.gz`: the `websocket` kind.
   - Handshakes over HTTP/1.1.
   - Handshakes as HTTP/2 extended CONNECTs, whose `:protocol` must follow `http2.pseudoHeaderOrder`.
