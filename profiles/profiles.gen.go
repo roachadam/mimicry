@@ -162,16 +162,25 @@ func Brave159Windows() profile.Profile {
 }
 
 // Chrome155MacOS returns the chrome-155-macos profile (chrome 155 on macos).
+//
+// Deprecated: chrome 155 is older than the supported versions of chrome on macos;
+// it is a snapshot and no longer refreshed. Use ChromeMacOS.
 func Chrome155MacOS() profile.Profile {
 	return load("chrome-155-macos")
 }
 
 // Chrome156MacOS returns the chrome-156-macos profile (chrome 156 on macos).
+//
+// Deprecated: chrome 156 is older than the supported versions of chrome on macos;
+// it is a snapshot and no longer refreshed. Use ChromeMacOS.
 func Chrome156MacOS() profile.Profile {
 	return load("chrome-156-macos")
 }
 
 // Chrome156Windows returns the chrome-156-windows profile (chrome 156 on windows).
+//
+// Deprecated: chrome 156 is older than the supported versions of chrome on windows;
+// it is a snapshot and no longer refreshed. Use ChromeWindows.
 func Chrome156Windows() profile.Profile {
 	return load("chrome-156-windows")
 }
@@ -277,16 +286,25 @@ func Edge159Windows() profile.Profile {
 }
 
 // Firefox158Linux returns the firefox-158-linux profile (firefox 158 on linux).
+//
+// Deprecated: firefox 158 is older than the supported versions of firefox on linux;
+// it is a snapshot and no longer refreshed. Use FirefoxLinux.
 func Firefox158Linux() profile.Profile {
 	return load("firefox-158-linux")
 }
 
 // Firefox158MacOS returns the firefox-158-macos profile (firefox 158 on macos).
+//
+// Deprecated: firefox 158 is older than the supported versions of firefox on macos;
+// it is a snapshot and no longer refreshed. Use FirefoxMacOS.
 func Firefox158MacOS() profile.Profile {
 	return load("firefox-158-macos")
 }
 
 // Firefox158Windows returns the firefox-158-windows profile (firefox 158 on windows).
+//
+// Deprecated: firefox 158 is older than the supported versions of firefox on windows;
+// it is a snapshot and no longer refreshed. Use FirefoxWindows.
 func Firefox158Windows() profile.Profile {
 	return load("firefox-158-windows")
 }
@@ -297,16 +315,25 @@ func Firefox159IOS() profile.Profile {
 }
 
 // Firefox159Linux returns the firefox-159-linux profile (firefox 159 on linux).
+//
+// Deprecated: firefox 159 is older than the supported versions of firefox on linux;
+// it is a snapshot and no longer refreshed. Use FirefoxLinux.
 func Firefox159Linux() profile.Profile {
 	return load("firefox-159-linux")
 }
 
 // Firefox159MacOS returns the firefox-159-macos profile (firefox 159 on macos).
+//
+// Deprecated: firefox 159 is older than the supported versions of firefox on macos;
+// it is a snapshot and no longer refreshed. Use FirefoxMacOS.
 func Firefox159MacOS() profile.Profile {
 	return load("firefox-159-macos")
 }
 
 // Firefox159Windows returns the firefox-159-windows profile (firefox 159 on windows).
+//
+// Deprecated: firefox 159 is older than the supported versions of firefox on windows;
+// it is a snapshot and no longer refreshed. Use FirefoxWindows.
 func Firefox159Windows() profile.Profile {
 	return load("firefox-159-windows")
 }
@@ -362,11 +389,17 @@ func Firefox162Windows() profile.Profile {
 }
 
 // Safari26IOS returns the safari-26-ios profile (safari 26 on ios).
+//
+// Deprecated: safari 26 is older than the supported versions of safari on ios;
+// it is a snapshot and no longer refreshed. Use SafariIOS.
 func Safari26IOS() profile.Profile {
 	return load("safari-26-ios")
 }
 
 // Safari26MacOS returns the safari-26-macos profile (safari 26 on macos).
+//
+// Deprecated: safari 26 is older than the supported versions of safari on macos;
+// it is a snapshot and no longer refreshed. Use SafariMacOS.
 func Safari26MacOS() profile.Profile {
 	return load("safari-26-macos")
 }
@@ -447,9 +480,6 @@ var supported = []string{
 	"brave-159-linux",
 	"brave-159-macos",
 	"brave-159-windows",
-	"chrome-155-macos",
-	"chrome-156-macos",
-	"chrome-156-windows",
 	"chrome-157-ios",
 	"chrome-157-linux",
 	"chrome-157-macos",
@@ -470,13 +500,7 @@ var supported = []string{
 	"edge-159-linux",
 	"edge-159-macos",
 	"edge-159-windows",
-	"firefox-158-linux",
-	"firefox-158-macos",
-	"firefox-158-windows",
 	"firefox-159-ios",
-	"firefox-159-linux",
-	"firefox-159-macos",
-	"firefox-159-windows",
 	"firefox-160-linux",
 	"firefox-160-macos",
 	"firefox-160-windows",
@@ -487,8 +511,6 @@ var supported = []string{
 	"firefox-162-linux",
 	"firefox-162-macos",
 	"firefox-162-windows",
-	"safari-26-ios",
-	"safari-26-macos",
 	"safari-27-ios",
 	"safari-27-macos",
 }

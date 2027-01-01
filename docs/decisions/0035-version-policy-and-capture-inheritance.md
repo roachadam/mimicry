@@ -1,12 +1,16 @@
 # 0035: Newest-version accessors, five supported versions, inherited captures
 
-- Status: Accepted; amended 2026-10-29 by [0047](0047-windows-profiles.md) (accessors and version count per platform); amended 2026-10-30 (no guide to making profiles yet); amended 2026-11-01 by [0051](0051-ios-safari-over-the-network.md) (inheritance from the platform sharing the network stack); amended 2026-11-02 by [0053](0053-chrome-on-ios.md) (Chrome on iOS from Safari of its WebKit); amended 2026-11-03 by 0053's amendment (Firefox on iOS too); amended 2026-12-24 (no version is retired)
+- Status: Accepted; amended 2026-10-29 by [0047](0047-windows-profiles.md) (accessors and version count per platform); amended 2026-10-30 (no guide to making profiles yet); amended 2026-11-01 by [0051](0051-ios-safari-over-the-network.md) (inheritance from the platform sharing the network stack); amended 2026-11-02 by [0053](0053-chrome-on-ios.md) (Chrome on iOS from Safari of its WebKit); amended 2026-11-03 by 0053's amendment (Firefox on iOS too); amended 2026-12-24 (no version is retired); amended 2027-01-01 (a three-version support window; Safari newest only)
 - Date: 2026-10-26
 - Commits: `2c913bf`
 
 **Summary.** `profiles.Chrome()`, `Firefox()` and `Safari()` return the
-newest built-in version; every version stays supported (until 2026-12-24
-only the newest five per browser and platform). A new version
+newest built-in version; the newest three versions per browser and platform
+are supported (Safari: only its newest version on each platform), and older
+ones are deprecated (until 2026-12-24 only the newest five were supported,
+from 2026-12-24 to 2027-01-01 none was retired). Deprecated profiles keep
+working: they are snapshots that may drift from the real browser and do not
+get fixes that need new captures. A new version
 recaptures only the fingerprint layer and inherits other scenarios'
 captures by reference (`capturesFrom`), with version strings rewritten in
 comparisons, so profiles can ship each release instead of going stale. For
@@ -64,18 +68,22 @@ For the version names in code, the options were:
 - `profiles.Chrome()`, `profiles.Firefox()` and `profiles.Safari()`
   return the newest built-in version of each browser.
 - The versioned accessors stay for when a version must be fixed.
-- The newest five versions of each browser on each platform are
-  supported. Older ones stay in the repo (JSON, accessor, captures) with
-  `"deprecated": true`.
-  - The generator writes them a `// Deprecated:` accessor.
+- The newest three versions of each browser on each platform are
+  supported; Safari supports only its newest version on each platform
+  (amended 2027-01-01). Older ones stay in the repo (JSON, accessor,
+  captures) with `"deprecated": true`: a snapshot, not refreshed, and not
+  required to receive fixes that need new captures. Deprecated profiles
+  keep working.
+  - The generator writes them a `// Deprecated:` accessor pointing at
+    `<Browser><Platform>()`.
   - `profiles.Supported()` leaves them out; `profiles.Names()` still lists
     every built-in.
   - `cmd/profilegen` refuses a set that breaks the rule in either
     direction, or two profiles of one browser and platform with the same
     version.
 - Examples, docs and tests use the newest-version accessors unless the
-  version matters to what they show. Examples whose output prints the user
-  agent or the profile name keep `Chrome155MacOS()`.
+  version matters to what they show. An example whose output prints the
+  user agent keeps a versioned accessor, but not a deprecated one.
 
 **Inherited captures.** `"capturesFrom": {"<scenario>": "<profile>"}`
 names, per capture scenario, the profile whose captures this profile is
@@ -179,7 +187,7 @@ scenario chrome-155 captured except the default page.
   platform (four today), not every supported one. A
   regression only an older supported version shows (Chrome 155 and Safari 26 today) is
   caught by `:test-full`, not `:test`.
-- Deprecated profiles are not tested unless named in `MIMICRY_PROFILES`.
+- Deprecated profiles are not tested unless named in `MIMICRY_PROFILES`; `all` checks `Supported()` only.
 
 ## Revisit when
 
@@ -216,3 +224,26 @@ been marked deprecated before.
   returns every built-in.
 - The cost is what the original rule saved: `:test-full` grows with every
   version. `:test` still runs the newest per browser and platform.
+
+## Amendment 2027-01-01: a three-version support window
+
+The maintainer decided on 2027-01-01: the newest three versions per browser
+and platform are supported; Safari on macOS and iOS supports only its
+newest version. Older built-in profiles stay in the repo, marked
+`deprecated: true`. They are snapshots: they keep working, but may drift
+from the real browser and are not required to receive fixes that need new
+captures. Old browser versions can no longer be installed and captured
+(Chrome 155 cannot), and there is no budget for VMs of every historic
+version.
+
+- `cmd/profilegen` enforces the window in both directions per browser and
+  platform, and its generated accessor for a deprecated profile carries a
+  `// Deprecated:` comment pointing at the newest accessor.
+- `cmd/refresh` marks profiles older than the window `deprecated` on
+  install and reports it.
+- `profiles.Supported()` leaves deprecated profiles out; `profiles.Names()`
+  still lists every built-in.
+- `MIMICRY_PROFILES=all` (`:test-full`) checks `profiles.Supported()`, the
+  newest three per browser and platform (and Safari's newest); a deprecated
+  profile runs only when named in `MIMICRY_PROFILES`.
+- The 2026-12-24 amendment (no version is retired) is superseded.

@@ -37,7 +37,7 @@ func ExampleNewClient() {
 	defer shop.Close()
 
 	client, err := mimicry.NewClient(mimicry.Config{
-		Profile: profiles.Chrome155MacOS(),
+		Profile: profiles.ChromeMacOS(),
 		// Only to reach the local stand-in shop; nil for real sites.
 		RootCAs:     shop.RootCAs,
 		DialContext: shop.DialContext,
@@ -74,7 +74,7 @@ func ExampleNewClient() {
 
 	// Output:
 	// server: HTTP/2.0 GET /
-	// server: user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36
+	// server: user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
 	// server: sec-fetch-mode: navigate sec-fetch-site: none
 	// HTTP/2.0 200 OK <title>Shop</title>
 }
@@ -503,7 +503,7 @@ func ExampleHeaderOrderKey() {
 	defer shop.Close()
 
 	client, err := mimicry.NewClient(mimicry.Config{
-		Profile: profiles.Chrome155MacOS(),
+		Profile: profiles.ChromeMacOS(),
 		// On every request, in the place of the profile's own value.
 		Header: http.Header{
 			"Accept-Language": {"de-DE,de;q=0.9"},
@@ -561,8 +561,8 @@ func ExampleHeaderOrderKey() {
 	// server:   Connection: keep-alive
 	// server:   sec-ch-ua-platform: "macOS"
 	// server:   x-csrf-token: t0k3n
-	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36
-	// server:   sec-ch-ua: "Google Chrome";v="155", "Chromium";v="155", "Not(A:Brand";v="24"
+	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+	// server:   sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"
 	// server:   sec-ch-ua-mobile: ?0
 	// server:   Accept: */*
 	// server:   Sec-Fetch-Site: same-origin
@@ -575,8 +575,8 @@ func ExampleHeaderOrderKey() {
 	// server:   Host: www.shop.test
 	// server:   Connection: keep-alive
 	// server:   sec-ch-ua-platform: "macOS"
-	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36
-	// server:   sec-ch-ua: "Google Chrome";v="155", "Chromium";v="155", "Not(A:Brand";v="24"
+	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+	// server:   sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"
 	// server:   sec-ch-ua-mobile: ?0
 	// server:   Accept: */*
 	// server:   Sec-Fetch-Site: same-origin
@@ -1021,7 +1021,7 @@ func ExampleErrNotMeasured() {
 	defer shop.Close()
 
 	client, err := mimicry.NewClient(mimicry.Config{
-		Profile: profiles.Chrome155MacOS(),
+		Profile: profiles.ChromeMacOS(),
 		// Only to reach the local stand-in shop; nil for real sites.
 		RootCAs:     shop.RootCAs,
 		DialContext: shop.DialContext,
@@ -1062,7 +1062,7 @@ func ExampleErrNotMeasured() {
 	fmt.Println(resp.Status)
 
 	// Output:
-	// Get "https://www.shop.test/hero.avif": mimicry: not measured for this profile: profile chrome-155-macos has no measured fetchpriority high for image requests
+	// Get "https://www.shop.test/hero.avif": mimicry: not measured for this profile: profile chrome-159-macos has no measured fetchpriority high for image requests
 	// server: /hero.avif priority: u=2, i
 	// 200 OK
 }
@@ -1082,7 +1082,7 @@ func ExampleTransport_Plan() {
 	defer shop.Close()
 
 	client, err := mimicry.NewClient(mimicry.Config{
-		Profile: profiles.Chrome155MacOS(),
+		Profile: profiles.ChromeMacOS(),
 		// Only to reach the local stand-in shop; nil for real sites.
 		RootCAs:     shop.RootCAs,
 		DialContext: shop.DialContext,
@@ -1160,8 +1160,8 @@ func ExampleTransport_Plan() {
 	//   :scheme: https
 	//   :path: /api/stock/42
 	//   sec-ch-ua-platform: "macOS"
-	//   user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36
-	//   sec-ch-ua: "Google Chrome";v="155", "Chromium";v="155", "Not(A:Brand";v="24"
+	//   user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+	//   sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"
 	//   sec-ch-ua-mobile: ?0
 	//   accept: */*
 	//   sec-fetch-site: same-origin
@@ -1267,7 +1267,7 @@ func ExampleConfig_headerPlacement() {
 	defer shop.Close()
 
 	client, err := mimicry.NewClient(mimicry.Config{
-		Profile: profiles.Chrome155MacOS(),
+		Profile: profiles.ChromeMacOS(),
 		Header: http.Header{
 			"X-Api-Key": {"k3y"},
 		},
@@ -1347,9 +1347,9 @@ func ExampleConfig_headerPlacement() {
 	// server:   Connection: keep-alive
 	// server:   sec-ch-ua-platform: "macOS"
 	// server:   x-csrf-token: t0k3n
-	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36
+	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
 	// server:   x-api-key: k3y
-	// server:   sec-ch-ua: "Google Chrome";v="155", "Chromium";v="155", "Not(A:Brand";v="24"
+	// server:   sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"
 	// server:   sec-ch-ua-mobile: ?0
 	// server:   Accept: */*
 	// server:   Sec-Fetch-Site: same-origin
@@ -1362,9 +1362,9 @@ func ExampleConfig_headerPlacement() {
 	// server:   Host: www.shop.test
 	// server:   Connection: keep-alive
 	// server:   sec-ch-ua-platform: "macOS"
-	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36
+	// server:   User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
 	// server:   x-api-key: k3y
-	// server:   sec-ch-ua: "Google Chrome";v="155", "Chromium";v="155", "Not(A:Brand";v="24"
+	// server:   sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"
 	// server:   sec-ch-ua-mobile: ?0
 	// server:   x-csrf-token: t0k3n
 	// server:   Accept: */*

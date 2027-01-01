@@ -24,10 +24,11 @@ type report struct {
 	run      *refreshRun
 	previous *profile.Spec
 	// derived is the derived profile's path in staging.
-	derived   string
-	installed bool
-	tests     *result
-	realcheck *result
+	derived    string
+	installed  bool
+	deprecated []string
+	tests      *result
+	realcheck  *result
 }
 
 // write writes the report and returns its path.
@@ -118,6 +119,23 @@ func (rep *report) write() (string, error) {
 			fmt.Fprintf(&b, "- %s: %s\n", sc, p.CapturesFrom[sc])
 		}
 
+		b.WriteString("\n")
+	}
+
+	b.WriteString("## Deprecation\n\n")
+
+	switch {
+	case !rep.installed:
+		b.WriteString("Not installed; nothing deprecated.\n\n")
+	case len(rep.deprecated) == 0:
+		fmt.Fprintf(&b, "No %s profile on %s is older than the support window (%d); none deprecated.\n\n", p.Browser, p.Platform, supportWindow(p.Browser))
+	}
+
+	for _, name := range rep.deprecated {
+		fmt.Fprintf(&b, "- %s marked `deprecated`: older than the %s support window (%d).\n", name, p.Browser, supportWindow(p.Browser))
+	}
+
+	if len(rep.deprecated) > 0 {
 		b.WriteString("\n")
 	}
 

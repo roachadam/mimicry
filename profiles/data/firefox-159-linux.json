@@ -3,6 +3,7 @@
   "browser": "firefox",
   "version": "159",
   "platform": "linux",
+  "deprecated": true,
   "tls": {
     "recordVersion": "0x0301",
     "legacyVersion": "0x0303",

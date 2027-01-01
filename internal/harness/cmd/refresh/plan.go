@@ -607,7 +607,7 @@ func (r *refreshRun) preflight(ctx context.Context, cfg config) error {
 		return err
 	}
 
-	builtins, err := loadProfiles(profilesDir)
+	builtins, err := loadProfiles()
 	if err != nil {
 		return err
 	}
@@ -802,9 +802,9 @@ func (rep *preflightReport) installedVersion(browser string) string {
 	return ""
 }
 
-// loadProfiles decodes every profile in dir, by name.
-func loadProfiles(dir string) (map[string]*profile.Spec, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+// loadProfiles decodes every built-in profile, by name.
+func loadProfiles() (map[string]*profile.Spec, error) {
+	files, err := filepath.Glob(filepath.Join(profilesDir, "*.json"))
 	if err != nil {
 		return nil, err
 	}

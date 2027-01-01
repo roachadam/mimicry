@@ -3,6 +3,7 @@
   "browser": "firefox",
   "version": "159",
   "platform": "macos",
+  "deprecated": true,
   "capturesFrom": {
     "bodiless": "firefox-158-macos",
     "connections": "firefox-158-macos",

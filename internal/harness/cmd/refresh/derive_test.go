@@ -38,6 +38,10 @@ func TestDeriveReproducesProfiles(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			if prev.Deprecated {
+				t.Skip("deprecated: its snapshot keeps what it was captured with")
+			}
+
 			if prev.CapturesFrom["http1"] != "" {
 				t.Skip("inherits its http1 capture")
 			}

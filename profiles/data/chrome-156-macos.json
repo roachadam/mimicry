@@ -3,6 +3,7 @@
   "browser": "chrome",
   "version": "156",
   "platform": "macos",
+  "deprecated": true,
   "capturesFrom": {
     "connections": "chrome-155-macos",
     "cookies": "chrome-155-macos",

@@ -741,8 +741,8 @@ func TestReportTypedFactsNoRawText(t *testing.T) {
 	rep := &report{
 		plan:      p,
 		run:       r,
-		previous:  profiles.Chrome156Windows().Spec(),
-		derived:   filepath.Join(profilesDir, "chrome-156-windows.json"),
+		previous:  profiles.Chrome157Windows().Spec(),
+		derived:   filepath.Join(profilesDir, "chrome-157-windows.json"),
 		installed: false,
 		tests: &result{
 			err:         errors.New(leak),
@@ -797,6 +797,24 @@ func TestReportTypedFactsNoRawText(t *testing.T) {
 	allowed := r.allowedRunFiles([]*outcome{{p: p, rep: &report{installed: true}, report: "reports/refresh-chrome-157-windows-2026-12-25.md"}})
 	if got := filterRunFiles([]string{"report-local.md", "internal/harness/report-local.md"}, allowed); len(got) != 0 {
 		t.Errorf("report-local.md would be committed: %v", got)
+	}
+}
+
+// -pr commits the profiles an install marked deprecated: profiles.gen.go
+// was generated with them marked, so leaving them out breaks the tree.
+func TestAllowedRunFilesIncludesDeprecated(t *testing.T) {
+	r := &refreshRun{}
+	o := &outcome{
+		p:   &plan{Name: "chrome-160-macos"},
+		rep: &report{installed: true, deprecated: []string{"chrome-157-macos"}},
+	}
+
+	files := []string{"profiles/data/chrome-160-macos.json", "profiles/data/chrome-157-macos.json", "profiles/data/chrome-158-macos.json", "profiles/profiles.gen.go"}
+	got := filterRunFiles(files, r.allowedRunFiles([]*outcome{o}))
+
+	want := []string{"profiles/data/chrome-157-macos.json", "profiles/data/chrome-160-macos.json", "profiles/profiles.gen.go"}
+	if !slices.Equal(got, want) {
+		t.Errorf("filterRunFiles = %v, want %v", got, want)
 	}
 }
 

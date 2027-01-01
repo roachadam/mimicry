@@ -9,7 +9,7 @@ named `<browser>-<major>-windows`, captured from a real Chrome window on a
 Windows desktop by the same harness. `profiles.Chrome()`, `Firefox()` and
 `Safari()` stay the newest macOS version; a Windows family gets its own
 newest-version accessor, `profiles.ChromeWindows()`, generated once its
-first profile file exists, and the five-version policy and capture
+first profile file exists, and the support window and capture
 inheritance of decision 0035 apply per browser and platform. Only Chrome
 is captured on Windows for now.
 
@@ -58,8 +58,10 @@ For the newest-version accessors, the options were:
   with a profile file, so none exists before the first Windows capture.
   `profiles.ByName`, `Names` and `Supported` list Windows profiles like
   any other.
-- **Versions** (decision 0035) are per browser and platform. None is
-  retired (0035's amendment of 2026-12-24).
+- **Versions** (decision 0035) are counted per browser and platform: the
+  newest three Chrome versions on Windows are supported whatever macOS
+  has. A deprecated Windows profile's accessor points to
+  `ChromeWindows()`.
 - **Inheritance** stays within one browser and platform: a Windows
   profile's `capturesFrom` names only an older Windows profile of the same
   browser (`profile.Validate` and `cmd/profilegen` refuse otherwise). A

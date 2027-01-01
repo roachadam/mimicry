@@ -350,7 +350,7 @@ func http1Navigation(path string) ([]string, error) {
 // profile and the staged captures, then hellogen, h3gen and kindsgen over
 // an overlay of the committed captures and the staged ones.
 func (r *refreshRun) derive(ctx context.Context, p *plan, rep *report) (string, error) {
-	builtins, err := loadProfiles(profilesDir)
+	builtins, err := loadProfiles()
 	if err != nil {
 		return "", err
 	}

@@ -129,6 +129,11 @@ func (r *refreshRun) allowedRunFiles(outcomes []*outcome) allowedFiles {
 			a.prefixes = append(a.prefixes, "internal/harness/testdata/captures/"+o.p.Name+".")
 		}
 
+		// Profiles the install marked deprecated were rewritten too.
+		for _, name := range o.rep.deprecated {
+			a.exact["profiles/data/"+name+".json"] = true
+		}
+
 		a.exact["profiles/profiles.gen.go"] = true
 
 		if o.report != "" {
@@ -454,7 +459,7 @@ func (o *outcome) profileDiff() (string, bool) {
 
 	prev := o.rep.previous
 	if prev == nil {
-		builtins, err := loadProfiles(profilesDir)
+		builtins, err := loadProfiles()
 		if err != nil {
 			return "", false
 		}

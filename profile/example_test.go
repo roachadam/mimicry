@@ -47,7 +47,7 @@ func ExampleProfile_With() {
 // profile's data, as costly as With. Requests never need it; a client takes
 // the Profile itself. Changing the copy changes no Profile.
 func ExampleProfile_Spec() {
-	s := profiles.Chrome156MacOS().Spec()
+	s := profiles.ChromeMacOS().Spec()
 
 	for _, setting := range s.HTTP2.Settings {
 		fmt.Printf("SETTINGS %d=%d\n", setting.ID, setting.Value)
