@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -123,6 +124,32 @@ func h3Stream(w http.ResponseWriter) *http3.Stream {
 	return s.HTTPStream()
 }
 
+// taggedCIDs issues 8-byte connection IDs that start with tag, which the
+// relay routes a moving client by (udprelay.Target.CIDTag); nil, quic-go's
+// own, for tag 0.
+func taggedCIDs(tag byte) quic.ConnectionIDGenerator {
+	if tag == 0 {
+		return nil
+	}
+
+	return cidTag(tag)
+}
+
+type cidTag byte
+
+func (t cidTag) GenerateConnectionID() (quic.ConnectionID, error) {
+	b := make([]byte, t.ConnectionIDLen())
+
+	_, _ = rand.Read(b)
+	b[0] = byte(t)
+
+	return quic.ConnectionIDFromBytes(b), nil
+}
+
+func (cidTag) ConnectionIDLen() int {
+	return 8
+}
+
 // startBackend starts a backend; stop closes it.
 func startBackend(opts backendOpts, cert tls.Certificate, ticketKey [32]byte) (*backend, func(), error) {
 	// Loopback addresses, never a wildcard: a wildcard socket shares its
@@ -206,8 +233,13 @@ func startBackend(opts backendOpts, cert tls.Certificate, ticketKey [32]byte) (*
 		qconf.MaxIncomingStreams = 2
 	}
 
+	if opts.name != "" {
+		b.target.CIDTag = opts.name[0]
+	}
+
 	tr := &quic.Transport{
-		Conn: pc,
+		Conn:                  pc,
+		ConnectionIDGenerator: taggedCIDs(b.target.CIDTag),
 		ConnContext: func(ctx context.Context, _ *quic.ClientInfo) (context.Context, error) {
 			return context.WithValue(ctx, connTraceKey{}, &connTrace{
 				streams: map[quic.StreamID]*streamStart{},
