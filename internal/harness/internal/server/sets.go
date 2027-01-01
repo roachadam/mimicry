@@ -115,6 +115,7 @@ func IOSScenarios() []Planned {
 		"kinds",
 		"kinds-http1",
 		"kinds-plain",
+		"range",
 		"cookies",
 		"cors",
 		"cors-edge",

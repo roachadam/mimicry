@@ -3,6 +3,7 @@ package mimicry
 import (
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -100,12 +101,15 @@ func TestRefusedRequests(t *testing.T) {
 			}
 		})
 	}
+	ranged := http.Header{"Range": {"bytes=0-99"}}
+
 	for _, tc := range []struct {
 		name    string
 		profile func() profile.Profile
 		method  string
 		url     string
 		body    io.Reader
+		header  http.Header
 		// r is the request's Request; nil sends it without one.
 		r           *Request
 		follow      bool
@@ -121,6 +125,8 @@ func TestRefusedRequests(t *testing.T) {
 		{name: "form POST without its variant", profile: noFormPost, method: http.MethodPost, url: "https://www.a.test/submit", body: strings.NewReader("a=1"), r: &Request{}, notMeasured: true},
 		{name: "clicked form POST measured only by script", profile: scriptFormPost, method: http.MethodPost, url: "https://www.a.test/submit", body: strings.NewReader("a=1"), r: &Request{}, notMeasured: true},
 		{name: "unmeasured fetchpriority", method: http.MethodGet, r: &Request{Kind: Script, Priority: PriorityHigh}, notMeasured: true},
+		{name: "Range with a page header", method: http.MethodGet, header: http.Header{"Range": {"bytes=0-99"}, "X-A": {"1"}}, r: &Request{Kind: Fetch}, notMeasured: true},
+		{name: "Range to a non-secure origin", method: http.MethodGet, url: "http://www.a.test/x", header: ranged, r: &Request{Kind: Fetch}, notMeasured: true},
 		{name: "redirected body without GetBody", method: http.MethodPut, url: "https://www.a.test/r", body: io.NopCloser(strings.NewReader("x")), r: &Request{Kind: Fetch}, follow: true, sent: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -155,6 +161,8 @@ func TestRefusedRequests(t *testing.T) {
 			if tc.body != nil {
 				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			}
+
+			maps.Copy(req.Header, tc.header)
 
 			if tc.r != nil {
 				tc.r.From = page
@@ -191,6 +199,58 @@ func TestRefusedRequests(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A profile without Range variants (no range capture) sends a ranged
+// fetch() as before: the kind's Accept-Encoding, Range a header of the
+// page's (decision 0076).
+func TestRangeWithoutVariantsAsBefore(t *testing.T) {
+	p := profiles.ChromeMacOS().With(func(s *profile.Spec) {
+		k := s.Kinds[profile.KindFetch]
+
+		k.Variants = slices.DeleteFunc(k.Variants, func(v profile.Variant) bool {
+			return v.Range
+		})
+	})
+
+	page, err := url.Parse("https://www.a.test/")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tr, err := NewTransport(Config{
+		Profile: p,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := newRequest(t, "https://www.a.test/x")
+	req.Header.Set("Range", "bytes=0-99")
+
+	plan, err := tr.Plan(With(req, Request{
+		Kind: Fetch,
+		From: page,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := valueOf(p.Spec().Kinds[profile.KindFetch].Headers, "accept-encoding")
+	if got := lineValue(plan.HTTP2.Headers, "accept-encoding"); got != want || lineValue(plan.HTTP2.Headers, "range") != "bytes=0-99" {
+		t.Errorf("accept-encoding %q, range %q; want %q and bytes=0-99", got, lineValue(plan.HTTP2.Headers, "range"), want)
+	}
+}
+
+// lineValue is the value of the first line named name, "" without one.
+func lineValue(lines []Header, name string) string {
+	for _, l := range lines {
+		if l.Name == name {
+			return l.Value
+		}
+	}
+
+	return ""
 }
 
 // A variant measured over HTTP/2 only has no HTTP/1.1 list, and one whose

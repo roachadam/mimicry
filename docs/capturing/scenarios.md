@@ -282,6 +282,23 @@ Each is fetched (`no-cors`), then loaded in an iframe, 5 s at most each.
 - `TestURLsMatchBrowser` sends every URL through mimicry and compares.
 - Inheriting works only from older versions. So a browser's newest profiles need their own capture.
 
+## Range requests
+
+`range` (`internal/server/rangepage.go`) has the page send `Range` itself, one request after another, 5 s at most each.
+
+- **A fetch() without `Range`**: the kind's own `Accept-Encoding`, to compare.
+- **fetch() and XHR with `Range: bytes=0-99`** to each target: the page's origin (`so`), its site (`ss`) and another site (`cs`) over HTTP/2, and an HTTP/1.1-only host of its site (`h1`).
+- **An open range** (`bytes=100-`).
+- **A muted `<video>`**, which sends its own `Range`.
+
+The server answers 200 with the same bytes to each: only the request is read.
+
+### How the capture is used
+
+- kindsgen derives the fetch and XHR kinds' Range variants from it ([decision 0076](../decisions/0076-range-requests.md)). It reads neither the fetch() without `Range` nor the `<video>`, which is no kind of mimicry's.
+- `TestRangeMatchesBrowser` replays the fetch() and XHR steps.
+- The iPhone profiles do not inherit it from macOS Safari: it holds CORS-mode requests (`iosCORSOrder`).
+
 ## Client-certificate scenarios
 
 There are four: `client-cert-ec`, `client-cert-rsa`, `client-cert-ec-tls12` and `client-cert-rsa-tls12`.

@@ -151,7 +151,8 @@ connection of its own).
 What the browser was never seen doing is an error wrapping
 `mimicry.ErrNotMeasured`, not a guess. Examples: a kind the profile lacks,
 a fetchpriority it has no data for, or a variant seen only over HTTP/2 but
-sent over HTTP/1.1.
+sent over HTTP/1.1. A `fetch()` or XHR carrying `Range` takes only its
+kind's Range variant ([0076](../decisions/0076-range-requests.md)).
 
 ### The order of the page's own headers (XHR)
 
@@ -336,6 +337,15 @@ asked.
   one with a KEM it was never seen to use or pass over, or whose picked
   config's first cipher suite it never used (Firefox: AES-256-GCM;
   [decision 0068](../decisions/0068-real-ech.md)).
+- **A `fetch()` or XHR carrying `Range`** is sent as its kind's Range variant:
+  `Accept-Encoding: identity` and `Range` where the browser puts it
+  ([0076](../decisions/0076-range-requests.md)). It is `ErrNotMeasured`
+  alongside other headers of the page's own, to an `http://` URL, over
+  HTTP/1.1 to the page's origin or another site (measured over HTTP/2
+  only). A profile without a `range` capture sends it as before, with the
+  kind's `Accept-Encoding`: the deprecated profiles, `chrome-157-ios`,
+  `firefox-159-ios`, `chrome-158-linux`, and Edge 157 and 158 on macOS and
+  Windows. Other kinds with `Range` are sent as any header you set.
 - **A lone `%` in a path** cannot be written in a URL: Go's `url.Parse`
   refuses it inside `http.NewRequest`, where browsers send it as written.
   Send it with `req.URL.Opaque` (above).
