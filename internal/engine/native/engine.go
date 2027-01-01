@@ -1166,6 +1166,7 @@ func (e *Engine) CloseIdleConnections() {
 
 	if e.quic != nil {
 		e.quic.pool.CloseIdle()
+		e.quic.closeIdleAttempts()
 	}
 
 	e.proxyConns.CloseIdle()

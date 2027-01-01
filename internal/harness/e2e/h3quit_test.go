@@ -43,7 +43,22 @@ func TestH3QuitMatchesBrowser(t *testing.T) {
 			s := startPageWith(t, p, server.H3Quit, nil)
 			driveH3Page(t, s, server.H3Quit, h3Captures(t, p, server.H3Quit)[0])
 			s.transport().CloseIdleConnections()
-			time.Sleep(200 * time.Millisecond) // the close datagrams reach the server
+
+			// The close datagrams reach the server over loopback: under
+			// load (the race detector, a busy CI runner) that can take
+			// longer than a fixed pause.
+			closed := func() bool {
+				for _, c := range s.srv.RecordedQUIC() {
+					if c.H3 != nil && quitClose(c) == "no CONNECTION_CLOSE" {
+						return false
+					}
+				}
+
+				return true
+			}
+			for deadline := time.Now().Add(5 * time.Second); !closed() && time.Now().Before(deadline); {
+				time.Sleep(20 * time.Millisecond)
+			}
 
 			n := 0
 

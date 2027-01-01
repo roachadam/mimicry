@@ -152,6 +152,11 @@ type attempt struct {
 	delay time.Duration
 	// cancel drops the dial (Fallback.AbandonOnTCP).
 	cancel context.CancelFunc
+	// joined: a request waits for it (hold or await). closeIdle:
+	// CloseIdleConnections ran while it dialled, so its connection, once
+	// up, closes unless a request waits for it or has taken it. Both
+	// under e.quic.mu.
+	joined, closeIdle bool
 }
 
 // dialSpec is how an attempt dials.
@@ -701,6 +706,10 @@ func (e *Engine) quicFor(ctx context.Context, r route) (c *quicConn, race chan s
 	case wayTCP:
 	}
 
+	if a != nil {
+		a.joined = true
+	}
+
 	q.mu.Unlock()
 
 	if a == nil {
@@ -1085,6 +1094,20 @@ func (e *Engine) declineExtra(r route, req *http.Request, pending int) {
 	}
 }
 
+// closeIdleAttempts marks every attempt still dialling for
+// CloseIdleConnections: its connection closes once up, unless a request
+// waits for it (runAttempt).
+func (q *quicState) closeIdleAttempts() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	for _, o := range q.origins {
+		if o.attempt != nil {
+			o.attempt.closeIdle = true
+		}
+	}
+}
+
 // startAttempt starts dialling r's origin as spec says, outside any
 // request; the connection goes in the pool for the requests after. A dial
 // a request waits for (spec.pending) is held back dialDelay first.
@@ -1254,6 +1277,8 @@ func (e *Engine) runAttempt(ctx context.Context, o *origin, r route, a *attempt,
 		}
 	}
 
+	closeIdle := a.closeIdle && !a.joined
+
 	q.mu.Unlock()
 
 	if c.resumed {
@@ -1261,6 +1286,12 @@ func (e *Engine) runAttempt(ctx context.Context, o *origin, r route, a *attempt,
 	}
 
 	close(a.done)
+
+	if closeIdle {
+		// Idle from the start: CloseIdleConnections would have closed it,
+		// as a browser quitting closes the connection it had just opened.
+		q.pool.CloseSharedIfIdle(h3Key(r), c)
+	}
 }
 
 // goAwayIfReplaced sends GOAWAY on s, just pooled by req, if the origin's

@@ -300,6 +300,60 @@ func dialQUIC(t *testing.T, e *Engine, target string, port uint16) (route, *atte
 	return r, a
 }
 
+// A QUIC connection still dialling when CloseIdleConnections runs, with no
+// request waiting for it, closes once up instead of staying pooled and
+// idle: a browser quitting closes the connection it had just opened
+// (h3-quit). It came up after the call, so the pool's sweep missed it.
+func TestCloseIdleClosesAttemptInFlight(t *testing.T) {
+	e := newTestEngine(t, options{})
+	port, _ := quicServer(t, false)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://localhost/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := e.route(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	q := e.quic
+	q.alts.Learn(r.alt, r.host, []string{fmt.Sprintf(`h3=":%d"; ma=3600`, port)})
+
+	gate := make(chan struct{})
+
+	q.mu.Lock()
+
+	o := e.originState(r)
+
+	o.known = true
+
+	a := e.startAttempt(o, r, dialSpec{
+		port:  port,
+		after: gate,
+	})
+	q.mu.Unlock()
+
+	e.CloseIdleConnections()
+	close(gate)
+	<-a.done
+
+	if a.conn == nil {
+		t.Fatal("the QUIC attempt failed")
+	}
+
+	select {
+	case <-a.conn.qc.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the connection dialled across CloseIdleConnections is still open")
+	}
+
+	if _, ok := q.pool.Shared(h3Key(r)); ok {
+		t.Fatal("the closed connection is still pooled")
+	}
+}
+
 // An origin keeps whether its last HTTP/3 connection went away, not the
 // connection: once closed, the connection (about 100 KB with its buffers)
 // is freed, however many origins, or proxies, a Transport has used.
