@@ -17,6 +17,7 @@ import (
 	"github.com/jonboulle/clockwork"
 	"golang.org/x/net/http/httpguts"
 
+	"github.com/roachadam/mimicry/internal/headerorder"
 	"github.com/roachadam/mimicry/internal/qpack"
 	"github.com/roachadam/mimicry/internal/quic/quicwire"
 	"github.com/roachadam/mimicry/profile"
@@ -193,11 +194,11 @@ func (c *Conn) connectUDPHead(authority, path string, fields []profile.Header) (
 		return head{}, fmt.Errorf("h3: invalid path %q", path)
 	}
 
-	pseudo := map[string]string{
-		":method":    http.MethodConnect,
-		":authority": authority,
-		":scheme":    "https",
-		":path":      path,
+	r := headerorder.Request{
+		Method:    http.MethodConnect,
+		Authority: authority,
+		Scheme:    "https",
+		Path:      path,
 	}
 
 	order := c.p.HTTP2.PseudoHeaderOrder
@@ -209,26 +210,15 @@ func (c *Conn) connectUDPHead(authority, path string, fields []profile.Header) (
 		fields: make([]qpack.Field, 0, len(order)+1+len(fields)),
 	}
 
-	for _, name := range order {
-		hd.fields = append(hd.fields, qpack.Field{
-			Name:  name,
-			Value: pseudo[name],
-		})
-	}
-
+	hd.fields = headerorder.AppendPseudo(hd.fields, &r, order)
 	hd.fields = append(hd.fields, qpack.Field{
 		Name:  ":protocol",
 		Value: "connect-udp",
 	})
 
 	for _, f := range fields {
-		if !httpguts.ValidHeaderFieldName(f.Name) {
-			return head{}, fmt.Errorf("h3: invalid header field name %q", f.Name)
-		}
-
-		if !httpguts.ValidHeaderFieldValue(f.Value) {
-			// The value is not quoted: it may be a secret.
-			return head{}, fmt.Errorf("h3: invalid value for header field %q", f.Name)
+		if err := headerorder.CheckField("h3", f.Name, f.Value); err != nil {
+			return head{}, err
 		}
 
 		hd.fields = append(hd.fields, qpack.Field{

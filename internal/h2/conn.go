@@ -18,18 +18,15 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/jonboulle/clockwork"
-	"golang.org/x/net/http/httpguts"
 	"golang.org/x/net/http2"
 	xhpack "golang.org/x/net/http2/hpack"
 
 	"github.com/roachadam/mimicry/internal/headerorder"
 	"github.com/roachadam/mimicry/internal/hpack"
-	"github.com/roachadam/mimicry/internal/weburl"
 	"github.com/roachadam/mimicry/profile"
 )
 
@@ -490,20 +487,6 @@ func (c *Conn) IdleSince() (time.Time, bool) {
 	return c.idleSince, c.active == 0
 }
 
-// hopByHop are connection-level headers HTTP/2 forbids (RFC 9113, 8.2.2).
-var hopByHop = map[string]bool{
-	"connection":        true,
-	"proxy-connection":  true,
-	"keep-alive":        true,
-	"transfer-encoding": true,
-	"upgrade":           true,
-	"host":              true,
-}
-
-func skipHeader(name string) bool {
-	return hopByHop[name]
-}
-
 // RoundTrip sends req on a new stream and returns the response once its
 // headers arrive. Closing the body early resets the stream, and the request
 // context bounds body reads too. req.Body is closed, except with
@@ -511,7 +494,7 @@ func skipHeader(name string) bool {
 func (c *Conn) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	hasBody := req.Body != nil && req.Body != http.NoBody
-	length := bodyLength(req)
+	length := headerorder.BodyLength(req)
 
 	// Room for the usual header list on the stack: it is encoded, then
 	// dropped.
@@ -519,7 +502,7 @@ func (c *Conn) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	head, err := c.head(fields[:0], req, length, "")
 	if err != nil {
-		closeBody(req)
+		headerorder.CloseBody(req)
 
 		return nil, err
 	}
@@ -527,7 +510,7 @@ func (c *Conn) RoundTrip(req *http.Request) (*http.Response, error) {
 	s, err := c.newStream(ctx)
 	if err != nil {
 		if !errors.Is(err, ErrConnUnusable) {
-			closeBody(req)
+			headerorder.CloseBody(req)
 		}
 
 		return nil, err
@@ -541,7 +524,7 @@ func (c *Conn) RoundTrip(req *http.Request) (*http.Response, error) {
 		// The first ending wins: a cancel may have come first.
 		r := s.response()
 		if !unsent(r.err) {
-			closeBody(req)
+			headerorder.CloseBody(req)
 		}
 
 		return nil, r.err
@@ -561,12 +544,6 @@ func (c *Conn) RoundTrip(req *http.Request) (*http.Response, error) {
 	return r.resp, nil
 }
 
-func closeBody(req *http.Request) {
-	if req.Body != nil {
-		_ = req.Body.Close()
-	}
-}
-
 // requestHead is a request's header list, in the order it is sent, and how
 // its HEADERS frame goes out.
 type requestHead struct {
@@ -579,24 +556,10 @@ type requestHead struct {
 	emptyData bool
 }
 
-// bodyLength is the length of req's body as RoundTrip sends it: 0 for
-// none, -1 when unknown (as in net/http, a body with ContentLength 0).
-func bodyLength(req *http.Request) int64 {
-	if req.Body == nil || req.Body == http.NoBody {
-		return 0
-	}
-
-	if req.ContentLength <= 0 {
-		return -1
-	}
-
-	return req.ContentLength
-}
-
 // Head returns the header list, pseudo-headers first, that a connection
 // for p sends for req, or the error RoundTrip would return before sending.
 func Head(p *profile.Spec, req *http.Request) ([]hpack.Field, error) {
-	head, err := buildHead(nil, p.Headers, p.HTTP2, req, bodyLength(req), "")
+	head, err := buildHead(nil, p.Headers, p.HTTP2, req, headerorder.BodyLength(req), "")
 	return head.fields, err
 }
 
@@ -606,115 +569,46 @@ func (c *Conn) head(dst []hpack.Field, req *http.Request, length int64, protocol
 }
 
 // buildHead builds req's header list, appending it to dst: pseudo-headers
-// in the profile's order, then the headers through headerorder. length is
-// 0 for no body and -1 when unknown. A protocol makes an extended CONNECT
-// (RFC 8441), with :protocol after the profile's pseudo-headers as
-// browsers place it. Fields not valid on the wire are an error, as in
-// net/http.
+// in the profile's order, then the headers through headerorder
+// (BuildRequest). length is 0 for no body and -1 when unknown. A protocol
+// makes an extended CONNECT (RFC 8441), with :protocol after the
+// profile's pseudo-headers as browsers place it. Fields not valid on the
+// wire are an error, as in net/http.
 func buildHead(dst []hpack.Field, headers []profile.Header, h2p *profile.HTTP2, req *http.Request, length int64, protocol string) (requestHead, error) {
-	method := req.Method
-	if method == "" {
-		method = http.MethodGet
-	}
-
+	var method string
 	if protocol != "" {
 		method = http.MethodConnect
-	}
-
-	if !httpguts.ValidHeaderFieldName(method) {
-		return requestHead{}, fmt.Errorf("h2: invalid method %q", method)
-	}
-
-	host := req.Host
-	if host == "" {
-		host = req.URL.Host
-	}
-
-	// "h:" is "h" with the scheme's default port, as browsers write it.
-	host = strings.TrimSuffix(host, ":")
-	if !httpguts.ValidHostHeader(host) {
-		return requestHead{}, fmt.Errorf("h2: invalid host %q", host)
-	}
-
-	path := weburl.RequestURI(req.URL)
-	if (!strings.HasPrefix(path, "/") && path != "*") || !httpguts.ValidHeaderFieldValue(path) {
-		return requestHead{}, fmt.Errorf("h2: invalid path %q", path)
-	}
-
-	pseudo := map[string]string{
-		":method":    method,
-		":authority": host,
-		":scheme":    req.URL.Scheme,
-		":path":      path,
-	}
-	plan := headerorder.PlanFrom(req.Context())
-
-	// A body's length is the one declared, never the caller's header:
-	// unknown, or not sent by the browser, it is none, not even a profile
-	// default. Without a body, the plan says whether the browser sends
-	// content-length: 0 (profile.EmptyBody).
-	var sets []headerorder.Set
-
-	empty := length == 0 && protocol == "" && plan != nil && plan.ZeroContentLength
-
-	switch {
-	case length != 0:
-		set := headerorder.Set{
-			Name: "content-length",
-		}
-		if length > 0 && (plan == nil || !plan.NoContentLength) {
-			set.Value = strconv.FormatInt(length, 10)
-		}
-
-		sets = []headerorder.Set{
-			set,
-		}
-
-	case empty:
-		sets = []headerorder.Set{
-			{
-				Name:  "content-length",
-				Value: "0",
-			},
-		}
-	}
-
-	list := headers
-	head := requestHead{
-		endStream: length == 0 && protocol == "" && (!empty || !plan.EmptyData),
-		emptyData: empty && plan.EmptyData,
-	}
-
-	var (
-		table  *profile.HeaderTable
-		ownRun bool
-	)
-
-	if plan != nil {
-		list, table, ownRun = plan.Headers, plan.Table, plan.OwnRun
-		head.weight = plan.Weight
 	}
 
 	// Room for the usual list on the stack; head.fields is the copy kept.
 	var buf [32]headerorder.Field
 
-	built := headerorder.Build(buf[:0], list, headerorder.WithoutFraming(req.Header), sets, skipHeader, table, ownRun)
-	if empty && plan.ZeroContentLengthLast {
-		built = headerorder.ToEnd(built, "content-length")
-	}
-
-	ordered, err := headerorder.Place(built, headerorder.PlacementsFrom(req.Context()))
+	r, fields, err := headerorder.BuildRequest(buf[:0], req, headerorder.RequestOptions{
+		Prefix:  "h2",
+		Method:  method,
+		Headers: headers,
+		Length:  length,
+		NoEmpty: protocol != "",
+	})
 	if err != nil {
 		return requestHead{}, err
 	}
 
-	head.fields = slices.Grow(dst, len(h2p.PseudoHeaderOrder)+1+len(ordered))
-	for _, name := range h2p.PseudoHeaderOrder {
-		head.fields = append(head.fields, hpack.Field{
-			Name:  name,
-			Value: pseudo[name],
-		})
+	fields, err = headerorder.FinishRequest(req.Context(), fields, "h2")
+	if err != nil {
+		return requestHead{}, err
 	}
+
+	head := requestHead{
+		endStream: length == 0 && protocol == "" && (!r.Empty || !r.Plan.EmptyData),
+		emptyData: r.Empty && r.Plan.EmptyData,
+	}
+	if r.Plan != nil {
+		head.weight = r.Plan.Weight
+	}
+
+	head.fields = slices.Grow(dst, len(h2p.PseudoHeaderOrder)+1+len(fields))
+	head.fields = headerorder.AppendPseudo(head.fields, &r, h2p.PseudoHeaderOrder)
 
 	if protocol != "" {
 		head.fields = append(head.fields, hpack.Field{
@@ -723,38 +617,7 @@ func buildHead(dst []hpack.Field, headers []profile.Header, h2p *profile.HTTP2, 
 		})
 	}
 
-	for _, f := range ordered {
-		if !httpguts.ValidHeaderFieldName(f.Name) {
-			return requestHead{}, fmt.Errorf("h2: invalid header field name %q", f.Name)
-		}
-
-		if !httpguts.ValidHeaderFieldValue(f.Value) {
-			// The value is not quoted: it may be a secret.
-			return requestHead{}, fmt.Errorf("h2: invalid value for header field %q", f.Name)
-		}
-
-		if f.Name == "cookie" {
-			crumbs := headerorder.Crumbs(f.Value)
-			if h2p.SplitCookie {
-				// One field per cookie (RFC 9113, 8.2.3), as browsers send.
-				for _, crumb := range crumbs {
-					head.fields = append(head.fields, hpack.Field{
-						Name:  f.Name,
-						Value: crumb,
-					})
-				}
-
-				continue
-			}
-
-			f.Value = strings.Join(crumbs, "; ")
-		}
-
-		head.fields = append(head.fields, hpack.Field{
-			Name:  f.Name,
-			Value: f.Value,
-		})
-	}
+	head.fields = headerorder.AppendFields(head.fields, fields, h2p.SplitCookie)
 
 	return head, nil
 }
@@ -1109,7 +972,7 @@ func (c *Conn) sendBody(ctx context.Context, s *stream, body io.ReadCloser, leng
 }
 
 // uploadBufs holds writeBody's buffers: a body's chunk, then one byte for
-// hasMore's probe.
+// headerorder.HasMore's probe.
 var uploadBufs = sync.Pool{
 	New: func() any {
 		return new([uploadChunk + 1]byte)
@@ -1147,7 +1010,7 @@ func (c *Conn) writeBody(ctx context.Context, s *stream, body io.Reader, length 
 		sent += int64(n)
 		if length >= 0 {
 			if sent == length && !eof {
-				more, err := hasMore(body, probe)
+				more, err := headerorder.HasMore(body, probe)
 				if err != nil {
 					return err
 				}
@@ -1170,25 +1033,6 @@ func (c *Conn) writeBody(ctx context.Context, s *stream, body io.Reader, length 
 
 		if eof {
 			return nil
-		}
-	}
-}
-
-// hasMore reports whether body has bytes left, reading at most one into
-// probe.
-func hasMore(body io.Reader, probe []byte) (bool, error) {
-	for {
-		n, err := body.Read(probe)
-		if n > 0 {
-			return true, nil
-		}
-
-		if errors.Is(err, io.EOF) {
-			return false, nil
-		}
-
-		if err != nil {
-			return false, err
 		}
 	}
 }

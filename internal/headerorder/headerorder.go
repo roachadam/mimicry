@@ -1,6 +1,8 @@
 // Package headerorder merges a request's headers with a profile's defaults
 // and puts them in the profile's order. HTTP/1.1, HTTP/2 and HTTP/3 use it;
-// it also builds responses' header maps (response.go), HTTP/2's now.
+// it also builds responses' header maps (response.go), HTTP/2's now, and
+// the request head HTTP/2 and HTTP/3 share, with their body's length and
+// its check (request.go).
 package headerorder
 
 import (
