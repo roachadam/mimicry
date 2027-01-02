@@ -669,6 +669,30 @@ func (p *Pool[S, E]) RemoveShared(key string, c S) {
 	p.dropShared(key, e)
 }
 
+// CloseSharedIfIdle unpools and closes c if it is key's shared connection
+// and has no requests in flight, as CloseIdle would have.
+func (p *Pool[S, E]) CloseSharedIfIdle(key string, c S) {
+	p.mu.Lock()
+
+	e := p.keys[key]
+	if e == nil || !e.hasShared || e.shared != c {
+		p.mu.Unlock()
+
+		return
+	}
+
+	if _, idle := c.IdleSince(); !idle {
+		p.mu.Unlock()
+
+		return
+	}
+
+	p.dropShared(key, e)
+	p.mu.Unlock()
+
+	_ = c.Close()
+}
+
 // dropShared forgets e's shared connection. p.mu must be held.
 func (p *Pool[S, E]) dropShared(key string, e *entry[S, E]) {
 	var zero S

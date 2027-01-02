@@ -1165,6 +1165,9 @@ func (e *Engine) CloseIdleConnections() {
 	e.pool.CloseIdle()
 
 	if e.quic != nil {
+		// Marked first: an attempt that pools its connection after the
+		// mark closes it itself, one that pooled it before is swept.
+		e.quic.closeIdleAttempts()
 		e.quic.pool.CloseIdle()
 	}
 
