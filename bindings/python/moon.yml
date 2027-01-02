@@ -32,14 +32,13 @@ tasks:
       cache: false
       runFromWorkspaceRoot: true
       runInCI: false
-  # The core the tests start, built as the wheels ship it. -o names a
-  # directory, so go names the binary (mimicry-core.exe on Windows).
+  # The core the tests start, this machine's, built as the wheels ship it
+  # (mimicry-core.exe on Windows).
   core:
-    command: 'go build -trimpath -o bindings/python/src/mimicry/_bin/ ./cmd/mimicry-core'
+    script: 'bash bindings/build-core.sh --host bindings/python/src/mimicry/_bin'
     toolchain: 'system'
-    env:
-      CGO_ENABLED: '0'
     inputs:
+      - '/bindings/build-core.sh'
       - '/**/*.go'
       - '/go.mod'
       - '/go.sum'

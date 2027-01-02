@@ -249,8 +249,9 @@ Saved state is written with Go's serializations; a file path given to
 credentials) and replaced whole.
 
 `MIMICRY_CORE`, an absolute path, runs another core binary
-(`go build ./cmd/mimicry-core`, for development); otherwise the one in
-the platform package is used, never one found in `PATH`.
+(`bash bindings/build-core.sh --host <dir>` from the repository root,
+for development); otherwise the one in the platform package is used,
+never one found in `PATH`.
 
 ## Development
 
@@ -262,9 +263,10 @@ default; none needs one).
 ```sh
 bun install --frozen-lockfile
 bun run check    # tsc (strict), eslint, the generated code's drift check
-bun run test     # builds .core/mimicry-core with Go, then node --test
+bun run test     # builds .core/mimicry-core (../build-core.sh --host), then node --test
 bun run gen      # regenerate src/gen from proto/ (buf, protoc-gen-es)
-bun run pack:all # build/packages/: the main package and one per platform
+bash ../build-core.sh /tmp/core "v$(node -p 'require("./package.json").version')" && bun run pack:all --core /tmp/core
+                 # build/packages/: the main package and one per platform
 ```
 
 The tests run `src/` as it is (Node strips the types), so the sources use

@@ -53,8 +53,12 @@ jobs:
         # Every Node 26 leg saves its OS's caches; the Linux one also checks
         # (tsc, eslint, generated code); Linux adds the oldest line, 22.
         include: ${{ fromJSON(inputs.scope == 'macos' && '[{"node":"26","save":true}]' || '[{"node":"26","save":true},{"os":"ubuntu-latest","node":"26","check":true},{"os":"ubuntu-latest","node":"22"}]') }}
+    # bash on Windows too: the tests' core is built by
+    # bindings/build-core.sh (scripts/build-core.ts), and Git's shell puts
+    # its bash first in the PATH the scripts inherit.
     defaults:
       run:
+        shell: bash
         working-directory: bindings/node
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -164,8 +168,12 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bindings/node/bun.lock') }}
       - run: bun install --frozen-lockfile
+      # Every platform's core as the release builds it, outside the
+      # checkout (vcs.modified), stamped with package.json's version.
+      - name: build mimicry-core for every platform
+        run: bash ../build-core.sh "$RUNNER_TEMP/core" "v$(node -p 'require("./package.json").version')"
       - name: the main package and one per platform
-        run: bun run pack:all
+        run: bun run pack:all --core "$RUNNER_TEMP/core"
       # From the tarballs alone, with npm as a user's project would: the
       # host's core comes from its platform package, not MIMICRY_CORE or PATH.
       - name: install and use the host's packages

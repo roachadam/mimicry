@@ -66,9 +66,9 @@ jobs:
           # The newest Python's leg saves each OS's cache.
           save: ${{ github.ref == 'refs/heads/main' && matrix.python == '3.15' }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      # A directory for -o: Go names the binary (.exe on Windows).
+      # This runner's core, as the wheels carry it (.exe on Windows).
       - name: build mimicry-core into the package
-        run: CGO_ENABLED=0 go build -trimpath -o bindings/python/src/mimicry/_bin/ ./cmd/mimicry-core
+        run: bash bindings/build-core.sh --host bindings/python/src/mimicry/_bin
       - name: uv sync
         working-directory: bindings/python
         run: uv sync --locked
@@ -98,10 +98,10 @@ jobs:
           MIMICRY_PYTHON="$GITHUB_WORKSPACE/bindings/python/.venv/bin/python" \
             go test -count=1 -timeout 12m -run '^TestPythonSDKMatchesGo' ./e2e
 
-  # A wheel per platform, each carrying its core cross-compiled here
-  # (static, CGO_ENABLED=0: one Linux build serves glibc and musl). The
-  # manylinux and musllinux x86-64 wheels are installed and run in a clean
-  # glibc and Alpine Python.
+  # A wheel per platform, each carrying its core cross-compiled here by
+  # build-core.sh, as the release builds them (static, CGO_ENABLED=0: one
+  # Linux build serves glibc and musl). The manylinux and musllinux x86-64
+  # wheels are installed and run in a clean glibc and Alpine Python.
   wheels:
     name: python wheels
     if: inputs.scope == 'all'
@@ -124,7 +124,13 @@ jobs:
           cache: python-wheels
           save: ${{ github.ref == 'refs/heads/main' }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Outside the checkout: a binary in it would mark the next builds as
+      # modified (vcs.modified).
+      - name: build mimicry-core for every platform
+        run: bash bindings/build-core.sh "$RUNNER_TEMP/core"
       - name: build the wheels
+        env:
+          MIMICRY_CORE_DIR: ${{ runner.temp }}/core
         run: bash bindings/python/build-wheels.sh dist
       - name: install and run the Linux wheels
         run: |

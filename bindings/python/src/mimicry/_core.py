@@ -72,7 +72,7 @@ def core_path() -> str:
     if not path.is_file():
         raise MimicryError(
             f"mimicry-core is not installed at {path}: install a wheel for this platform, "
-            f"or build it from the repository: go build -o {path} ./cmd/mimicry-core"
+            f"or build it from the repository: bash bindings/build-core.sh --host {path.parent}"
         )
     return str(path)
 

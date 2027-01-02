@@ -32,8 +32,8 @@ class CoreBuildHook(BuildHookInterface):  # type: ignore[type-arg]
         if found != [exe]:
             raise RuntimeError(
                 f"the wheel for {platform} needs exactly src/mimicry/_bin/{exe}, found {found}: "
-                f"build it with GOOS/GOARCH for {platform}: "
-                f"CGO_ENABLED=0 go build -trimpath -o bindings/python/src/mimicry/_bin/{exe} ./cmd/mimicry-core"
+                "build every platform's wheel with bindings/python/build-wheels.sh, or this machine's "
+                "after bash bindings/build-core.sh --host bindings/python/src/mimicry/_bin"
             )
         build_data["pure_python"] = False
         build_data["tag"] = f"py3-none-{platform}"
