@@ -34,10 +34,9 @@ type Plan struct {
 	// "headers", "variants[2]", "kinds.fetch.headers" or
 	// "kinds.fetch.variants[4]"; empty for an Exact request.
 	Variant string
-	// Condition is what picks the variant, in profile.Variant's JSON
-	// names: "method PUT", "site cross-site", then each flag that holds
-	// ("corsChecked", "redirected", ...). Compare it with Variant to see
-	// whether an exact variant was found. Empty for an Exact request.
+	// Condition is what picks the variant, as profile.Condition.Names
+	// lists it. Compare it with Variant to see whether an exact variant
+	// was found. Empty for an Exact request.
 	Condition []string
 	// Protocol is the protocol the request would use now, as a response's
 	// Proto ("HTTP/2.0", "HTTP/1.1", "HTTP/3.0"). Empty when only
@@ -185,7 +184,7 @@ func (t *Transport) plan(r Request, exact bool, req *http.Request, s *sending) *
 		p.Variant = prefix + "variants[" + strconv.Itoa(s.variant) + "]"
 	}
 
-	p.Condition = conditionOf(s.cond)
+	p.Condition = s.cond.Names()
 
 	var lists [][]profile.Header
 
@@ -306,41 +305,6 @@ func (t *Transport) cookieOverride(s *sending, overrides []Override) []Override 
 		Mimicry: jar,
 		Caller:  caller,
 	})
-}
-
-// conditionOf lists a variant condition as Plan.Condition does.
-func conditionOf(v profile.Variant) []string {
-	method, site := v.Method, v.Site
-	if method == "" {
-		method = http.MethodGet
-	}
-
-	if site == profile.SiteSameOrigin {
-		site = "same-origin"
-	}
-
-	out := []string{"method " + method, "site " + site}
-	for _, f := range []struct {
-		name string
-		set  bool
-	}{
-		{"corsChecked", v.CORSChecked},
-		{"pageSet", v.PageSet},
-		{"redirected", v.Redirected},
-		{"crossOriginRedirect", v.CrossOriginRedirect},
-		{"crossSiteRedirect", v.CrossSiteRedirect},
-		{"originBeforeRedirect", v.OriginBeforeRedirect},
-		{"methodChangedByRedirect", v.MethodChangedByRedirect},
-		{"insecureBeforeRedirect", v.InsecureBeforeRedirect},
-		{"range", v.Range},
-		{"insecure", v.Insecure},
-	} {
-		if f.set {
-			out = append(out, f.name)
-		}
-	}
-
-	return out
 }
 
 // fill sets p's lines and protocol from the engine's plan of req, ready

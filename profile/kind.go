@@ -152,6 +152,79 @@ type Variant struct {
 	HTTP1 []Header `json:"http1,omitempty"`
 }
 
+// Condition is what picks a variant: every Variant field but its lists,
+// meaning what Variant's does. Two variants with the same Condition are
+// for the same requests.
+type Condition struct {
+	Method                  string
+	Site                    string
+	CORSChecked             bool
+	PageSet                 bool
+	Redirected              bool
+	CrossOriginRedirect     bool
+	CrossSiteRedirect       bool
+	OriginBeforeRedirect    bool
+	MethodChangedByRedirect bool
+	InsecureBeforeRedirect  bool
+	Range                   bool
+	Insecure                bool
+}
+
+// Condition returns the condition that picks v.
+func (v Variant) Condition() Condition {
+	return Condition{
+		Method:                  v.Method,
+		Site:                    v.Site,
+		CORSChecked:             v.CORSChecked,
+		PageSet:                 v.PageSet,
+		Redirected:              v.Redirected,
+		CrossOriginRedirect:     v.CrossOriginRedirect,
+		CrossSiteRedirect:       v.CrossSiteRedirect,
+		OriginBeforeRedirect:    v.OriginBeforeRedirect,
+		MethodChangedByRedirect: v.MethodChangedByRedirect,
+		InsecureBeforeRedirect:  v.InsecureBeforeRedirect,
+		Range:                   v.Range,
+		Insecure:                v.Insecure,
+	}
+}
+
+// Names lists c in Variant's JSON names: "method PUT" (GET when empty),
+// "site cross-site" (same-origin when empty), then each flag that holds
+// ("corsChecked", "redirected", ...).
+func (c Condition) Names() []string {
+	method, site := c.Method, c.Site
+	if method == "" {
+		method = http.MethodGet
+	}
+
+	if site == SiteSameOrigin {
+		site = "same-origin"
+	}
+
+	out := []string{"method " + method, "site " + site}
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{
+		{"corsChecked", c.CORSChecked},
+		{"pageSet", c.PageSet},
+		{"redirected", c.Redirected},
+		{"crossOriginRedirect", c.CrossOriginRedirect},
+		{"crossSiteRedirect", c.CrossSiteRedirect},
+		{"originBeforeRedirect", c.OriginBeforeRedirect},
+		{"methodChangedByRedirect", c.MethodChangedByRedirect},
+		{"insecureBeforeRedirect", c.InsecureBeforeRedirect},
+		{"range", c.Range},
+		{"insecure", c.Insecure},
+	} {
+		if f.set {
+			out = append(out, f.name)
+		}
+	}
+
+	return out
+}
+
 // Site relations of a request to its page, as sec-fetch-site names them.
 const (
 	SiteSameOrigin = ""
@@ -441,14 +514,7 @@ func tableRun(list []Header, members map[string]bool) bool {
 // condition and none repeats the default one. others marks a kind's
 // variants (a navigation's are the profile's own).
 func (c *checker) checkVariants(path string, vs []Variant, others bool) {
-	type condition struct {
-		method, site                                     string
-		cors, pageSet, redirected, insecure, rng         bool
-		crossOriginRedirect, originBefore, methodChanged bool
-		insecureBefore, crossSiteRedirect                bool
-	}
-
-	seen := map[condition]bool{}
+	seen := map[Condition]bool{}
 
 	for i, v := range vs {
 		at := fmt.Sprintf("%s[%d]", path, i)
@@ -496,22 +562,9 @@ func (c *checker) checkVariants(path string, vs []Variant, others bool) {
 			c.add(at+".range", "is a secure fetch() or XHR's condition, not a navigation's or a non-secure request's")
 		}
 
-		cond := condition{
-			method:              v.Method,
-			site:                v.Site,
-			cors:                v.CORSChecked,
-			pageSet:             v.PageSet,
-			redirected:          v.Redirected,
-			insecure:            v.Insecure,
-			rng:                 v.Range,
-			crossOriginRedirect: v.CrossOriginRedirect,
-			originBefore:        v.OriginBeforeRedirect,
-			methodChanged:       v.MethodChangedByRedirect,
-			insecureBefore:      v.InsecureBeforeRedirect,
-			crossSiteRedirect:   v.CrossSiteRedirect,
-		}
+		cond := v.Condition()
 		switch {
-		case cond == condition{}:
+		case cond == Condition{}:
 			c.add(at, "repeats the default condition")
 		case seen[cond]:
 			c.add(at, "repeats an earlier variant's condition")
