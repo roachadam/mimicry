@@ -49,7 +49,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0034](decisions/0034-request-plans.md) | Request plans: RoundTrip's path, without sending | Amended |
 | [0041](decisions/0041-default-request-timeout.md) | `NewClient` times requests out after 30 s | Accepted |
 | [0046](decisions/0046-response-decompression.md) | Responses are decoded whoever set `Accept-Encoding` | Accepted |
-| [0069](decisions/0069-language-bindings.md) | Python and Node bindings through a per-process `mimicry-core` child: framed, multiplexed protocol with protobuf messages over a socketpair (anonymous pipes on Windows); Go's names in each SDK; callbacks as data plus `VerifyConnection`; no in-process cgo, daemon or local proxy | Accepted; amended (the wire protocol's details; the schema, the core and WebSocket framing; the Node SDK; the Python SDK; the release pipeline and the name `mimicry-http`) |
+| [0069](decisions/0069-language-bindings.md) | Python and Node bindings through a per-process `mimicry-core` child: framed, multiplexed protocol with protobuf messages over a socketpair (anonymous pipes on Windows); Go's names in each SDK; callbacks as data plus `VerifyConnection`; no in-process cgo, daemon or local proxy | Amended (wire protocol, schema, Node and Python SDKs, release pipeline) |
 | [0070](decisions/0070-traffic-meter.md) | `Config.Traffic`: bytes mimicry's sockets send and receive, by protocol, a counter per socket summed on read; per-host totals opt-in (a coalesced connection counts under the host it was dialed for); no per-request counts | Accepted |
 
 ### Profiles and evidence
@@ -67,7 +67,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0053](decisions/0053-chrome-on-ios.md) | Chrome on an iPhone: its own iPhone captures; inherited from Safari of its WebKit only where no difference shows | Amended (Firefox on an iPhone; `abandonOnTcp` derived) |
 | [0058](decisions/0058-linux-profiles.md) | Linux profiles: Google's Chrome and Mozilla's Firefox, one profile each for every distribution, captured in WSL2 on Xvfb | Accepted |
 | [0059](decisions/0059-edge-profiles.md) | Edge profiles: captured on their own, seeded from Chrome's, nothing inherited; `chromiumFullVersion` and `shared_second_long` for where Edge differs | Accepted |
-| [0067](decisions/0067-brave-profiles.md) | Brave profiles: captured on their own, nothing inherited; Shields modelled: farbled Accept-Language (`context.acceptLanguageQ`), third-party cookies kept per site, no cross-site beacons (`context.blocksCrossSiteBeacons`) | Accepted; amended (path move after 4 PTOs, as Chrome's) |
+| [0067](decisions/0067-brave-profiles.md) | Brave profiles: captured on their own, nothing inherited; Shields modelled: farbled Accept-Language (`context.acceptLanguageQ`), third-party cookies kept per site, no cross-site beacons (`context.blocksCrossSiteBeacons`) | Amended (path move after 4 PTOs, as Chrome's) |
 | [0071](decisions/0071-fetched-browser-builds.md) | Refreshes capture each vendor's own build, fetched by version (newest stable by default), checked against its SHA-256 and code signature and pinned, not the installed browser; macOS Safari on the second Mac | Accepted |
 | [0072](decisions/0072-firefox-without-happy-eyeballs.md) | Mimicry does not model the QUIC connections Firefox's Happy Eyeballs opens and drops; the pages that measure resumption and recovery are captured with it off | Accepted |
 
@@ -81,7 +81,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0015](decisions/0015-non-secure-origins.md) | Requests to non-secure origins as captured | Accepted |
 | [0016](decisions/0016-literal-urls-no-https-upgrade.md) | Requests go to the URL given; no HTTPS upgrades or HSTS by default | Accepted |
 | [0017](decisions/0017-cors-preflights.md) | CORS preflights as the browser sends them | Accepted |
-| [0021](decisions/0021-page-headers-hash-table-order.md) | Page-set headers in the browser's hash-table order | Accepted |
+| [0021](decisions/0021-page-headers-hash-table-order.md) | Page-set headers in the browser's hash-table order | Amended (no API for the page's header order) |
 | [0022](decisions/0022-redirects-as-the-browser-follows-them.md) | Redirects follow the browser's rules, inside the Transport | Amended |
 | [0030](decisions/0030-header-placement.md) | Header placement: move one header, keep the browser's order | Accepted |
 | [0048](decisions/0048-cookie-twins.md) | Cookie twins of the redirect scenarios measure each hop's `cookie` slot | Accepted |
@@ -104,7 +104,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | # | Decision | Status |
 |---|---|---|
 | [0010](decisions/0010-dial-context.md) | `Config.DialContext` for the TCP connection | Accepted |
-| [0011](decisions/0011-connection-partitioning.md) | Partition connections only where a rule is measured | Amended |
+| [0011](decisions/0011-connection-partitioning.md) | Partition connections only where a rule is measured | Amended by 0029; amended (top-level-site partitioning measured; the Alt-Svc cache) |
 | [0013](decisions/0013-tls-resumption.md) | TLS session resumption as the browser does it | Amended by 0062 |
 | [0023](decisions/0023-connection-limits-and-coalescing.md) | Per-host HTTP/1.1 limit and HTTP/2 coalescing, per browser | Amended by 0037, 0064 |
 | [0032](decisions/0032-certificate-pinning.md) | Certificate pinning and VerifyConnection on every handshake | Accepted |
@@ -118,7 +118,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0064](decisions/0064-client-certificates.md) | Client certificates as each browser sends them: `tls.clientAuth` (schemes, resumption, Chrome's dropped first connection), unmeasured is `ErrNotMeasured` | Accepted |
 | [0068](decisions/0068-real-ech.md) | Real ECH from DNS HTTPS records, as each browser sends it (`tls.realEch`, hellogen from the `ech` capture): the browser's config, suite, inner hello and reconnection; GREASE over QUIC, through proxies and where not measured | Accepted |
 | [0074](decisions/0074-bounded-per-origin-state.md) | Per-origin state of a long-lived Transport is bounded (4,096 origins, least recently used out; in-use entries kept; Brave q hashed, not stored) | Accepted |
-| [0075](decisions/0075-hpack-index-limit-and-header-frames.md) | HPACK's indexing limit (`http2.hpack.indexLimitPercent`, a share of the table, rounded down) and the longest HEADERS or CONTINUATION frame (`http2.maxHeaderFrame`) are profile data, measured by the HPACK scenarios | Accepted |
+| [0075](decisions/0075-hpack-index-limit-and-header-frames.md) | HPACK's indexing limit (`http2.hpack.indexLimitPercent`, a share of the table, rounded down) and the longest HEADERS or CONTINUATION frame (`http2.maxHeaderFrame`) are profile data, measured by the HPACK scenarios | Amended (rounding and table sizes; Windows, Linux, Edge, Brave, the iPhone) |
 
 ### Proxies and WebSockets
 
@@ -138,12 +138,12 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | # | Decision | Status |
 |---|---|---|
 | [0026](decisions/0026-http3-capture.md) | HTTP/3 is captured from the client's own packets | Accepted |
-| [0027](decisions/0027-quic-base.md) | QUIC from a copy of x/net/quic; HTTP/3 and QPACK written for mimicry | Amended |
-| [0028](decisions/0028-quic-failure-model.md) | QUIC and HTTP/3 fail as each browser's do | Amended by 0036; amended (what counts as an abandoned attempt) |
-| [0036](decisions/0036-fast-quic-fallback.md) | Fast QUIC fallback by default, the browser's timing on request | Accepted; amended (fast mode only where it can differ) |
+| [0027](decisions/0027-quic-base.md) | QUIC from a copy of x/net/quic; HTTP/3 and QPACK written for mimicry | Amended by 0073; amended (fix the copy) |
+| [0028](decisions/0028-quic-failure-model.md) | QUIC and HTTP/3 fail as each browser's do | Amended by 0036; amended (a server that disables migration; what counts as an abandoned attempt) |
+| [0036](decisions/0036-fast-quic-fallback.md) | Fast QUIC fallback by default, the browser's timing on request | Amended (fast mode only where it can differ) |
 | [0043](decisions/0043-http3-ack-rate-opt-in.md) | HTTP/3 keeps Chrome's ACK rate unless configured | Amended (Firefox's ACK after a quiet spell; out-of-order ACKs not counted) |
 | [0045](decisions/0045-udp-receive-buffer-default.md) | QUIC sockets ask for Chrome's 1 MB receive buffer by default | Accepted |
-| [0049](decisions/0049-streams-blocked.md) | STREAMS_BLOCKED as each browser sends it | Accepted |
-| [0050](decisions/0050-quic-resumption-and-dial-delays.md) | QUIC resumption by `quic.zeroRtt` alone; dial delays per kind; close on GOAWAY | Accepted |
-| [0060](decisions/0060-qpack-remembered-settings.md) | QPACK on a resumed connection uses the SETTINGS remembered with its ticket; `http3.qpack.resumed` | Accepted |
+| [0049](decisions/0049-streams-blocked.md) | STREAMS_BLOCKED as each browser sends it | Amended (frames beyond the browser's, by burst) |
+| [0050](decisions/0050-quic-resumption-and-dial-delays.md) | QUIC resumption by `quic.zeroRtt` alone; dial delays per kind; close on GOAWAY | Amended by 0058 |
+| [0060](decisions/0060-qpack-remembered-settings.md) | QPACK on a resumed connection uses the SETTINGS remembered with its ticket; `http3.qpack.resumed` | Amended (a late fetch; older versions measured) |
 | [0073](decisions/0073-cubic-and-send-pacing.md) | Uploads over HTTP/3 back off by CUBIC and are paced as Chromium paces; the stream buffer follows the window | Accepted |

@@ -1,6 +1,6 @@
 # 0050: QUIC resumption separate from TLS's, dial delays and close on GOAWAY
 
-- Status: Accepted
+- Status: Accepted; amended 2026-11-05 by [0058](0058-linux-profiles.md) (held requests decide `requestsAfterConfirmed`)
 - Date: 2026-10-31
 - Commits: the one that closes [#10](https://github.com/roachadam/mimicry/issues/10)
 

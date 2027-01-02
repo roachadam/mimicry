@@ -1,6 +1,6 @@
 # 0029: Model what anti-bot systems check or users notice
 
-- Status: Accepted; amended 2026-10-28 by [0036](0036-fast-quic-fallback.md) (fast failure-path timing by default) and [0037](0037-coalescing-opt-out.md) (faster defaults for costly, low-risk behaviours); amended 2026-10-30 (the TCP/IP fingerprint; no backlog)
+- Status: Accepted; amended 2026-10-28 by [0036](0036-fast-quic-fallback.md) (fast failure-path timing by default); amended 2026-10-28 by [0037](0037-coalescing-opt-out.md) (faster defaults for costly, low-risk behaviours); amended 2026-10-30 (the TCP/IP fingerprint); amended 2026-10-30 (no backlog)
 - Date: 2026-10-25
 - Commits: `9f32f39`
 

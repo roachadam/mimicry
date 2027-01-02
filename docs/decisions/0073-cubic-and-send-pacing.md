@@ -1,13 +1,14 @@
 # 0073: Uploads over HTTP/3 pace and back off as Chromium and Firefox do
 
-- Status: Accepted; amends [0027](0027-quic-base.md) (NewReno as a start)
+- Status: Accepted
 - Date: 2026-12-24
 
 **Summary.** mimicry's QUIC sent uploads with NewReno, a fixed 1 MB buffer per
 stream and a pacer that stood still under a steady stream of acknowledgements. It
 now uses CUBIC, a buffer that follows the congestion window, and a pacer that makes
 up for lost time. Uploads were faster on every simulated link measured, up to twice
-as fast. What a connection sends is unchanged; when it sends it is not.
+as fast. What a connection sends is unchanged; when it sends it is not. Amends
+[0027](0027-quic-base.md).
 
 ## Problem
 

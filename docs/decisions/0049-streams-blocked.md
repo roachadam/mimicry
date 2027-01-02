@@ -1,6 +1,6 @@
 # 0049: STREAMS_BLOCKED as each browser sends it
 
-- Status: Accepted
+- Status: Accepted; amended 2026-11-19 (frames beyond the browser's, by burst)
 - Date: 2026-10-31
 - Commits: the one that closes [#4](https://github.com/roachadam/mimicry/issues/4)
 

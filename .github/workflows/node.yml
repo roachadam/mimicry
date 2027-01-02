@@ -64,6 +64,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): no test here reads them.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       # The Go caches are per runner OS: one leg of each saves them.
       - uses: ./.github/actions/setup
         with:
@@ -103,6 +108,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): no test here reads them.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup
         with:
           cache: test-harness
@@ -138,6 +148,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): no test here reads them.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup
         with:
           cache: node-sdk

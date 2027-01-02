@@ -1,6 +1,6 @@
 # 0043: An opt-in lower HTTP/3 ACK rate (`Config.HTTP3ACKEvery`)
 
-- Status: Accepted
+- Status: Accepted; amended 2026-11-02 (Firefox's ACK after a quiet spell, `quic.ack.afterRtt`); amended 2026-11-09 (out-of-order ACKs not counted)
 - Date: 2026-10-29
 - Commits: `f5772cb`, `18c0ae6`
 
