@@ -16,7 +16,9 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -203,16 +205,58 @@ func sockaddrAddrPort(sa *syscall.RawSockaddrInet6) netip.AddrPort {
 	case syscall.AF_INET6:
 		a := netip.AddrFrom16(sa.Addr)
 		if sa.Scope_id != 0 {
-			zone := strconv.FormatUint(uint64(sa.Scope_id), 10)
-			if ifi, err := net.InterfaceByIndex(int(sa.Scope_id)); err == nil {
-				zone = ifi.Name
-			}
-
-			a = a.WithZone(zone)
+			a = a.WithZone(scopeZone(sa.Scope_id))
 		}
 
 		return netip.AddrPortFrom(a, port(sa.Port))
 	}
 
 	return netip.AddrPort{}
+}
+
+// mimicry: zones holds the interface name of each scope ID already looked
+// up, so a link-local peer's datagrams do not each cost a netlink query. An
+// entry older than zoneTTL is looked up again, as net's ipv6ZoneCache does,
+// so a renamed interface gets its new name.
+var zones struct {
+	sync.Mutex
+
+	names map[uint32]zoneName
+}
+
+type zoneName struct {
+	name    string
+	fetched time.Time
+}
+
+const zoneTTL = 60 * time.Second
+
+// scopeZone is the zone for a scope ID: its interface's name, or the index
+// in decimal when the lookup fails. A failed lookup is not cached, so an
+// interface that appears later is still named.
+func scopeZone(id uint32) string {
+	now := time.Now()
+
+	zones.Lock()
+	z, ok := zones.names[id]
+	zones.Unlock()
+
+	if ok && now.Sub(z.fetched) <= zoneTTL {
+		return z.name
+	}
+
+	ifi, err := net.InterfaceByIndex(int(id))
+	if err != nil {
+		return strconv.FormatUint(uint64(id), 10)
+	}
+
+	zones.Lock()
+	if zones.names == nil {
+		zones.names = make(map[uint32]zoneName)
+	}
+
+	zones.names[id] = zoneName{name: ifi.Name, fetched: now}
+	zones.Unlock()
+
+	return ifi.Name
 }
