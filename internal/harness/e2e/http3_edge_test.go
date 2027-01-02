@@ -291,7 +291,7 @@ func runH3Schedule(t *testing.T, p *profile.Spec, sc *server.Scenario, browser *
 
 	defer cancel()
 
-	steps := h3Steps(sc)
+	steps := h3Steps(t, sc)
 	select {
 	case <-time.After(scriptStart(browser, steps[0])):
 	case <-t.Context().Done():
