@@ -266,7 +266,7 @@ export class Jar extends Saved {
   private async cookieList(method: Method): Promise<Cookie[]> {
     const r = await this.core.call(method);
     if (r.result.case !== "cookies") {
-      return [];
+      throw new ProtocolError(`mimicry: ${method.case}'s reply has no cookies`);
     }
 
     return r.result.value.cookies.map(cookieFromPb);
@@ -312,8 +312,11 @@ export class Jar extends Saved {
 
   private async count(method: Method): Promise<number> {
     const r = await this.core.call(method);
+    if (r.result.case !== "count") {
+      throw new ProtocolError(`mimicry: ${method.case}'s reply has no count`);
+    }
 
-    return r.result.case === "count" ? Number(r.result.value) : 0;
+    return Number(r.result.value);
   }
 
   /** Removes expired cookies and returns how many. */
@@ -329,8 +332,11 @@ export class Jar extends Saved {
   /** Go's Jar.String(name). */
   async string(name: string): Promise<string> {
     const r = await this.core.call({ case: "jarString", value: { jar: this.id, name } });
+    if (r.result.case !== "value") {
+      throw new ProtocolError("mimicry: JarString's reply has no value");
+    }
 
-    return r.result.case === "value" ? latin1(r.result.value) : "";
+    return latin1(r.result.value);
   }
 
   /** An independent jar with the same rules and cookies. */
@@ -378,8 +384,11 @@ export class ClientHintStore extends Saved {
   /** The hints origin asked for. */
   async clientHints(origin: string): Promise<string[]> {
     const r = await this.core.call({ case: "clientHints", value: { store: this.id, origin } });
+    if (r.result.case !== "strings") {
+      throw new ProtocolError("mimicry: ClientHints' reply has no hints");
+    }
 
-    return r.result.case === "strings" ? r.result.value.values : [];
+    return r.result.value.values;
   }
 
   async setClientHints(origin: string, hints: readonly string[]): Promise<void> {

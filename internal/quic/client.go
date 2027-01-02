@@ -214,7 +214,7 @@ func (c *Conn) SmoothedRTT() time.Duration {
 }
 
 // Confirmed is closed once the handshake is confirmed: the server's
-// HANDSHAKE_DONE arrived (RFC 9001, section 4.1.2).
+// HANDSHAKE_DONE arrived (RFC 9001, section 4.1.2). Dial connections only.
 func (c *Conn) Confirmed() <-chan struct{} {
 	return c.client.confirmed
 }
@@ -228,7 +228,8 @@ func (c *Conn) HandshakeComplete() <-chan struct{} {
 
 // FinishedSent is closed once the datagram carrying the client's Finished
 // (all of its Handshake CRYPTO data) has been handed to the socket: what
-// the application writes from then on goes in a later datagram.
+// the application writes from then on goes in a later datagram. Dial
+// connections only.
 func (c *Conn) FinishedSent() <-chan struct{} {
 	return c.client.finishedSent
 }
@@ -237,11 +238,12 @@ func (c *Conn) FinishedSent() <-chan struct{} {
 // with every packet after it, until the matching ReleaseFinished: what the
 // application writes meanwhile leaves with it. Unlike Cork it holds nothing
 // before the handshake completes, so 0-RTT data leaves as it is written.
+// Dial connections only.
 func (c *Conn) HoldFinished() {
 	c.client.finishedHolds.Add(1)
 }
 
-// ReleaseFinished releases a HoldFinished.
+// ReleaseFinished releases a HoldFinished. Dial connections only.
 func (c *Conn) ReleaseFinished() {
 	if c.client.finishedHolds.Add(-1) == 0 {
 		c.wake()
@@ -251,7 +253,11 @@ func (c *Conn) ReleaseFinished() {
 // KeepAlive tells the connection whether a request awaits its response.
 // While one does, the connection sends the profile's keep-alive PINGs
 // (QUICKeepAlive) and watches its path (QUICPathDegrading). An idle
-// connection without requests ends silently.
+// connection without requests ends silently. Dial connections only.
+//
+// Calls must be serialized by the caller (h3 makes them under its
+// Conn.mu): the check of keepAlive and the store of keepAliveSince are not
+// one atomic step, so concurrent calls can leave keepAliveSince stale.
 func (c *Conn) KeepAlive(on bool) {
 	if on && !c.client.keepAlive.Load() {
 		c.client.keepAliveSince.Store(time.Now().UnixNano())
