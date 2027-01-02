@@ -6,6 +6,8 @@ import itertools
 import pickle
 from typing import Any
 
+import pytest
+
 import mimicry
 from mimicry import Code
 from mimicry._errors import error_class, from_pb
@@ -56,3 +58,39 @@ def test_pickle() -> None:
     assert (back.close_code, back.reason, str(back)) == (1001, "away", "closed")
     x = pickle.loads(pickle.dumps(mimicry.CoreExited(-9, "boom")))
     assert (x.returncode, x.stderr) == (-9, "boom")
+
+
+def test_typed_fields_are_of_own_code() -> None:
+    # A CORS error that also carries a proxy's details keeps its own header.
+    e = from_pb(
+        pb.Error(
+            code=pb.CODE_CORS,
+            message="m",
+            matches=[pb.CODE_CORS, pb.CODE_PROXY],
+            cors=pb.CORSError(url="u", header=[pb.HeaderValues(name="a", values=[b"1"])]),
+            proxy=pb.ProxyError(proxy="p", status_code=407, header=[pb.HeaderValues(name="b", values=[b"2"])]),
+        )
+    )
+    assert isinstance(e, mimicry.CORSError)
+    assert e.url == "u"
+    assert e.header == [("a", b"1")]
+    assert isinstance(e, mimicry.ProxyError)
+    assert e.proxy == "p"
+
+
+def test_other_matched_error_keeps_its_fields() -> None:
+    # An HTTPS proxy's pin failure: code PROXY, and an except PinError sees the pin.
+    e = from_pb(
+        pb.Error(
+            code=pb.CODE_PROXY,
+            message="m",
+            matches=[pb.CODE_PROXY, pb.CODE_PIN],
+            pin=pb.PinError(host="p", presented=["sha256/x"]),
+            proxy=pb.ProxyError(proxy="https://p:443"),
+        )
+    )
+    with pytest.raises(mimicry.PinError) as pe:
+        raise e
+    assert (pe.value.host, pe.value.presented) == ("p", ["sha256/x"])
+    assert isinstance(e, mimicry.ProxyError)
+    assert e.proxy == "https://p:443"
