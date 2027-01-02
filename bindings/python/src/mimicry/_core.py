@@ -35,7 +35,7 @@ from ._pb.mimicry.v1 import mimicry_pb2 as pb
 from ._version import __version__
 
 PROTOCOL_MAJOR = 1
-PROTOCOL_MINOR = 1
+PROTOCOL_MINOR = 2
 
 _SOCKET_BUFFER = 4 << 20
 """Both ends' SO_SNDBUF/SO_RCVBUF: macOS's 8 KiB default caps bodies near
@@ -479,6 +479,9 @@ class AsyncCore:
         self._verify: dict[int, Callable[[pb.VerifyConnection], Awaitable[None]]] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
         self.core_version = ""
+        # The core's protocol minor (HelloReply): a call newer than it is
+        # not made.
+        self.protocol_minor = 0
         self.pid: int | None = None
         _cores.add(self)
 
@@ -604,6 +607,7 @@ class AsyncCore:
             )
         )
         self.core_version = r.hello.core_version
+        self.protocol_minor = r.hello.protocol_minor
         if r.hello.protocol_major != PROTOCOL_MAJOR:
             raise ProtocolError(
                 f"mimicry-core {self.core_version} speaks protocol "

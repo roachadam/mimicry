@@ -34,8 +34,9 @@ classifiers = [
 
 [project.optional-dependencies]
 # Adapters for libraries people already use; imported lazily by
-# mimicry.requests_adapter and mimicry.httpx_adapter.
-requests = ["requests>=2.31"]
+# mimicry.requests_adapter and mimicry.httpx_adapter. urllib3 2 escapes
+# multipart names as the adapter reads them back (1.x is kept as sent).
+requests = ["requests>=2.31", "urllib3>=2"]
 httpx = ["httpx>=0.27"]
 
 [project.urls]

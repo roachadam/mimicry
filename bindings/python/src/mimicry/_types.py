@@ -6,10 +6,12 @@ from __future__ import annotations
 import dataclasses
 import datetime as _dt
 import enum
+import io
 import json
+import os
 from collections.abc import AsyncIterable, Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, TypeAlias, Union
+from typing import IO, Any, TypeAlias, Union
 
 from ._pb.mimicry.v1 import mimicry_pb2 as pb
 
@@ -228,6 +230,20 @@ def _headers_pb(h: HeadersLike | None) -> list[pb.HeaderValues]:
     if h is None:
         return []
     return (h if isinstance(h, Headers) else Headers(h))._to_pb()
+
+
+def _form_headers(headers: Headers, content_type: str, length: int) -> Headers:
+    """``headers`` with Content-Type and Content-Length those of a multipart
+    body an adapter re-encoded, in their places."""
+    out = Headers()
+    for name, value in headers.raw_items():
+        lower = name.lower()
+        if lower == "content-type":
+            value = content_type.encode()
+        elif lower == "content-length":
+            value = str(length).encode()
+        out.add(name, value)
+    return out
 
 
 @dataclass(frozen=True)
@@ -710,6 +726,59 @@ class ProfileInfo:
 
     name: str
     user_agent: str
+
+
+@dataclass(frozen=True)
+class MultipartField:
+    """A text field of a multipart/form-data body: FormData's
+    ``append(name, value)`` (Go's ``MultipartWriter.WriteField``)."""
+
+    name: str
+    value: str
+
+
+@dataclass(frozen=True)
+class MultipartFile:
+    """A file field of a multipart/form-data body: FormData's
+    ``append(name, file)`` (Go's ``MultipartWriter.CreateFormFile``).
+
+    ``content`` is bytes, or a binary file object read from where it is:
+    ``size`` bytes, or to its end when None, which only a seekable file
+    can tell (a pipe or socket needs ``size``). ``content_type`` "" sends
+    application/octet-stream, as a browser does for a File without a type.
+    A browser names a Blob appended without a file name "blob"; an empty
+    file input has the file name "" and no content.
+    """
+
+    name: str
+    filename: str
+    content: bytes | bytearray | memoryview | IO[bytes]
+    content_type: str = ""
+    size: int | None = None
+
+    def _size(self) -> int:
+        """The content's length: ``size``, or what is left of it."""
+        c = self.content
+        if isinstance(c, (bytes, bytearray, memoryview)):
+            n = memoryview(c).nbytes
+            if self.size is not None and self.size != n:
+                raise ValueError(f"MultipartFile {self.name!r}: size {self.size}, but its content is {n} bytes")
+            return n
+        if self.size is not None:
+            return self.size
+        try:
+            seekable = getattr(c, "seekable", None)
+            if seekable is not None and not seekable():
+                raise io.UnsupportedOperation("not seekable")
+            pos = c.tell()
+            end = c.seek(0, os.SEEK_END)
+            c.seek(pos)
+        except OSError as e:
+            raise ValueError(f"MultipartFile {self.name!r}: its content cannot seek, so it needs a size") from e
+        return end - pos
+
+
+MultipartPart = MultipartField | MultipartFile
 
 
 @dataclass(frozen=True)

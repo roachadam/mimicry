@@ -78,7 +78,7 @@ moon run :test-full         # every supported profile, not only each browser's n
 - **Generated profile sections are never hand-edited.** They are derived from captures:
   - hellogen: the ClientHello shape, `tls.quic`, `tls.clientAuth`, `tls.realEch`, `http2.openingRecords`, `http2.goawayReply`, `http1.uploadRecords`, `proxy.https` and `proxy.socks4`;
   - h3gen: `quic` and `http3`;
-  - kindsgen: `kinds`, `context`, navigation `variants`, `emptyBody`, `clientHints` and `urls`.
+  - kindsgen: `kinds`, `context`, navigation `variants`, `emptyBody`, `clientHints`, `urls` and `multipart`.
   - Run them in that order, hellogen → h3gen → kindsgen (in `internal/harness/`, `-profile ../../profiles/data/<name>.json`), then `go generate ./profiles`.
   - Each `TestRegenerateReproducesProfiles` fails while a profile differs from what its generator derives. Details: [Deriving a profile](docs/capturing/deriving.md#deriving-a-profile).
 - **Profiles.** One complete file per browser version and platform, nothing inherited between files (decision 0004).

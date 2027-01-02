@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import re
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
@@ -11,10 +12,19 @@ import httpx
 import pytest
 
 import mimicry
-from mimicry import Kind, aio
+from mimicry import Kind, aio, profiles
 from mimicry.httpx_adapter import AsyncMimicryTransport, MimicryTransport
 
-from .conftest import config
+from .conftest import (
+    CHROME_BOUNDARY,
+    FIREFOX_BOUNDARY,
+    FORM_DATA,
+    FORM_FILES,
+    LIBRARY_BOUNDARY,
+    check_form,
+    config,
+    deprecated_profile,
+)
 from .server import Server
 
 
@@ -62,6 +72,57 @@ def test_httpx_streamed_bodies(server: Server) -> None:
             assert resp.status_code == 200
             n = sum(len(chunk) for chunk in resp.iter_bytes())
         assert n == 200_000
+
+
+def test_httpx_multipart_as_the_browser(server: Server) -> None:
+    """A files= upload is re-encoded as the profile's browser writes the
+    form (decision 0077), by the sync and the async transport; a profile
+    without the multipart capture keeps httpx's body."""
+    for profile, boundary in (
+        (profiles.chrome_macos(), CHROME_BOUNDARY),
+        (profiles.firefox_macos(), FIREFOX_BOUNDARY),
+        (deprecated_profile(), LIBRARY_BOUNDARY),
+    ):
+        transport = MimicryTransport(mimicry.new_transport(config(profile=profile)))
+        with httpx.Client(transport=transport, trust_env=False) as client:
+            check_form(echo(client.post(server.url("/form"), data=FORM_DATA, files=FORM_FILES)), boundary)
+
+    async def main() -> None:
+        transport = AsyncMimicryTransport(config())
+        async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+            check_form(echo(await client.post(server.url("/form"), data=FORM_DATA, files=FORM_FILES)), CHROME_BOUNDARY)
+
+    asyncio.run(asyncio.wait_for(main(), 120))
+
+
+def test_httpx_multipart_over_64_mib(server: Server) -> None:
+    """Past the core's 64 MiB bound httpx's body goes as it is: a file over
+    it is not sent to the core, one whose body passes it the core refuses."""
+    transport = MimicryTransport(mimicry.new_transport(config()))
+    with httpx.Client(transport=transport, trust_env=False) as client:
+        for size in ((64 << 20) + 1, 64 << 20):
+            got = echo(client.post(server.url("/echo"), files={"f": ("f.bin", bytes(size), "")}))
+            assert re.fullmatch(f"multipart/form-data; boundary={LIBRARY_BOUNDARY}", got["headers"]["content-type"])
+            assert got["body_length"] > size
+
+
+def test_httpx_multipart_307(server: Server) -> None:
+    """A 307 sends the re-encoded body again, the same bytes, by the sync
+    and the async transport."""
+    transport = MimicryTransport(mimicry.new_transport(config()))
+    with httpx.Client(transport=transport, trust_env=False, follow_redirects=True) as client:
+        got = echo(client.post(server.url("/307"), data=FORM_DATA, files=FORM_FILES))
+        check_form(got, CHROME_BOUNDARY)
+        assert got["target"] == f"/form?sha256={got['body_sha256']}"
+
+    async def main() -> None:
+        transport = AsyncMimicryTransport(config())
+        async with httpx.AsyncClient(transport=transport, trust_env=False, follow_redirects=True) as client:
+            got = echo(await client.post(server.url("/307"), data=FORM_DATA, files=FORM_FILES))
+            check_form(got, CHROME_BOUNDARY)
+            assert got["target"] == f"/form?sha256={got['body_sha256']}"
+
+    asyncio.run(asyncio.wait_for(main(), 120))
 
 
 def test_httpx_redirects_and_cookies(server: Server) -> None:

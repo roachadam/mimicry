@@ -157,6 +157,12 @@ export declare type Call = Message<"mimicry.v1.Call"> & {
     case: "fetchPins";
   } | {
     /**
+     * @generated from field: mimicry.v1.EncodeMultipart encode_multipart = 35;
+     */
+    value: EncodeMultipart;
+    case: "encodeMultipart";
+  } | {
+    /**
      * @generated from field: mimicry.v1.WriteJSON write_json = 40;
      */
     value: WriteJSON;
@@ -403,6 +409,15 @@ export declare type Reply = Message<"mimicry.v1.Reply"> & {
      */
     value: Traffic;
     case: "traffic";
+  } | {
+    /**
+     * Multipart is an encoded multipart body's Content-Type:
+     * EncodeMultipart, the body following as DATA.
+     *
+     * @generated from field: mimicry.v1.MultipartBody multipart = 18;
+     */
+    value: MultipartBody;
+    case: "multipart";
   } | { case: undefined; value?: undefined };
 };
 
@@ -2092,6 +2107,144 @@ export declare type CertPins = Message<"mimicry.v1.CertPins"> & {
 export declare const CertPinsSchema: GenMessage<CertPins>;
 
 /**
+ * EncodeMultipart is a multipart/form-data body as the profile's browser
+ * writes FormData (mimicry.NewMultipartWriter, decision 0077): parts
+ * written in order. Each file's content is the call's DATA, the files'
+ * contents one after another in the parts' order, then END. The reply's
+ * MultipartBody has the body's Content-Type, and the body follows as
+ * DATA. A profile whose multipart was never captured, a name or file name
+ * with a control character other than CR and LF, or no parts, is
+ * NOT_MEASURED. A body over 64 MiB is TOO_LARGE, before the DATA is read
+ * when the parts' text and file sizes alone pass it.
+ *
+ * @generated from message mimicry.v1.EncodeMultipart
+ */
+export declare type EncodeMultipart = Message<"mimicry.v1.EncodeMultipart"> & {
+  /**
+   * Browser is the profile whose browser writes the body.
+   *
+   * @generated from oneof mimicry.v1.EncodeMultipart.browser
+   */
+  browser: {
+    /**
+     * @generated from field: mimicry.v1.ProfileRef profile = 1;
+     */
+    value: ProfileRef;
+    case: "profile";
+  } | {
+    /**
+     * Transport is a client or transport: the profile it was made with,
+     * which a freed ParseProfile object does not change.
+     *
+     * @generated from field: uint64 transport = 3;
+     */
+    value: bigint;
+    case: "transport";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * @generated from field: repeated mimicry.v1.MultipartPart parts = 2;
+   */
+  parts: MultipartPart[];
+};
+
+/**
+ * Describes the message mimicry.v1.EncodeMultipart.
+ * Use `create(EncodeMultipartSchema)` to create a new message.
+ */
+export declare const EncodeMultipartSchema: GenMessage<EncodeMultipart>;
+
+/**
+ * MultipartPart is one entry of a FormData: a text field
+ * (MultipartWriter.WriteField) or a file (CreateFormFile).
+ *
+ * @generated from message mimicry.v1.MultipartPart
+ */
+export declare type MultipartPart = Message<"mimicry.v1.MultipartPart"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from oneof mimicry.v1.MultipartPart.value
+   */
+  value: {
+    /**
+     * @generated from field: string text = 2;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: mimicry.v1.MultipartFile file = 3;
+     */
+    value: MultipartFile;
+    case: "file";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message mimicry.v1.MultipartPart.
+ * Use `create(MultipartPartSchema)` to create a new message.
+ */
+export declare const MultipartPartSchema: GenMessage<MultipartPart>;
+
+/**
+ * MultipartFile is a file part: a Blob appended without a file name is
+ * "blob", an empty file input "".
+ *
+ * @generated from message mimicry.v1.MultipartFile
+ */
+export declare type MultipartFile = Message<"mimicry.v1.MultipartFile"> & {
+  /**
+   * @generated from field: string filename = 1;
+   */
+  filename: string;
+
+  /**
+   * Content_type is the file's type; "" sends application/octet-stream.
+   *
+   * @generated from field: string content_type = 2;
+   */
+  contentType: string;
+
+  /**
+   * Size is the length of its content, the next size bytes of the DATA.
+   *
+   * @generated from field: uint64 size = 3;
+   */
+  size: bigint;
+};
+
+/**
+ * Describes the message mimicry.v1.MultipartFile.
+ * Use `create(MultipartFileSchema)` to create a new message.
+ */
+export declare const MultipartFileSchema: GenMessage<MultipartFile>;
+
+/**
+ * MultipartBody is EncodeMultipart's result.
+ *
+ * @generated from message mimicry.v1.MultipartBody
+ */
+export declare type MultipartBody = Message<"mimicry.v1.MultipartBody"> & {
+  /**
+   * Content_type is "multipart/form-data; boundary=" and the boundary
+   * (MultipartWriter.FormDataContentType).
+   *
+   * @generated from field: string content_type = 1;
+   */
+  contentType: string;
+};
+
+/**
+ * Describes the message mimicry.v1.MultipartBody.
+ * Use `create(MultipartBodySchema)` to create a new message.
+ */
+export declare const MultipartBodySchema: GenMessage<MultipartBody>;
+
+/**
  * WriteJSON is WriteJSON of a jar, ticket cache, Alt-Svc cache or client
  * hint store: the reply, then the JSON as DATA.
  *
@@ -3486,6 +3639,14 @@ export enum Code {
    * @generated from enum value: CODE_VERIFY = 13;
    */
   VERIFY = 13,
+
+  /**
+   * CODE_TOO_LARGE is a body over the core's bound on one it holds whole
+   * (EncodeMultipart's 64 MiB).
+   *
+   * @generated from enum value: CODE_TOO_LARGE = 14;
+   */
+  TOO_LARGE = 14,
 }
 
 /**

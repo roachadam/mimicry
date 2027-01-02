@@ -3,6 +3,7 @@
 
 import { Client, type Response as MimicryResponse, Transport } from "./client.ts";
 import { Header, type HeaderInit } from "./header.ts";
+import { encodeFormData } from "./multipart.ts";
 import { Kind, type Body, type Options, type Request as MimicryRequest } from "./request.ts";
 
 /** Extra, non-standard fields a mimicry fetch accepts in RequestInit. */
@@ -27,9 +28,17 @@ export type MimicryFetch = (input: string | URL | Request, init?: MimicryFetchIn
 
 interface NormalizedBody {
   body: Body | null;
-  /** Whether the body streams (so contentLength must come from the headers). */
+  /** Whether the body streams (so contentLength must come from the headers, unless length is set). */
   streamed: boolean;
+  /** A streamed body's length, when known. */
+  length?: number;
 }
+
+/**
+ * The largest FormData body sent whole: half the core's 64 MiB bound on a
+ * call, leaving the rest of the request room. A larger one streams.
+ */
+const maxInlineForm = 32 << 20;
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<Uint8Array> {
   return (
@@ -50,10 +59,16 @@ function isFormData(value: unknown): value is FormData {
 
 /**
  * A request body as mimicry takes it, setting the headers fetch would set
- * (Content-Type for strings, URLSearchParams, FormData and Blobs).
- * Exported for the axios adapter.
+ * (Content-Type for strings, URLSearchParams, FormData and Blobs). A
+ * FormData is written as sender's profile's browser writes it, when the
+ * profile measured it (decision 0077). Exported for the axios adapter.
  */
-export function normalizeBody(value: unknown, headers: Header): NormalizedBody {
+export async function normalizeBody(
+  value: unknown,
+  headers: Header,
+  sender: Client | Transport,
+  signal: AbortSignal | undefined,
+): Promise<NormalizedBody> {
   if (value === undefined || value === null) {
     return { body: null, streamed: false };
   }
@@ -75,7 +90,27 @@ export function normalizeBody(value: unknown, headers: Header): NormalizedBody {
   }
 
   if (isFormData(value)) {
-    // Let WHATWG Request serialize the FormData and its boundary.
+    const encoded = await encodeFormData(sender, value, signal);
+    if (encoded !== null) {
+      headers.set("Content-Type", encoded.contentType);
+      const body = encoded.body;
+      if (body.length <= maxInlineForm) {
+        // Whole, so that a 307 or 308 redirect sends it again.
+        return { body, streamed: false };
+      }
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(body);
+          controller.close();
+        },
+      });
+
+      return { body: stream, streamed: true, length: body.length };
+    }
+
+    // A profile without the multipart capture, or an older core: let
+    // WHATWG Request serialize the FormData and its boundary.
     const request = new Request("http://localhost/", {
       method: "POST",
       body: value,
@@ -176,7 +211,12 @@ function responseFrom(resp: MimicryResponse, requested: string): Response {
   return out;
 }
 
-function buildRequest(input: string | URL | Request, init: MimicryFetchInit | undefined, defaults: FetchOptions): MimicryRequest {
+async function buildRequest(
+  input: string | URL | Request,
+  init: MimicryFetchInit | undefined,
+  defaults: FetchOptions,
+  sender: Client | Transport,
+): Promise<MimicryRequest> {
   let url: string;
   let method: string;
   let headersInit: FetchHeaders | undefined;
@@ -199,7 +239,7 @@ function buildRequest(input: string | URL | Request, init: MimicryFetchInit | un
   }
 
   const headers = headerFrom(headersInit);
-  const { body, streamed } = normalizeBody(bodyValue, headers);
+  const { body, streamed, length: bodyLength } = await normalizeBody(bodyValue, headers, sender, signal);
   const kind = init?.kind ?? defaults.kind ?? Kind.Fetch;
   const page = init?.page ?? defaults.page;
   const proxy = init?.proxy ?? defaults.proxy;
@@ -225,7 +265,7 @@ function buildRequest(input: string | URL | Request, init: MimicryFetchInit | un
   }
 
   if (streamed) {
-    const length = contentLength(headers);
+    const length = bodyLength ?? contentLength(headers);
     if (length !== undefined) {
       req.contentLength = length;
     }
@@ -246,7 +286,7 @@ export function createFetch(sender: Client | Transport, defaults: FetchOptions =
   }
 
   return async (input, init) => {
-    const req = buildRequest(input, init, defaults);
+    const req = await buildRequest(input, init, defaults, sender);
     const resp = sender instanceof Client ? await sender.do(req) : await sender.roundTrip(req);
     return responseFrom(resp, String(req.url));
   };

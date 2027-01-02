@@ -25,6 +25,8 @@ type objects struct {
 type transport struct {
 	t      *mimicry.Transport
 	client *http.Client
+	// profile is Config.profile, for EncodeMultipart.
+	profile profile.Profile
 	// verify is its VerifyConnection's state; nil without one.
 	verify *verifier
 	// keyLog is Config.key_log_file, open; nil without one.

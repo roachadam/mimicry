@@ -16,13 +16,19 @@ Mount it on a :class:`requests.Session`::
 Requests owns its cookie jar, redirects and prepared headers; the adapter
 gives mimicry the prepared request one hop at a time and returns the final
 response. Requests are sent as ``Fetch`` (like an API call) unless the
-adapter is made with ``kind=Kind.NAVIGATE`` for a page load. Extra
-dependencies of the SDK are not imported until this module is.
+adapter is made with ``kind=Kind.NAVIGATE`` for a page load. A
+multipart/form-data body requests encoded (``files=``) is written again as
+the profile's browser writes it (decision 0077), where the profile measured
+it; the prepared request then holds that body, so a 307 or 308 redirect
+sends the same bytes. Extra dependencies of the SDK are not imported until
+this module is.
 """
 
 from __future__ import annotations
 
 import collections.abc
+import importlib.metadata
+import re
 from typing import Any
 
 import requests
@@ -33,7 +39,18 @@ from requests.utils import get_encoding_from_headers
 
 import mimicry
 
-from ._types import Body, Config, Headers, Kind, Options, Request
+from ._sync import _browser_form
+from ._types import (
+    Body,
+    Config,
+    Headers,
+    Kind,
+    MultipartField,
+    MultipartFile,
+    MultipartPart,
+    Options,
+    Request,
+)
 
 
 class _RawResponse:
@@ -217,6 +234,76 @@ def _body(body: Any, content_length: int | None) -> tuple[Body, int | None]:
     return _iter_body(body), content_length
 
 
+_FORM = "multipart/form-data; boundary="
+# urllib3 1.x escapes a name or file name differently (a backslash doubled,
+# other control characters as %XX), so its bodies are not read back.
+_URLLIB3_2 = int(importlib.metadata.version("urllib3").split(".", 1)[0]) >= 2
+# urllib3's choose_boundary: 16 random bytes in hex.
+_BOUNDARY = re.compile(r"[0-9a-f]{32}")
+# A part's head as urllib3's RequestField renders the parts requests makes:
+# name and filename with '"', CR and LF escaped %22, %0D and %0A; the
+# Content-Type line only when the file has a type.
+_PART_HEAD = re.compile(
+    r'Content-Disposition: form-data; name="([^"]*)"(?:; filename="([^"]*)")?(?:\r\nContent-Type: ([ -~]+))?'
+)
+
+
+def _form_parts(body: bytes, content_type: str) -> list[MultipartPart] | None:
+    """The parts of a multipart body requests encoded, exactly; None for a
+    body that is not one, or holds what a browser's form cannot, or one
+    urllib3 1.x encoded."""
+    if not _URLLIB3_2:
+        return None
+    if not content_type.startswith(_FORM) or not _BOUNDARY.fullmatch(content_type[len(_FORM) :]):
+        return None
+    delimiter = b"--" + content_type[len(_FORM) :].encode("ascii")
+    first = delimiter + b"\r\n"
+    between = b"\r\n" + first
+    last = b"\r\n" + delimiter + b"--\r\n"
+    if not body.startswith(first) or not body.endswith(last):
+        return None
+    end = len(body) - len(last)
+    view = memoryview(body)
+    parts: list[MultipartPart] = []
+    pos = len(first)
+    while True:
+        head_end = body.find(b"\r\n\r\n", pos, end)
+        if head_end < 0:
+            return None
+        nxt = body.find(between, head_end + 4, end)
+        part = _form_part(body[pos:head_end], view[head_end + 4 : end if nxt < 0 else nxt])
+        if part is None:
+            return None
+        parts.append(part)
+        if nxt < 0:
+            return parts
+        pos = nxt + len(between)
+
+
+def _form_part(head: bytes, data: memoryview) -> MultipartPart | None:
+    """One part from its head and content. The escaped name and file name
+    go as they are: the core writes them alike, except that it makes a
+    lone CR or LF in a name CRLF, which urllib3's %0D and %0A no longer
+    tell apart from a literal "%0D" or "%0A"."""
+    try:
+        m = _PART_HEAD.fullmatch(head.decode())
+    except UnicodeDecodeError:
+        return None
+    if m is None:
+        return None
+    name, filename, content_type = m.groups()
+    if "%0D" in name or "%0A" in name:
+        return None
+    if filename is not None:
+        return MultipartFile(name, filename, data, content_type or "")
+    if content_type is not None:
+        return None
+    try:
+        return MultipartField(name, str(data, "utf-8"))
+    except UnicodeDecodeError:
+        return None
+
+
 def _timeout(timeout: Any) -> float | None:
     """Requests' timeout (seconds, or ``(connect, read)``) as mimicry's."""
     if timeout is None:
@@ -277,6 +364,7 @@ class MimicryAdapter(BaseAdapter):
     ) -> Response:
         if not isinstance(request.url, str):
             raise TypeError(f"mimicry: request has no URL: {request.url!r}")
+        self._write_form(request)
         headers = _forward_headers(request.headers, self._defaults)
         body, content_length = _body(request.body, _content_length(headers))
         req = Request(
@@ -301,6 +389,22 @@ class MimicryAdapter(BaseAdapter):
         out.encoding = get_encoding_from_headers(out.headers)
         out.connection = self  # type: ignore[assignment]
         return out
+
+    def _write_form(self, request: PreparedRequest) -> None:
+        """A multipart body requests encoded, written again in ``request``
+        as the browser writes it, with its Content-Type and Content-Length.
+        requests resends the prepared body on a 307 or 308, and a body with
+        the browser's boundary is not read back, so the bytes stay alike."""
+        content_type = request.headers.get("Content-Type")
+        if not isinstance(request.body, bytes) or content_type is None:
+            return
+        parts = _form_parts(request.body, content_type)
+        form = None if parts is None else _browser_form(self._transport, parts)
+        if form is None:
+            return
+        content_type, request.body = form
+        request.headers["Content-Type"] = content_type
+        request.headers["Content-Length"] = str(len(request.body))
 
     def close(self) -> None:
         """Close the mimicry transport."""

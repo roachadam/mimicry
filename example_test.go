@@ -238,6 +238,101 @@ func ExampleAs_addToCart() {
 	// 200 OK {"items":1}
 }
 
+// Upload a file as the page's FormData would: the browser's boundary and
+// escapes, and a Content-Length.
+func ExampleNewMultipartWriter() {
+	shop := startShop(func(_ http.ResponseWriter, r *http.Request) {
+		mediaType, boundary, _ := strings.Cut(r.Header.Get("Content-Type"), "boundary=")
+		fmt.Printf("server: %s %s %sboundary=%s…, %d characters, content-length=%d\n", r.Method, r.URL.Path,
+			mediaType, boundary[:len("----WebKitFormBoundary")], len(boundary), r.ContentLength)
+
+		parts, err := r.MultipartReader()
+		if err != nil {
+			panic(err)
+		}
+
+		for {
+			p, err := parts.NextPart()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+
+			if err != nil {
+				panic(err)
+			}
+
+			data, err := io.ReadAll(p)
+			if err != nil {
+				panic(err)
+			}
+
+			if p.FileName() == "" {
+				fmt.Printf("server: %s=%s\n", p.FormName(), data)
+			} else {
+				fmt.Printf("server: %s=%s %s, %d bytes\n", p.FormName(), p.FileName(), p.Header.Get("Content-Type"), len(data))
+			}
+		}
+	})
+	defer shop.Close()
+
+	client, err := mimicry.NewClient(mimicry.Config{
+		Profile: profiles.ChromeMacOS(),
+		// Only to reach the local stand-in shop; nil for real sites.
+		RootCAs:     shop.RootCAs,
+		DialContext: shop.DialContext,
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	var body bytes.Buffer
+
+	// ErrNotMeasured for a profile whose browser's boundary was never
+	// captured.
+	mp, err := mimicry.NewMultipartWriter(&body, profiles.ChromeMacOS())
+	if err != nil {
+		panic(err)
+	}
+
+	if err := mp.WriteField("user", "mimicry"); err != nil {
+		panic(err)
+	}
+
+	f, err := mp.CreateFormFile("avatar", "me.png", "image/png")
+	if err != nil {
+		panic(err)
+	}
+
+	if _, err := f.Write([]byte("\x89PNG")); err != nil {
+		panic(err)
+	}
+
+	if err := mp.Close(); err != nil {
+		panic(err)
+	}
+
+	// A bytes.Buffer gives the request its length: browsers send
+	// Content-Length with FormData.
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://www.shop.test/upload", &body)
+	if err != nil {
+		panic(err)
+	}
+
+	req.Header.Set("Content-Type", mp.FormDataContentType())
+
+	resp, err := client.Do(mimicry.As(req, mimicry.Fetch))
+	if err != nil {
+		panic(err)
+	}
+
+	_ = resp.Body.Close()
+
+	// Output:
+	// server: POST /upload multipart/form-data; boundary=----WebKitFormBoundary…, 38 characters, content-length=283
+	// server: user=mimicry
+	// server: avatar=me.png image/png, 4 bytes
+}
+
 // Check out: a form POST navigation from the cart page, answered with a 303
 // to the order page, and the redirect chain it took.
 func ExampleWith() {

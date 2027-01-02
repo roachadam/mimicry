@@ -10238,6 +10238,10 @@
   "urls": {
     "checkPunycode": true
   },
+  "multipart": {
+    "boundaryPrefix": "----geckoformboundary",
+    "boundaryHexNumbers": 2
+  },
   "cookies": {
     "unsetSamesite": "none",
     "noneRequiresSecure": true,

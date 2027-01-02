@@ -470,6 +470,8 @@ func (s *h2conn) onHeaders(senders *sync.WaitGroup, emit func()) error {
 
 	s.traceMu.Unlock()
 
+	st.traced = index
+
 	if s.c.Profile.HTTP2 == nil && !s.c.Finished {
 		s.recordFirstRequest(instructions)
 	}
@@ -555,6 +557,10 @@ func (s *h2conn) onData(f *http2.DataFrame, senders *sync.WaitGroup, emit func()
 	}
 
 	st.uploaded += len(f.Data())
+	if s.scenario.keepBodies {
+		st.body = append(st.body, f.Data()...)
+	}
+
 	if f.StreamEnded() {
 		s.respond(f.StreamID, st, senders, emit)
 	}
@@ -572,6 +578,10 @@ func (s *h2conn) respond(id uint32, st *request, senders *sync.WaitGroup, emit f
 
 	r := s.scenario.answer(*st)
 	s.traceMu.Lock()
+
+	if s.scenario.keepBodies && s.tracing && st.traced >= 0 && st.traced < len(s.trace.Requests) {
+		s.trace.Requests[st.traced].Body = st.body
+	}
 
 	done := st.path == "/done" && s.tracing
 	if done && s.scenario.multi == nil {

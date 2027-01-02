@@ -262,8 +262,8 @@ func (s *session) handle(st *wire.Stream) {
 		s.do(st, m.Do)
 	case *pb.Call_DialWebsocket:
 		s.dialWebSocket(st, m.DialWebsocket)
-	case *pb.Call_WriteJson, *pb.Call_WriteNetscape, *pb.Call_ProfileSpec:
-		r, body, err := s.bodyCall(c)
+	case *pb.Call_WriteJson, *pb.Call_WriteNetscape, *pb.Call_ProfileSpec, *pb.Call_EncodeMultipart:
+		r, body, err := s.bodyCall(st, c)
 		if err != nil {
 			_ = s.replyErr(st, err)
 
@@ -346,16 +346,26 @@ func readCall(st *wire.Stream) (*pb.Call, error) {
 	// Nothing follows the call but the SDK's END, which may arrive after
 	// the call is answered: wait for it, or ending the stream then would
 	// find its receiving side open and reset it, failing the reply.
+	if err := expectEnd(st, "a call that takes none"); err != nil {
+		return nil, err
+	}
+
+	return c, nil
+}
+
+// expectEnd waits for the SDK's END, refusing DATA before it: after
+// what, the last DATA the call takes.
+func expectEnd(st *wire.Stream, what string) error {
 	var one [1]byte
 
 	switch n, err := st.Read(one[:]); {
 	case n > 0:
-		return nil, convert.Invalid("DATA after a call that takes none")
+		return convert.Invalid("DATA after %s", what)
 	case !errors.Is(err, io.EOF):
-		return nil, fmt.Errorf("mimicry-core: reading a continued call's end: %w", err)
+		return fmt.Errorf("mimicry-core: reading the end of %s: %w", what, err)
 	}
 
-	return c, nil
+	return nil
 }
 
 // carriesBody reports a call whose stream carries DATA after it from the
@@ -364,7 +374,7 @@ func carriesBody(c *pb.Call) bool {
 	switch m := c.GetMethod().(type) {
 	case *pb.Call_Do:
 		return m.Do.GetRequest().GetStreamBody()
-	case *pb.Call_DialWebsocket, *pb.Call_ParseProfile, *pb.Call_ReadJson, *pb.Call_ReadNetscape:
+	case *pb.Call_DialWebsocket, *pb.Call_ParseProfile, *pb.Call_ReadJson, *pb.Call_ReadNetscape, *pb.Call_EncodeMultipart:
 		return true
 	}
 

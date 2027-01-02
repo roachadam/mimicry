@@ -32,7 +32,7 @@ const pkg = require("../package.json") as { name: string; version: string };
 
 /** The protocol version this SDK speaks (proto/README.md, Hello). */
 const protocolMajor = 1;
-const protocolMinor = 1;
+const protocolMinor = 2;
 
 /** How much of the core's stderr a CoreExited keeps. */
 const stderrKeep = 4096;
@@ -83,6 +83,8 @@ export class Core {
   readonly child: ChildProcess;
   readonly conn: Conn;
   coreVersion = "";
+  /** The protocol minor version the core speaks (HelloReply): the calls it has. */
+  coreMinor = 0;
 
   /** StreamError notices by stream, until their call reads them. */
   readonly streamErrors = new Map<number, PbError>();
@@ -162,6 +164,7 @@ export class Core {
       }
 
       core.coreVersion = r.result.value.coreVersion;
+      core.coreMinor = r.result.value.protocolMinor;
     } catch (e) {
       core.stop();
 

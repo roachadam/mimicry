@@ -18,7 +18,8 @@ import (
 	"github.com/roachadam/mimicry/profiles"
 )
 
-// maxBody bounds the DATA a call reads whole (a profile's JSON).
+// maxBody bounds the DATA a call reads whole (a profile's JSON) and the
+// body EncodeMultipart writes.
 const maxBody = 64 << 20
 
 // call answers a call whose reply ends its stream.
@@ -169,7 +170,7 @@ func (s *session) call(st *wire.Stream, c *pb.Call) (*pb.Reply, error) {
 }
 
 // bodyCall answers a call whose reply is followed by a body.
-func (s *session) bodyCall(c *pb.Call) (*pb.Reply, []byte, error) {
+func (s *session) bodyCall(st *wire.Stream, c *pb.Call) (*pb.Reply, []byte, error) {
 	var buf bytes.Buffer
 
 	switch m := c.GetMethod().(type) {
@@ -219,9 +220,130 @@ func (s *session) bodyCall(c *pb.Call) (*pb.Reply, []byte, error) {
 			},
 		}, data, nil
 
+	case *pb.Call_EncodeMultipart:
+		contentType, err := s.encodeMultipart(st, m.EncodeMultipart, &buf)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return &pb.Reply{
+			Result: &pb.Reply_Multipart{
+				Multipart: &pb.MultipartBody{
+					ContentType: contentType,
+				},
+			},
+		}, buf.Bytes(), nil
+
 	default:
 		return nil, nil, fmt.Errorf("mimicry-core: %T has no body", m)
 	}
+}
+
+// encodeMultipart is EncodeMultipart: c's parts written to buf by
+// mimicry.NewMultipartWriter, each file's content read from the stream's
+// DATA. It returns the body's Content-Type. A body over maxBody is
+// refused, before any DATA is read when the parts' content alone is.
+func (s *session) encodeMultipart(st *wire.Stream, c *pb.EncodeMultipart, buf *bytes.Buffer) (string, error) {
+	p, err := s.multipartProfile(c)
+	if err != nil {
+		return "", err
+	}
+
+	var content uint64
+	for _, part := range c.GetParts() {
+		n := uint64(len(part.GetText())) + part.GetFile().GetSize()
+		if n > maxBody-content {
+			return "", errMultipartTooLarge
+		}
+
+		content += n
+	}
+
+	w, err := mimicry.NewMultipartWriter(&boundedBuffer{
+		buf: buf,
+	}, p)
+	if err != nil {
+		return "", err
+	}
+
+	for i, part := range c.GetParts() {
+		switch v := part.GetValue().(type) {
+		case *pb.MultipartPart_Text:
+			err = w.WriteField(part.GetName(), v.Text)
+		case *pb.MultipartPart_File:
+			err = writeFile(st, w, i, part.GetName(), v.File)
+		default:
+			err = convert.Invalid("multipart part %d has no value", i)
+		}
+
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if err := w.Close(); err != nil {
+		return "", err
+	}
+
+	if err := expectEnd(st, "the multipart files' contents"); err != nil {
+		return "", err
+	}
+
+	return w.FormDataContentType(), nil
+}
+
+// errMultipartTooLarge refuses an EncodeMultipart body over maxBody.
+var errMultipartTooLarge = convert.TooLarge("a multipart body over %d bytes", maxBody)
+
+// multipartProfile is the profile c names, or that of the client or
+// transport it names.
+func (s *session) multipartProfile(c *pb.EncodeMultipart) (profile.Profile, error) {
+	switch b := c.GetBrowser().(type) {
+	case *pb.EncodeMultipart_Profile:
+		return s.profileOf(b.Profile)
+	case *pb.EncodeMultipart_Transport:
+		tr, err := lookup[*transport](&s.objects, b.Transport, "client or transport")
+		if err != nil {
+			return profile.Profile{}, err
+		}
+
+		return tr.profile, nil
+
+	default:
+		return profile.Profile{}, convert.Invalid("EncodeMultipart names no profile, client or transport")
+	}
+}
+
+// boundedBuffer is a bytes.Buffer refusing a write that takes it past
+// maxBody.
+type boundedBuffer struct {
+	buf *bytes.Buffer
+}
+
+func (b *boundedBuffer) Write(p []byte) (int, error) {
+	if len(p) > maxBody-b.buf.Len() {
+		return 0, errMultipartTooLarge
+	}
+
+	return b.buf.Write(p)
+}
+
+// writeFile writes part i, a file, its content the next f.size bytes of
+// the stream's DATA.
+func writeFile(st *wire.Stream, w *mimicry.MultipartWriter, i int, name string, f *pb.MultipartFile) error {
+	size := f.GetSize()
+
+	content, err := w.CreateFormFile(name, f.GetFilename(), f.GetContentType())
+	if err != nil {
+		return err
+	}
+
+	n, err := io.CopyN(content, st, int64(size))
+	if errors.Is(err, io.EOF) {
+		return convert.Invalid("multipart part %d: the DATA ended %d bytes into its %d-byte file", i, n, size)
+	}
+
+	return err
 }
 
 func profileInfo(p profile.Profile) *pb.ProfileInfo {

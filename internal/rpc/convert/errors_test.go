@@ -155,6 +155,11 @@ func TestErrorCodes(t *testing.T) {
 			code: pb.Code_CODE_INVALID,
 		},
 		{
+			name: "a body over the core's bound",
+			err:  TooLarge("a multipart body over %d bytes", 64<<20),
+			code: pb.Code_CODE_TOO_LARGE,
+		},
+		{
 			name: "rejected by VerifyConnection",
 			err: wrap(&VerifyError{
 				Message: "not our certificate",

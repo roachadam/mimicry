@@ -81,6 +81,9 @@ type Request struct {
 	// Block is the complete header block (HEADERS plus CONTINUATION), hex.
 	Block        string        `json:"block"`
 	Instructions []Instruction `json:"instructions"`
+	// Body is the request's body as it arrived, in the scenarios that
+	// keep bodies (server.Multipart); nil elsewhere.
+	Body []byte `json:"body,omitempty"`
 }
 
 // Representation is how a header field was encoded (RFC 7541, section 6).

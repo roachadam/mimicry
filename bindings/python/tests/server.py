@@ -6,10 +6,12 @@ Routes:
 
 - ``/echo``: the request as JSON (method, path, headers in order, body
   length and SHA-256).
+- ``/form``: as ``/echo``, with the body itself (Latin-1 text).
 - ``/bytes/<n>``: n bytes, written 64 KiB at a time.
 - ``/hang``: never answers; the connection's end is recorded.
 - ``/stall``: a response head and 64 KiB of body, then nothing.
 - ``/redirect``: 302 to ``/echo``.
+- ``/307``: 307 to ``/form?sha256=``, the SHA-256 of the body it got.
 - ``/cookies``: sets two cookies.
 - ``/ws``: a WebSocket echoing each message; a close is answered in kind.
 """
@@ -155,6 +157,11 @@ class Server:
             w.write(b"HTTP/1.1 302 Found\r\nLocation: /echo\r\nContent-Length: 0\r\n\r\n")
             await w.drain()
             return True
+        if path == "/307":
+            location = f"/form?sha256={hashlib.sha256(body).hexdigest()}"
+            w.write(f"HTTP/1.1 307 Temporary Redirect\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n".encode())
+            await w.drain()
+            return True
         if path == "/cookies":
             w.write(
                 b"HTTP/1.1 200 OK\r\nSet-Cookie: a=1; Path=/; Max-Age=3600; Secure\r\n"
@@ -162,15 +169,16 @@ class Server:
             )
             await w.drain()
             return True
-        out = json.dumps(
-            {
-                "method": method,
-                "target": target,
-                "headers": headers,
-                "body_length": len(body),
-                "body_sha256": hashlib.sha256(body).hexdigest(),
-            }
-        ).encode()
+        seen_request: dict[str, object] = {
+            "method": method,
+            "target": target,
+            "headers": headers,
+            "body_length": len(body),
+            "body_sha256": hashlib.sha256(body).hexdigest(),
+        }
+        if path == "/form":
+            seen_request["body"] = body.decode("latin-1")
+        out = json.dumps(seen_request).encode()
         w.write(
             b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
             + f"Content-Length: {len(out)}\r\n\r\n".encode()

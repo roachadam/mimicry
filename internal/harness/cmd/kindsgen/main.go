@@ -5,9 +5,9 @@
 //
 // It reads the profile's kinds, cookies, cors, cors-edge-cookies, redirects2,
 // nav-redirect, headers-order, websocket, h3-discovery, h3-page, bodiless,
-// client-hints and range page captures (or the inherited ones, rewritten to
-// the profile's version). It refuses to write when the captures disagree or
-// a request was captured over one protocol only.
+// client-hints, range and multipart page captures (or the inherited ones,
+// rewritten to the profile's version). It refuses to write when the
+// captures disagree or a request was captured over one protocol only.
 package main
 
 import (
@@ -86,6 +86,10 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 
 	if err := deriveURLs(p, dir); err != nil {
 		errs = append(errs, fmt.Errorf("urls: %w", err))
+	}
+
+	if err := deriveMultipart(p, dir); err != nil {
+		errs = append(errs, err)
 	}
 
 	if p.Context != nil {

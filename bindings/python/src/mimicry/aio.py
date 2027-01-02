@@ -26,7 +26,15 @@ from typing import IO, Any, TypeVar, Union
 
 from . import _types as t
 from ._core import AsyncCore, Call, abandon_on_collect, default_core, is_awaitable
-from ._errors import DeprecatedProfileWarning, InvalidError, MimicryError, ProtocolError, from_pb
+from ._errors import (
+    DeprecatedProfileWarning,
+    InvalidError,
+    MimicryError,
+    NotMeasuredError,
+    ProtocolError,
+    TooLargeError,
+    from_pb,
+)
 from ._pb.mimicry.v1 import mimicry_pb2 as pb
 from ._types import (
     CertPin,
@@ -36,6 +44,9 @@ from ._types import (
     CookieRequest,
     Headers,
     MessageType,
+    MultipartField,
+    MultipartFile,
+    MultipartPart,
     Newest,
     Plan,
     ProfileInfo,
@@ -59,6 +70,7 @@ __all__ = [
     "AsyncTransport",
     "AsyncWebSocket",
     "ProfileList",
+    "encode_multipart",
     "fetch_pins",
     "list_profiles",
     "machines",
@@ -79,6 +91,12 @@ FileLike = Union[str, "os.PathLike[str]", IO[bytes]]
 _MAX_MESSAGE = 64 << 20
 _record = struct.Struct(">BI")
 _T = TypeVar("_T", bound="_Object")
+
+_MULTIPART_MINOR = 2
+"""The protocol minor that added EncodeMultipart."""
+_MAX_MULTIPART = 64 << 20
+"""The core's bound on an EncodeMultipart body (TOO_LARGE past it)."""
+_FILE_CHUNK = 1 << 20
 
 
 def _free(ref: weakref.ref[AsyncCore], oid: int) -> None:
@@ -867,6 +885,93 @@ async def profile_spec(profile: Any, *, core: AsyncCore | None = None) -> tuple[
     core = await _core_for(core, profile)
     r, data = await core.call_for_body(pb.Call(profile_spec=pb.ProfileSpec(profile=await _profile_ref(core, profile))))
     return ProfileInfo(r.profile.name, r.profile.user_agent), data
+
+
+async def encode_multipart(
+    profile: Any, parts: Sequence[MultipartPart], *, core: AsyncCore | None = None
+) -> tuple[str, bytes]:
+    """A multipart/form-data body of ``parts``, in order, as ``profile``'s
+    browser writes FormData (Go's ``mimicry.NewMultipartWriter``, decision
+    0077): the request's Content-Type, and the body. A profile whose
+    multipart was never captured, no parts, or a name or file name with a
+    control character other than CR and LF raises :class:`NotMeasuredError`.
+    A core older than protocol 1.2 raises :class:`InvalidError`, and a body
+    over 64 MiB :class:`TooLargeError` (before any file is read when the
+    text and file sizes alone pass it)."""
+    profile = _async_of(profile)
+    core = await _core_for(core, profile)
+    return await _encode_multipart(core, pb.EncodeMultipart(profile=await _profile_ref(core, profile)), parts)
+
+
+async def _encode_multipart(
+    core: AsyncCore, msg: pb.EncodeMultipart, parts: Sequence[MultipartPart]
+) -> tuple[str, bytes]:
+    """EncodeMultipart of ``msg``, whose browser is set: the files'
+    contents go as the call's DATA, in order, then the body comes back
+    after the reply. Parts whose content passes the core's bound raise
+    TooLargeError here, as the core would."""
+    if core.protocol_minor < _MULTIPART_MINOR:
+        raise InvalidError(
+            f"mimicry-core {core.core_version} speaks protocol 1.{core.protocol_minor}: "
+            f"encode_multipart needs 1.{_MULTIPART_MINOR}"
+        )
+    files: list[tuple[MultipartFile, int]] = []
+    total = 0
+    for p in parts:
+        if isinstance(p, MultipartField):
+            msg.parts.add(name=p.name, text=p.value)
+            total += len(p.value.encode())
+        elif isinstance(p, MultipartFile):
+            size = p._size()
+            msg.parts.add(
+                name=p.name, file=pb.MultipartFile(filename=p.filename, content_type=p.content_type, size=size)
+            )
+            files.append((p, size))
+            total += size
+        else:
+            raise TypeError(f"a multipart part must be a MultipartField or a MultipartFile, not {p!r}")
+    if total > _MAX_MULTIPART:
+        raise TooLargeError(f"mimicry: a multipart body over {_MAX_MULTIPART} bytes")
+    c = await core.open(pb.Call(encode_multipart=msg), body=True)
+    try:
+        for f, size in files:
+            await _write_content(c, f.content, size)
+        await c.end()
+        r = await c.reply()
+        if r.HasField("error"):
+            raise from_pb(r.error)
+        return r.multipart.content_type, await c.read_all()
+    finally:
+        c.close()
+
+
+async def _write_content(c: Call, content: Any, size: int) -> None:
+    """A file's content as DATA: bytes as they are, a file object read
+    ``size`` bytes on a worker thread. A file ending early leaves the DATA
+    short, which the core refuses (``InvalidError``)."""
+    if isinstance(content, (bytes, bytearray, memoryview)):
+        await c.write(memoryview(content).cast("B"))
+        return
+    while size > 0:
+        chunk = await asyncio.to_thread(content.read, min(size, _FILE_CHUNK))
+        if not chunk:
+            return
+        await c.write(chunk)
+        size -= len(chunk)
+
+
+async def _browser_form(tr: AsyncTransport, parts: Sequence[MultipartPart]) -> tuple[str, bytes] | None:
+    """The adapters' multipart body: ``parts`` as the browser of ``tr``'s
+    own profile writes them, or None to keep the library's own body. That
+    is a core older than protocol 1.2, NotMeasuredError (a profile without
+    the multipart capture, say) or TooLargeError (a body over 64 MiB)."""
+    core = tr._core
+    if core.protocol_minor < _MULTIPART_MINOR:
+        return None
+    try:
+        return await _encode_multipart(core, pb.EncodeMultipart(transport=tr._oid()), parts)
+    except (NotMeasuredError, TooLargeError):
+        return None
 
 
 async def parse_profile(data: bytes | str, *, core: AsyncCore | None = None) -> AsyncProfile:

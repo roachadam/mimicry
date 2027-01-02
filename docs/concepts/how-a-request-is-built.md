@@ -44,6 +44,48 @@ Combinations no browser makes are errors before anything is sent:
 - a crossorigin attribute on a kind that has none;
 - a credentials mode on anything but Fetch and XHR.
 
+### A form's body (multipart/form-data)
+
+The body is the caller's: mimicry sends the bytes it is given. For an
+upload a browser would write as FormData or a form's POST, write it with
+`mimicry.NewMultipartWriter`, which writes it as the profile's browser
+does ([0077](../decisions/0077-multipart-form-data.md)):
+
+```go
+var body bytes.Buffer
+
+mp, err := mimicry.NewMultipartWriter(&body, profiles.ChromeMacOS())
+if err != nil {
+    return err // ErrNotMeasured: the profile has no multipart capture
+}
+
+_ = mp.WriteField("user", "mimicry")
+
+f, _ := mp.CreateFormFile("avatar", "me.png", "image/png")
+_, _ = f.Write(png)
+
+if err := mp.Close(); err != nil {
+    return err
+}
+
+req, _ := http.NewRequest(http.MethodPost, "https://www.shop.test/upload", &body)
+req.Header.Set("Content-Type", mp.FormDataContentType())
+```
+
+- **The boundary** is the browser's: `----WebKitFormBoundary` and 16
+  characters (Chrome, Edge, Brave, Safari), or `----geckoformboundary` and
+  two hex numbers (Firefox), drawn as the captures show.
+- **The parts** are the HTML standard's, which every browser writes alike:
+  `"`, CR and LF in names and file names written `%22`, `%0D`, `%0A`; lone
+  CR and LF in names and values made CRLF; a file without a type sent as
+  `application/octet-stream`.
+- **A `bytes.Buffer`** gives the request its length, so it sends
+  `Content-Length`, as every browser does. `mime/multipart` writes
+  neither the boundary nor the escapes a browser does.
+- The Node and Python SDKs write FormData and file uploads this way
+  themselves ([Node](../../bindings/node/README.md),
+  [Python](../../bindings/python/README.md)).
+
 ## 2. The transport resolves it against the profile
 
 `Transport.RoundTrip` turns the request into a plan (`resolve.go`).
@@ -346,6 +388,12 @@ asked.
   kind's `Accept-Encoding`: the deprecated profiles, `chrome-157-ios`,
   `firefox-159-ios`, `chrome-158-linux`, and Edge 157 and 158 on macOS and
   Windows. Other kinds with `Range` are sent as any header you set.
+- **`NewMultipartWriter`** is `ErrNotMeasured` on a profile without a
+  `multipart` capture: the deprecated profiles, every iPhone profile,
+  `chrome-158-linux`, `edge-157-macos`, `edge-157-windows` and
+  `edge-158-windows`. There the SDKs keep the runtime's encoding. So is
+  a name or file name with a control character other than CR and LF, and
+  a body without parts: no capture holds one.
 - **A lone `%` in a path** cannot be written in a URL: Go's `url.Parse`
   refuses it inside `http.NewRequest`, where browsers send it as written.
   Send it with `req.URL.Opaque` (above).

@@ -89,6 +89,7 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0055](decisions/0055-client-hints-opt-in.md) | Chrome's client hints opt-in: `Accept-CH` stored per origin, the `Critical-CH` restart, `Clear-Site-Data`, captured machines' values, delegation stated per request | Accepted |
 | [0057](decisions/0057-url-parsing-measured.md) | URLs take the form the `urls` capture measures (`'` in a query, paths, IPv4 forms); browser differences in the profile's `urls` | Amended |
 | [0076](decisions/0076-range-requests.md) | A fetch() or XHR carrying `Range` takes its kind's Range variant (`range` capture): `Accept-Encoding: identity`, `Range` where the browser puts it; none measured is `ErrNotMeasured`, but on a deprecated profile | Accepted |
+| [0077](decisions/0077-multipart-form-data.md) | `NewMultipartWriter` writes a multipart/form-data body as the browser does: the boundary from the profile's `multipart` (`multipart` capture), the parts as the HTML standard encodes them; the SDKs encode FormData with it; none measured is `ErrNotMeasured` (Go) or the runtime's encoding (SDKs) | Accepted |
 
 ### Cookies
 

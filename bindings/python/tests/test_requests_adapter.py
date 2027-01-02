@@ -11,10 +11,19 @@ import pytest
 import requests
 
 import mimicry
-from mimicry import Kind
+from mimicry import Kind, profiles
 from mimicry.requests_adapter import MimicryAdapter
 
-from .conftest import config
+from .conftest import (
+    CHROME_BOUNDARY,
+    FIREFOX_BOUNDARY,
+    FORM_DATA,
+    FORM_FILES,
+    LIBRARY_BOUNDARY,
+    check_form,
+    config,
+    deprecated_profile,
+)
 from .server import Server
 
 
@@ -25,10 +34,11 @@ def echo(resp: requests.Response) -> dict[str, Any]:
     return data
 
 
-def session_with(server: Server, **kwargs: Any) -> requests.Session:
+def session_with(server: Server, profile: Any = None, **kwargs: Any) -> requests.Session:
     session = requests.Session()
     session.trust_env = False
-    adapter = MimicryAdapter(mimicry.new_transport(config()), **kwargs)
+    cfg = config() if profile is None else config(profile=profile)
+    adapter = MimicryAdapter(mimicry.new_transport(cfg), **kwargs)
     session.mount(server.url("/"), adapter)
     return session
 
@@ -62,6 +72,50 @@ def test_requests_streamed_bodies(server: Server) -> None:
             assert resp.status_code == 200
             n = sum(len(chunk) for chunk in resp.iter_content(chunk_size=65_536))
         assert n == 200_000
+
+
+def test_requests_multipart_as_the_browser(server: Server) -> None:
+    """A files= upload is re-encoded as the profile's browser writes the
+    form (decision 0077); a profile without the multipart capture, or a
+    core older than protocol 1.2, keeps requests' body."""
+    for profile, boundary in (
+        (profiles.chrome_macos(), CHROME_BOUNDARY),
+        (profiles.firefox_macos(), FIREFOX_BOUNDARY),
+        (deprecated_profile(), LIBRARY_BOUNDARY),
+    ):
+        with session_with(server, profile) as session:
+            check_form(echo(session.post(server.url("/form"), data=FORM_DATA, files=FORM_FILES)), boundary)
+
+    with mimicry.Core.spawn() as core, requests.Session() as session:
+        core._async.protocol_minor = 1
+        session.trust_env = False
+        session.mount(server.url("/"), MimicryAdapter(mimicry.new_transport(config(), core=core)))
+        check_form(echo(session.post(server.url("/form"), data=FORM_DATA, files=FORM_FILES)), LIBRARY_BOUNDARY)
+
+
+def test_requests_multipart_parsed_profile_closed(server: Server) -> None:
+    """A parsed profile closed after making the transport: the
+    transport's own profile still writes the body."""
+    parsed = mimicry.parse_profile(mimicry.profile_spec(profiles.chrome_macos())[1])
+    with session_with(server, parsed) as session:
+        parsed.close()
+        check_form(echo(session.post(server.url("/form"), data=FORM_DATA, files=FORM_FILES)), CHROME_BOUNDARY)
+
+
+def test_requests_multipart_urllib3_1(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Under urllib3 1.x, which escapes names otherwise, requests' body goes
+    as it is."""
+    monkeypatch.setattr("mimicry.requests_adapter._URLLIB3_2", False)
+    with session_with(server) as session:
+        check_form(echo(session.post(server.url("/form"), data=FORM_DATA, files=FORM_FILES)), LIBRARY_BOUNDARY)
+
+
+def test_requests_multipart_307(server: Server) -> None:
+    """A 307 sends the re-encoded body again, the same bytes."""
+    with session_with(server) as session:
+        got = echo(session.post(server.url("/307"), data=FORM_DATA, files=FORM_FILES))
+        check_form(got, CHROME_BOUNDARY)
+        assert got["target"] == f"/form?sha256={got['body_sha256']}"
 
 
 def test_requests_redirects_and_cookies(server: Server) -> None:

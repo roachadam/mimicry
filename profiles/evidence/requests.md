@@ -294,6 +294,24 @@ Notes:
     - Safari: `range` and `accept-encoding` in its table's run (`accept-encoding` before `accept-language`, not last).
     - Not measured, unchanged (the kind's lists, `Range` a page header): `chrome-157-ios`, `firefox-159-ios`, `chrome-158-linux`, `edge-157-macos`, `edge-158-macos`, `edge-157-windows`, `edge-158-windows`; deprecated: `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
 
+### multipart/form-data bodies
+
+- **`multipart`: the boundary a browser draws for FormData and a form's POST** ([decision 0077](../../docs/decisions/0077-multipart-form-data.md))
+  - Chrome, Edge, Brave, Safari: `----WebKitFormBoundary` and 16 characters of `0-9A-Za-z`, `A` and `B` twice as likely.
+  - Firefox: `----geckoformboundary` and two random 64-bit numbers, unpadded lowercase hex.
+  - Evidence: W (`multipart`, 3 samples each, 2027-01-01), 915 boundaries per profile.
+    - WebKit: 21,960 boundaries, all 16 characters long. `A` 10,965, `B` 11,091, the other 60 from 5,299 to 5,677.
+    - Firefox: 8,235 boundaries of 29 to 32 digits (7,217 / 923 / 91 / 4), none starting `0`; two numbers predict 7,238 / 905 / 85 / 7.
+  - Captured: Chrome, Firefox and Brave, three versions each, on macOS, Linux and Windows, but Chrome 158 on Linux; Edge 157–159 on Linux, 158 and 159 on macOS, 159 on Windows; Safari 27 macOS.
+  - Checked by: `TestMultipartMatchesBrowser` (20,000 drawn boundaries against the captured, within six standard deviations), `TestRegenerateReproducesProfiles`.
+  - Not measured (no `multipart`; `NewMultipartWriter` is `ErrNotMeasured`, the SDKs keep the runtime's): `chrome-158-linux`, `edge-157-macos`, `edge-157-windows`, `edge-158-windows`, every iPhone profile; deprecated: `chrome-155-macos`, `chrome-156-*`, `firefox-158-*`, `firefox-159-*`, `safari-26-*`.
+- **The parts: the HTML standard's encoding, mimicry's for every profile**
+  - Names and text values: each lone CR or LF made CRLF. Names and file names: `"`, CR, LF written `%22`, `%0D`, `%0A`; `\` and `é` as they are, in UTF-8.
+  - A file part: `Content-Type` the file's, or `application/octet-stream` (an untyped `.txt` too); a Blob named `blob`; an empty file input `filename=""` and no content.
+  - `Content-Type: multipart/form-data; boundary=…` and `Content-Length`, equal to the body.
+  - Evidence: W (`multipart`, the profiles above). All 30,195 bodies identical per step across every profile, the boundary aside, by fetch(), XHR and the form alike.
+  - Checked by: `TestMultipartMatchesBrowser` (byte for byte, every step and sample); refusals and injection by the root package's `TestMultipartWriterRefuses`.
+
 ### Weights, WebSocket, priority and page-set slot
 
 - **`kinds.*.weight`**

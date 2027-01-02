@@ -23,11 +23,13 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/roachadam/mimicry"
 	"github.com/roachadam/mimicry/internal/rpc/client"
 	"github.com/roachadam/mimicry/internal/rpc/convert"
 	"github.com/roachadam/mimicry/internal/rpc/pb"
 	"github.com/roachadam/mimicry/internal/rpc/wire"
 	"github.com/roachadam/mimicry/internal/ws"
+	"github.com/roachadam/mimicry/profile"
 	"github.com/roachadam/mimicry/profiles"
 )
 
@@ -1130,6 +1132,279 @@ func TestHello(t *testing.T) {
 			}
 		})
 	}
+}
+
+// EncodeMultipart writes the body mimicry.NewMultipartWriter writes of the
+// same parts, each file's content read from the DATA (a file larger than
+// a frame included), for a profile or for a client, whose parsed profile
+// may be freed since. A profile without the multipart capture, no parts,
+// no profile or client, DATA shorter than the files and DATA past them
+// are refused, and a body over 64 MiB is TOO_LARGE: before its DATA when
+// the sizes alone pass it, or once written.
+func TestEncodeMultipart(t *testing.T) {
+	big := bytes.Repeat([]byte("0123456789abcdef"), 10<<10)
+	text := func(name, value string) *pb.MultipartPart {
+		return &pb.MultipartPart{
+			Name: name,
+			Value: &pb.MultipartPart_Text{
+				Text: value,
+			},
+		}
+	}
+	file := func(name, filename string, size int) *pb.MultipartPart {
+		return &pb.MultipartPart{
+			Name: name,
+			Value: &pb.MultipartPart_File{
+				File: &pb.MultipartFile{
+					Filename:    filename,
+					ContentType: "text/plain",
+					Size:        uint64(size),
+				},
+			},
+		}
+	}
+
+	spec, err := profile.Encode(profiles.ChromeMacOS().Spec())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		profile string
+		// client names a client made with a parsed profile, freed before
+		// the call, instead of a profile.
+		client bool
+		parts  []*pb.MultipartPart
+		data   []byte
+		code   pb.Code
+	}{
+		{
+			name:    "text and files",
+			profile: profiles.ChromeMacOS().Name(),
+			parts: []*pb.MultipartPart{
+				text("a\"b", "x\ny"),
+				file("f", "big.txt", len(big)),
+				file("g", "blob", 3),
+			},
+			data: append(bytes.Clone(big), "end"...),
+			code: -1,
+		},
+		{
+			name:   "a client's freed parsed profile",
+			client: true,
+			parts: []*pb.MultipartPart{
+				text("a", "b"),
+				file("f", "f.txt", 2),
+			},
+			data: []byte("hi"),
+			code: -1,
+		},
+		{
+			name: "no profile or client",
+			parts: []*pb.MultipartPart{
+				text("a", "b"),
+			},
+			code: pb.Code_CODE_INVALID,
+		},
+		{
+			name:    "sizes over 64 MiB",
+			profile: profiles.ChromeMacOS().Name(),
+			parts: []*pb.MultipartPart{
+				text("a", "b"),
+				file("f", "f.bin", 64<<20),
+			},
+			code: pb.Code_CODE_TOO_LARGE,
+		},
+		{
+			name:    "a body written past 64 MiB",
+			profile: profiles.ChromeMacOS().Name(),
+			parts: []*pb.MultipartPart{
+				file("f", "f.bin", 64<<20),
+			},
+			data: make([]byte, 64<<20),
+			code: pb.Code_CODE_TOO_LARGE,
+		},
+		{
+			name:    "a profile without multipart",
+			profile: "chrome-156-macos",
+			parts: []*pb.MultipartPart{
+				text("a", "b"),
+			},
+			code: pb.Code_CODE_NOT_MEASURED,
+		},
+		{
+			name:    "no parts",
+			profile: profiles.ChromeMacOS().Name(),
+			code:    pb.Code_CODE_NOT_MEASURED,
+		},
+		{
+			name:    "DATA shorter than the file",
+			profile: profiles.ChromeMacOS().Name(),
+			parts: []*pb.MultipartPart{
+				file("f", "f.txt", 10),
+			},
+			data: []byte("short"),
+			code: pb.Code_CODE_INVALID,
+		},
+		{
+			name:    "DATA past the files",
+			profile: profiles.ChromeMacOS().Name(),
+			parts: []*pb.MultipartPart{
+				file("f", "f.txt", 2),
+			},
+			data: []byte("long"),
+			code: pb.Code_CODE_INVALID,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := connect(t, client.Config{})
+
+			msg := &pb.EncodeMultipart{
+				Parts: tc.parts,
+			}
+
+			switch {
+			case tc.client:
+				msg.Browser = &pb.EncodeMultipart_Transport{
+					Transport: parsedClient(t, c, spec),
+				}
+
+			case tc.profile != "":
+				msg.Browser = &pb.EncodeMultipart_Profile{
+					Profile: &pb.ProfileRef{
+						Profile: &pb.ProfileRef_Name{
+							Name: tc.profile,
+						},
+					},
+				}
+			}
+
+			k, err := c.Open(t.Context(), &pb.Call{
+				Method: &pb.Call_EncodeMultipart{
+					EncodeMultipart: msg,
+				},
+			}, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer k.Close()
+
+			// A refused call may reset the stream before reading it all.
+			_, _ = k.Write(tc.data)
+			_ = k.CloseWrite()
+
+			r, err := k.Reply()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if tc.code != -1 {
+				if r.GetError().GetCode() != tc.code {
+					t.Fatalf("reply %v; want code %v", r, tc.code)
+				}
+
+				return
+			}
+
+			if r.GetError() != nil {
+				t.Fatalf("reply %v", r)
+			}
+
+			body, err := io.ReadAll(k)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var want bytes.Buffer
+
+			w, err := mimicry.NewMultipartWriter(&want, profiles.ChromeMacOS())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			data := tc.data
+			for _, p := range tc.parts {
+				if f := p.GetFile(); f != nil {
+					content, err := w.CreateFormFile(p.GetName(), f.GetFilename(), f.GetContentType())
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					_, _ = content.Write(data[:f.GetSize()])
+					data = data[f.GetSize():]
+				} else if err := w.WriteField(p.GetName(), p.GetText()); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := w.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			contentType := r.GetMultipart().GetContentType()
+
+			boundary, ok := strings.CutPrefix(contentType, "multipart/form-data; boundary=")
+			if !ok {
+				t.Fatalf("Content-Type %q", contentType)
+			}
+
+			if got := strings.ReplaceAll(string(body), boundary, w.Boundary()); got != want.String() {
+				t.Errorf("body\n%.300q\nwant\n%.300q", got, want.String())
+			}
+		})
+	}
+}
+
+// parsedClient makes a client of the profile spec is, parsed by
+// ParseProfile, frees the parsed profile and returns the client's id.
+func parsedClient(t *testing.T, c *client.Client, spec []byte) uint64 {
+	t.Helper()
+
+	k, err := c.Open(t.Context(), &pb.Call{
+		Method: &pb.Call_ParseProfile{
+			ParseProfile: &pb.ParseProfile{},
+		},
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+
+	if _, err := k.Write(spec); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := k.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := k.Reply()
+	if err != nil || r.GetError() != nil {
+		t.Fatalf("ParseProfile: %v, %v", r, err)
+	}
+
+	id := r.GetProfile().GetId()
+
+	nc := newClient(t, c, nil, func(cfg *pb.Config) {
+		cfg.Profile = &pb.ProfileRef{
+			Profile: &pb.ProfileRef_Id{
+				Id: id,
+			},
+		}
+	})
+
+	if _, err := c.Call(t.Context(), &pb.Call{
+		Method: &pb.Call_Close{
+			Close: &pb.Close{
+				Id: id,
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	return nc.GetClient()
 }
 
 // call makes c on wc and returns the reply.

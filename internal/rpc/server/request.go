@@ -78,7 +78,9 @@ func (s *session) config(c *pb.Config) (mimicry.Config, *transport, error) {
 		}
 	}
 
-	tr := &transport{}
+	tr := &transport{
+		profile: cfg.Profile,
+	}
 
 	if c.GetVerifyConnection() {
 		tr.verify = newVerifier(s, cfg.DialTimeout)

@@ -1664,6 +1664,97 @@ func TestValidate(t *testing.T) {
 			path: "cookies",
 			want: "is required",
 		},
+		{
+			name: "multipart boundary prefix with a space",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix:     "----form boundary",
+					BoundaryHexNumbers: 2,
+				}
+			},
+			path: "multipart.boundaryPrefix",
+			want: `" " is no character of a boundary`,
+		},
+		{
+			name: "multipart negative count",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix: "--",
+					BoundaryChars:  -1,
+				}
+			},
+			path: "multipart",
+			want: "must not be negative",
+		},
+		{
+			name: "multipart characters and hex numbers",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix:     "--",
+					BoundaryChars:      16,
+					BoundaryAlphabet:   "ab",
+					BoundaryHexNumbers: 2,
+				}
+			},
+			path: "multipart",
+			want: "exactly one of boundaryChars and boundaryHexNumbers",
+		},
+		{
+			name: "multipart prefix alone",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix: "--",
+				}
+			},
+			path: "multipart",
+			want: "exactly one of boundaryChars and boundaryHexNumbers",
+		},
+		{
+			name: "multipart characters without an alphabet",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix: "--",
+					BoundaryChars:  16,
+				}
+			},
+			path: "multipart.boundaryAlphabet",
+			want: "required with boundaryChars",
+		},
+		{
+			name: "multipart alphabet with a quote",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix:   "--",
+					BoundaryChars:    16,
+					BoundaryAlphabet: `ab"`,
+				}
+			},
+			path: "multipart.boundaryAlphabet",
+			want: `"\"" is no character of a boundary`,
+		},
+		{
+			name: "multipart hex numbers with an alphabet",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix:     "--",
+					BoundaryHexNumbers: 2,
+					BoundaryAlphabet:   "ab",
+				}
+			},
+			path: "multipart.boundaryAlphabet",
+			want: "goes with boundaryChars, not boundaryHexNumbers",
+		},
+		{
+			name: "multipart boundary over 70 characters",
+			mutate: func(_ *testing.T, p *Spec) {
+				p.Multipart = &Multipart{
+					BoundaryPrefix:     "----geckoformboundary",
+					BoundaryHexNumbers: 4,
+				}
+			},
+			path: "multipart",
+			want: "a boundary of up to 85 characters is longer than RFC 2046's 70",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := parseValid(t)

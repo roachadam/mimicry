@@ -203,8 +203,9 @@ export function createAxiosAdapter(sender: Client | Transport, options: AxiosAda
       const url = axios.getUri(config);
       const headers = headerFrom(config);
       adjustContentType(config, headers);
+      const signal = toAbortSignal(config.signal);
 
-      const { body, streamed } = normalizeBody(config.data, headers);
+      const { body, streamed, length } = await normalizeBody(config.data, headers, sender, signal);
       const kind = options.kind ?? Kind.Fetch;
       const reqOptions: Options = { kind };
       if (options.page !== undefined) {
@@ -218,7 +219,6 @@ export function createAxiosAdapter(sender: Client | Transport, options: AxiosAda
         body,
         options: reqOptions,
       };
-      const signal = toAbortSignal(config.signal);
       if (signal !== undefined) {
         req.signal = signal;
       }
@@ -233,11 +233,9 @@ export function createAxiosAdapter(sender: Client | Transport, options: AxiosAda
 
       if (streamed) {
         const raw = headers.get("content-length");
-        if (raw !== undefined) {
-          const n = Number(raw);
-          if (Number.isInteger(n) && n >= 0) {
-            req.contentLength = n;
-          }
+        const n = length ?? (raw === undefined ? NaN : Number(raw));
+        if (Number.isInteger(n) && n >= 0) {
+          req.contentLength = n;
         }
       }
 
