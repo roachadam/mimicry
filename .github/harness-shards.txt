@@ -91,6 +91,11 @@
 115        protocol  ./e2e            TestHTTP3MatchesBrowser                parallel=8
 # One profile's download (the override is the same for every profile).
 30         protocol  ./e2e            TestHTTP3ACKEvery
+# Four h3-lowered pages per captured profile (by default 3: Edge and Brave
+# are Chrome's twins), the longest 55 s; parallel, comparing no timing
+# beyond 50–100 ms windows. Estimated from a local run (92 s under -race,
+# all five profiles), not yet from the runner.
+95         protocol  ./e2e            TestLoweredLimitsMatchBrowser          parallel=8
 # The rerun without HPACK and WebSockets (75 s with them).
 25         core      ./e2e            TestInheritedProfile
 # Each socket waits out the browser's close (Chrome 2 s, about 31 s a

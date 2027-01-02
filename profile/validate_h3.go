@@ -161,6 +161,42 @@ func (c *checker) checkQUIC(q *QUIC) {
 			c.add(path+".streamsBlocked.afterRaise", "%q must be empty, %q or %q", sb.AfterRaise, StreamsBlockedRaiseAlways, StreamsBlockedRaiseWaiting)
 		}
 	}
+
+	if ll := q.LoweredLimits; ll != nil {
+		c.checkLoweredLimits(path+".loweredLimits", ll)
+	}
+}
+
+// checkLoweredLimits checks quic.loweredLimits: a close names every limit
+// once; keeping the connection sends nothing.
+func (c *checker) checkLoweredLimits(path string, ll *QUICLoweredLimits) {
+	switch ll.Close {
+	case "":
+		if ll.ErrorCode != 0 || ll.FrameType != 0 || len(ll.Reasons) > 0 || ll.Reconnect {
+			c.add(path, "errorCode, frameType, reasons and reconnect apply only with close")
+		}
+
+		return
+
+	case LoweredCloseFlight, LoweredCloseFinished:
+	default:
+		c.add(path+".close", "%q must be empty, %q or %q", ll.Close, LoweredCloseFlight, LoweredCloseFinished)
+	}
+
+	limits := []string{LimitStreamsBidi, LimitStreamsUni, LimitStreamData, LimitData}
+	seen := map[string]bool{}
+
+	for i, r := range ll.Reasons {
+		if !slices.Contains(limits, r.Limit) || seen[r.Limit] {
+			c.add(fmt.Sprintf("%s.reasons[%d].limit", path, i), "%q must be one of %q, each once", r.Limit, limits)
+		}
+
+		seen[r.Limit] = true
+	}
+
+	if len(seen) != len(limits) {
+		c.add(path+".reasons", "must name each of %q", limits)
+	}
 }
 
 // otherVersions are the versions besides 1 that q's version_information

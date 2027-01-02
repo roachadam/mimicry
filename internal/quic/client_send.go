@@ -110,7 +110,7 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 			initialNum   packetNumber
 			paddedIn1RTT bool
 			initialKeys  fixedKeys
-			sendInitial  = (cc.p.AckInitial || !c.keysHandshake.canWrite() || c.lifetime.localErr != nil) && !cc.closeOnly0RTT
+			sendInitial  = (cc.p.AckInitial || !c.keysHandshake.canWrite() || c.lifetime.localErr != nil) && cc.sends(packetTypeInitial)
 		)
 		if c.keysInitial.canWrite() && sendInitial {
 			pnum := c.clientPacketNumber(now, initialSpace)
@@ -169,7 +169,7 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 		}
 
 		// Handshake packet.
-		if c.keysHandshake.canWrite() && (coalesce || packets == 0) && !cc.closeOnly0RTT {
+		if c.keysHandshake.canWrite() && (coalesce || packets == 0) && cc.sends(packetTypeHandshake) {
 			pnum := c.clientPacketNumber(now, handshakeSpace)
 			pnumMaxAcked := cc.pnMaxAcked(pnum, c.loss.spaces[handshakeSpace].maxAcked)
 			p := longPacket{
@@ -202,7 +202,7 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 		}
 
 		// 0-RTT packet: application data before the handshake completes.
-		if cc.earlyOK.Load() && !c.keysAppData.canWrite() && !ackOnly && (coalesce || packets == 0) {
+		if cc.earlyOK.Load() && !c.keysAppData.canWrite() && !ackOnly && (coalesce || packets == 0) && cc.sends(packetType0RTT) {
 			pnum := c.clientPacketNumber(now, appDataSpace)
 			pnumMaxAcked := cc.pnMaxAcked(pnum, c.loss.spaces[appDataSpace].maxAcked)
 			p := longPacket{
@@ -228,7 +228,7 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 		}
 
 		// 1-RTT packet.
-		if c.keysAppData.canWrite() && !ackOnly && (coalesce || packets == 0) {
+		if c.keysAppData.canWrite() && !ackOnly && (coalesce || packets == 0) && cc.sends(packetType1RTT) {
 			pnum := c.clientPacketNumber(now, appDataSpace)
 			pnumMaxAcked := cc.pnMaxAcked(pnum, c.loss.spaces[appDataSpace].maxAcked)
 			c.w.start1RTTPacket(pnum, pnumMaxAcked, dstConnID)
@@ -265,6 +265,18 @@ func (c *Conn) maybeSendClient(now time.Time) (next time.Time) {
 			if cc.ackFirst {
 				// The first flight's ACKs are out: the Finished next.
 				cc.ackFirst = false
+				continue
+			}
+
+			if err := cc.loweredClose; err != nil && c.crypto[handshakeSpace].outunsent.numRanges() == 0 {
+				// The Finished and ACKs are out (a pass held by the
+				// congestion window or the pacer sends no CRYPTO): the
+				// close follows alone, in a Handshake packet (Safari).
+				cc.loweredClose = nil
+				cc.closeOnly = packetTypeHandshake
+
+				c.enterClosing(now, err)
+
 				continue
 			}
 
@@ -332,18 +344,33 @@ func (c *Conn) noteFinishedSent() {
 // corkHolds reports whether a Cork holds the connection's packets: from
 // the start when sending 0-RTT, otherwise once the handshake is complete;
 // or a HoldFinished does, once the handshake is complete. A closing
-// connection is never held.
+// connection is never held, nor one about to close (loweredClose).
 func (c *Conn) corkHolds() bool {
-	if c.lifetime.localErr != nil {
+	cc := c.client
+	if c.lifetime.localErr != nil || cc.loweredClose != nil {
 		return false
 	}
 
-	cc := c.client
 	if cc.handshakeComplete && cc.finishedHolds.Load() > 0 {
 		return true
 	}
 
 	return c.cork.Load() > 0 && (cc.early || cc.handshakeComplete)
+}
+
+// sends reports whether a packet of type t may go in the next datagram: a
+// close limited to one type (closeOnly) goes in that type alone, and while
+// a lowered-limits close waits for the Finished (loweredClose) nothing goes
+// beyond the handshake's Initial and Handshake packets.
+func (cc *clientState) sends(t packetType) bool {
+	switch {
+	case cc.closeOnly != packetTypeInvalid:
+		return t == cc.closeOnly
+	case cc.loweredClose != nil:
+		return t == packetTypeInitial || t == packetTypeHandshake
+	}
+
+	return true
 }
 
 // initialToken is the token of the connection's Initial packets.

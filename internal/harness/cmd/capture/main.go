@@ -617,8 +617,10 @@ func captureBrowser(ctx context.Context, b *browser.Browser, opts options) error
 // idle or broken connection: 22 to 73 s a sample, on any machine, in Edge
 // 157's full capture of 2026-12-24.
 var waits = []string{
-	"h3-blackhole", "h3-broken", "h3-discovery", "h3-early", "h3-resume-table",
-	"h3-too-early", "h3-v2", "h3-vn", "slow-idle", "websocket",
+	"h3-blackhole", "h3-broken", "h3-discovery", "h3-early", "h3-lowered",
+	"h3-lowered-data", "h3-lowered-stream-data", "h3-lowered-streams",
+	"h3-resume-table", "h3-too-early", "h3-v2", "h3-vn", "slow-idle",
+	"websocket",
 }
 
 // atOnce is how many samples of sc are taken at once in b: every one of a

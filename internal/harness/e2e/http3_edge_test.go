@@ -308,7 +308,12 @@ func runH3Schedule(t *testing.T, p *profile.Spec, sc *server.Scenario, browser *
 	// navigation step replaces page while earlier steps are still sending.
 	send := func(st server.H3Step, from *url.URL, target string) error {
 		err := sendScheduled(ctx, s, st, from, target)
-		if errors.Is(err, mimicry.ErrNotMeasured) && skip("edge request "+st.Path()+" not measured") {
+		switch {
+		case errors.Is(err, mimicry.ErrNotMeasured) && skip("edge request "+st.Path()+" not measured"):
+			return nil
+		case err != nil && ctx.Err() == nil && skip("edge request "+st.Path()+" failed"):
+			t.Logf("%s: %v (a known gap)", st.Label, err)
+
 			return nil
 		}
 

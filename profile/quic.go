@@ -108,6 +108,12 @@ type QUIC struct {
 	// requests wait for the server's limit on bidirectional streams. Nil:
 	// not measured; the client sends none.
 	StreamsBlocked *QUICStreamsBlocked `json:"streamsBlocked,omitempty"`
+	// LoweredLimits is what the client does when a server that accepted
+	// its 0-RTT announces a limit below the one remembered with the
+	// ticket, which RFC 9000 (section 7.4.1) forbids. Nil: not measured;
+	// the client keeps the connection, and of initial_max_data and each
+	// initial_max_streams the larger.
+	LoweredLimits *QUICLoweredLimits `json:"loweredLimits,omitempty"`
 }
 
 // QUICStreamsBlocked is when a client sends STREAMS_BLOCKED (RFC 9000,
@@ -152,6 +158,67 @@ const (
 	// before that stream's STREAM frame, only while another request still
 	// waits, and not for a limit already sent (Firefox).
 	StreamsBlockedRaiseWaiting = "waiting"
+)
+
+// QUICLoweredLimits is what a client does when a server that accepted its
+// 0-RTT lowers a limit below the remembered one: initial_max_data, an
+// initial_max_stream_data or an initial_max_streams. With Close it closes
+// the connection with a transport CONNECTION_CLOSE (0x1c) of ErrorCode,
+// naming FrameType, and sends the requests it had sent in 0-RTT again
+// over TCP at once; its next requests take QUIC again, and the origin is
+// not marked broken. Without it the client keeps the connection: of
+// initial_max_data and each initial_max_streams the larger, the new
+// initial_max_stream_data for streams opened from then on (Firefox).
+type QUICLoweredLimits struct {
+	// Close is when the client closes: LoweredCloseFlight or
+	// LoweredCloseFinished; empty, never.
+	Close     string `json:"close,omitempty"`
+	ErrorCode uint64 `json:"errorCode,omitempty"`
+	FrameType uint64 `json:"frameType,omitempty"`
+	// Reasons are the limits the client checks, in its order, each with
+	// its reason phrase: the first one lowered names the close. In a
+	// phrase, "{new}" is the server's value, "{current}" the remembered
+	// one.
+	Reasons []QUICLoweredReason `json:"reasons,omitempty"`
+	// Reconnect dials a new QUIC connection, a full handshake, as soon as
+	// the client closed (Chrome); otherwise the next request dials one.
+	Reconnect bool `json:"reconnect,omitempty"`
+}
+
+// QUICLoweredReason is the reason phrase a client closes with when Limit
+// is lowered.
+type QUICLoweredReason struct {
+	// Limit is LimitStreamsBidi, LimitStreamsUni, LimitStreamData or
+	// LimitData.
+	Limit  string `json:"limit"`
+	Reason string `json:"reason"`
+}
+
+// Values of QUICLoweredLimits.Close.
+const (
+	// LoweredCloseFlight closes as the client reads the server's first
+	// flight, before its own Finished: the close in an Initial, a
+	// Handshake and a 1-RTT packet of one datagram (Chrome).
+	LoweredCloseFlight = "flight"
+	// LoweredCloseFinished closes once the client has sent its Finished
+	// and acknowledged the server's flight: the close in a Handshake
+	// packet alone (Safari).
+	LoweredCloseFinished = "finished"
+)
+
+// Values of QUICLoweredReason.Limit.
+const (
+	// LimitStreamsBidi is initial_max_streams_bidi.
+	LimitStreamsBidi = "streamsBidi"
+	// LimitStreamsUni is initial_max_streams_uni.
+	LimitStreamsUni = "streamsUni"
+	// LimitStreamData is initial_max_stream_data_bidi_local,
+	// _bidi_remote and _uni, measured lowered together only: any one
+	// lowered counts, "{new}" and "{current}" the first lowered of
+	// _bidi_remote, _uni and _bidi_local.
+	LimitStreamData = "streamData"
+	// LimitData is initial_max_data.
+	LimitData = "data"
 )
 
 // QUICLoss is how a client recovers from loss where it differs from RFC

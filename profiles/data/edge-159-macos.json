@@ -10913,6 +10913,30 @@
     "streamsBlocked": {
       "atRequest": "every_request",
       "afterRaise": "always"
+    },
+    "loweredLimits": {
+      "close": "flight",
+      "errorCode": 10,
+      "frameType": 6,
+      "reasons": [
+        {
+          "limit": "streamsBidi",
+          "reason": "163:new bidirectional limit {new} decreases the current limit: {current}"
+        },
+        {
+          "limit": "streamsUni",
+          "reason": "163:new unidirectional limit {new} decreases the current limit: {current}"
+        },
+        {
+          "limit": "streamData",
+          "reason": "163:new stream max data {new} decreases current limit: {current}"
+        },
+        {
+          "limit": "data",
+          "reason": "163:new session max data {new} decreases current limit: {current}"
+        }
+      ],
+      "reconnect": true
     }
   },
   "http3": {

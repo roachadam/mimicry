@@ -397,6 +397,10 @@ var Scenarios = []*Scenario{
 	H3TooEarly,
 	H3ResumeTable,
 	H3StreamsBlocked,
+	H3Lowered,
+	H3LoweredStreams,
+	H3LoweredData,
+	H3LoweredStreamData,
 	H3Quit,
 	Bodiless,
 	HRR,
@@ -680,6 +684,9 @@ type response struct {
 	// delay holds the response back, so a client's concurrent requests
 	// stay in flight together.
 	delay time.Duration
+	// holdBody, over HTTP/3, leaves the request body unread that long
+	// after its HEADERS.
+	holdBody time.Duration
 	// websocket accepts a WebSocket handshake: HTTP/1.1 answers 101, an
 	// HTTP/2 extended CONNECT 200, and the socket runs as it says
 	// (status, contentType and body are unused).

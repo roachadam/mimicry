@@ -45,8 +45,9 @@ func (c *Conn) startClientTLS(now time.Time, initialConnID []byte) error {
 
 // handleClientTLSEvent handles the events of a client connection with a
 // profile that upstream's handleTLSEvents does not: 0-RTT keys, sessions,
-// rejected early data. It reports whether it handled e.
-func (c *Conn) handleClientTLSEvent(_ time.Time, e tls.QUICEvent) (bool, error) {
+// rejected early data, limits lowered after accepted 0-RTT. It reports
+// whether it handled e.
+func (c *Conn) handleClientTLSEvent(now time.Time, e tls.QUICEvent) (bool, error) {
 	cc := c.client
 	switch e.Kind {
 	case tls.QUICSetWriteSecret:
@@ -84,9 +85,17 @@ func (c *Conn) handleClientTLSEvent(_ time.Time, e tls.QUICEvent) (bool, error) 
 			cc.recalled, _ = recallApp(s.Extra)
 		}
 
+		cc.remembered = &p
+
 		return true, c.applyRememberedParams(p)
 
 	case tls.QUICStoreSession:
+		if errors.Is(c.finalError(), ErrLimitsLowered) {
+			// A connection closing on lowered limits keeps no ticket:
+			// Safari's next connection is a full handshake.
+			return true, nil
+		}
+
 		s := e.SessionState
 		if cc.version != quicVersion1 {
 			// The ticket belongs to v2 (RFC 9369, section 5): a
@@ -146,11 +155,20 @@ func (c *Conn) handleClientTLSEvent(_ time.Time, e tls.QUICEvent) (bool, error) 
 		return false, nil
 
 	case tls.QUICHandshakeDone:
-		cc.handshakeComplete = true
 		if cc.earlyOK.Load() {
 			// 1-RTT keys replace 0-RTT ones (RFC 9001, section 4.9.3).
 			cc.keys0RTT = fixedKeys{}
 		}
+
+		if reason, ok := cc.loweredLimits(); ok {
+			// Never complete: the handshake fails, closing as the
+			// profile does.
+			c.closeLowered(now, reason)
+
+			return true, nil
+		}
+
+		cc.handshakeComplete = true
 
 		return false, nil
 

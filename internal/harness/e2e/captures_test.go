@@ -33,6 +33,7 @@ import (
 	"github.com/roachadam/mimicry/internal/harness/internal/server"
 	"github.com/roachadam/mimicry/internal/harness/internal/testprofiles"
 	"github.com/roachadam/mimicry/profile"
+	"github.com/roachadam/mimicry/profiles"
 )
 
 const captureDir = "../testdata/captures/"
@@ -463,7 +464,7 @@ func missingWhy(file string) (string, bool) {
 // needing one is skipped. Any other missing capture fails. Keyed by the file
 // of the profile that holds the scenario's captures, so a profile that
 // inherits the scenario (capturesFrom) inherits the entry too.
-var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMissing(map[string]string{
+var missingCaptures = withLoweredMissing(withHPACKLimitsMissing(withClientCertMissing(withTwinsMissing(map[string]string{
 	"safari-26-macos.proxy-auth.proxytrace.json":    "Safari 26 proxy credentials were never captured",
 	"safari-26-macos.proxy-plain-auth.h1trace.json": "Safari 26 proxy credentials were never captured",
 	// Safari answers a proxy's 407 only with credentials macOS holds: a
@@ -577,7 +578,28 @@ var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMiss
 	// TestInheritedProfile's synthetic profile inherits only the scenarios
 	// chrome-155-macos has captures of.
 	testprofiles.InheritingName: "chrome-155-macos, whose captures it inherits, has none",
-})))
+}))))
+
+// loweredCaptured are the profiles with h3-lowered captures (2027-01-01):
+// the newest of each browser on macOS.
+var loweredCaptured = []string{"chrome-159-macos", "edge-159-macos", "brave-159-macos", "firefox-162-macos", "safari-27-macos"}
+
+// withLoweredMissing adds to missing an entry for each h3-lowered page
+// (loweredScenarios) of every other profile: their quic.loweredLimits is
+// not measured, and they keep the larger limits as before.
+func withLoweredMissing(missing map[string]string) map[string]string {
+	for _, name := range append(profiles.Names(), testprofiles.InheritingName) {
+		if slices.Contains(loweredCaptured, name) {
+			continue
+		}
+
+		for _, sc := range loweredScenarios {
+			missing[name+"."+sc.Name+".pagetrace.json.gz"] = "the h3-lowered pages were captured for the newest of each browser on macOS only (issue #244); quic.loweredLimits is not measured"
+		}
+	}
+
+	return missing
+}
 
 // withTwinsMissing adds to missing an entry for each cookie twin
 // (server.CookieTwins) of each profile in profiles, with why.

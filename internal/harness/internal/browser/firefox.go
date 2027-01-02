@@ -194,7 +194,8 @@ func firefoxPAC(proxy string) string {
 // it on, as Firefox does (decision 0072).
 func (t Target) withoutHappyEyeballs() bool {
 	switch t.Scenario {
-	case "h3-early", "h3-too-early", "h3-resume-table", "h3-broken", "h3-streams-blocked", "h3-v2", "h3-vn":
+	case "h3-early", "h3-too-early", "h3-resume-table", "h3-broken", "h3-streams-blocked", "h3-v2", "h3-vn",
+		"h3-lowered", "h3-lowered-data", "h3-lowered-stream-data", "h3-lowered-streams":
 		return t.H3LocalRoots
 	default:
 		return false

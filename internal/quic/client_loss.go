@@ -380,7 +380,7 @@ func (c *Conn) Abandon() {
 			})
 
 		case cc.loss.abandon0RTT && cc.earlyOK.Load() && !c.keysAppData.canWrite():
-			cc.closeOnly0RTT = true
+			cc.closeOnly = packetType0RTT
 
 			c.setFinalError(errConnClosed)
 			c.enterClosing(now, &ConnectionCloseError{
@@ -398,7 +398,8 @@ const h3NoError = 0x100
 
 // WaitHandshake waits for the handshake to complete: nil once it has, the
 // connection's error if it ended first (ErrHandshakeTimeout when the
-// profile gave up), or ctx's.
+// profile gave up, ErrLimitsLowered when it closed on lowered limits), or
+// ctx's.
 func (c *Conn) WaitHandshake(ctx context.Context) error {
 	return c.waitReady(ctx)
 }

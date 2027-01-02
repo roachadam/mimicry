@@ -378,10 +378,18 @@ type clientState struct {
 	probedThrough packetNumber
 	firstFlight   []plannedPacket
 	// closeSize is what the datagram of the client's own close is padded
-	// to (zero: the profile's datagram size); closeOnly0RTT: its close
-	// goes in a 0-RTT packet alone (Abandon).
-	closeSize     int
-	closeOnly0RTT bool
+	// to (zero: the profile's datagram size); closeOnly, when set, is the
+	// one packet type its close goes in (Abandon: 0-RTT; a lowered-limits
+	// close after the Finished: Handshake).
+	closeSize int
+	closeOnly packetType
+	// remembered is the server's transport parameters the ticket carried,
+	// applied to 0-RTT; nil without 0-RTT. loweredClose is the close a
+	// profile sends once its Finished and ACKs are out, the server having
+	// lowered one of them (LoweredCloseFinished): until then nothing goes
+	// in 0-RTT or 1-RTT packets.
+	remembered   *transportParameters
+	loweredClose error
 	// downgradeErr is the error code of a failed version_information
 	// check (QUICVersionNegotiation.DowngradeError, or RFC 9368's).
 	downgradeErr transportError

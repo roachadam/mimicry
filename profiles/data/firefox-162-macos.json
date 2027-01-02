@@ -10302,7 +10302,8 @@
     "streamsBlocked": {
       "atRequest": "first_request",
       "afterRaise": "waiting"
-    }
+    },
+    "loweredLimits": {}
   },
   "http3": {
     "settings": [

@@ -12287,6 +12287,29 @@
     },
     "streamsBlocked": {
       "atRequest": "first_request"
+    },
+    "loweredLimits": {
+      "close": "finished",
+      "errorCode": 10,
+      "frameType": 6,
+      "reasons": [
+        {
+          "limit": "streamsBidi",
+          "reason": "TP value has decreased after 0-RTT"
+        },
+        {
+          "limit": "streamsUni",
+          "reason": "TP value has decreased after 0-RTT"
+        },
+        {
+          "limit": "streamData",
+          "reason": "TP value has decreased after 0-RTT"
+        },
+        {
+          "limit": "data",
+          "reason": "TP value has decreased after 0-RTT"
+        }
+      ]
     }
   },
   "http3": {

@@ -723,6 +723,37 @@ Known differences from the browsers, and behaviour no capture measured, with no 
     stopped sending the latter, Safari 27.2 on iOS sends it (= 9, last).
   - **Detection**: None.
   - **To close**: Source research.
+- **Lowered limits after 0-RTT where not measured**
+  - **Browsers**: All on Windows, Linux and iOS; older versions on macOS.
+  - **What differs**: `quic.loweredLimits` comes from the `h3-lowered` pages, captured for Chrome,
+    Edge and Brave 159, Firefox 162 and Safari 27 on macOS only (2027-01-01). Other profiles keep the
+    connection and the larger limits, where Chrome's and Safari's stacks close it
+    ([decision 0078](../../docs/decisions/0078-lowered-limits-after-0rtt.md)). Only a server that
+    breaks RFC 9000, 7.4.1 sees it.
+  - **Detection**: Low.
+  - **To close**: The `h3-lowered` pages on each machine.
+- **One stream window lowered alone**
+  - **Browsers**: Chrome, Edge, Brave, Safari.
+  - **What differs**: quic-go announces one value for the three `initial_max_stream_data`, so the
+    pages lower them together only. mimicry closes when any one is lowered, naming the first lowered
+    of `_bidi_remote`, `_uni` and `_bidi_local`; the browsers' rule for one alone is not measured.
+  - **Detection**: Low.
+  - **To close**: A server that announces the three apart.
+- **A request held for the handshake on a closed lowered connection**
+  - **Browsers**: Chrome, Edge, Brave, Safari.
+  - **What differs**: The captured requests are GET fetches sent in 0-RTT, each sent again over
+    TCP. A request the profile holds for the handshake (a POST, `http3.earlyData`) goes over TCP
+    too in mimicry; where the browsers send it is not measured.
+  - **Detection**: Low.
+  - **To close**: A POST on an `h3-lowered` resumed connection.
+- **After a server's error close**
+  - **Browsers**: Firefox.
+  - **What differs**: When quic-go closed a connection whose limits Firefox overran
+    (FLOW_CONTROL_ERROR, STREAM_LIMIT_ERROR), Firefox sent its open requests again over TCP, a POST
+    included, and every later request to the origin went over TCP. mimicry returns the error of a
+    request it cannot replay and later dials QUIC again.
+  - **Detection**: Low ([`h3EdgeGaps`](../../internal/harness/e2e/http3_edge_gaps_test.go)).
+  - **To close**: A rule for a server's error close, from a capture of one.
 
 ## Request headers and kinds
 

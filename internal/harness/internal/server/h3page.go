@@ -128,6 +128,12 @@ func H3ResumeTableCaptures(dir string, p *profile.Spec) ([]capture.File, error) 
 	return existingCaptures(dir, p, H3ResumeTable)
 }
 
+// H3LoweredCaptures is H3ProfileCaptures for the h3-lowered scenarios,
+// which h3gen reads for quic.loweredLimits alone.
+func H3LoweredCaptures(dir string, p *profile.Spec) ([]capture.File, error) {
+	return existingCaptures(dir, p, H3Lowered, H3LoweredStreams, H3LoweredData, H3LoweredStreamData)
+}
+
 // existingCaptures returns p's existing captures of scenarios in dir,
 // sorted by scenario, the -h3-local-roots one first.
 func existingCaptures(dir string, p *profile.Spec, scenarios ...*Scenario) ([]capture.File, error) {
@@ -192,6 +198,9 @@ type H3Step struct {
 	Blackhole bool `json:"-"`
 	// Download, when set, answers with that many incompressible bytes.
 	Download int `json:"-"`
+	// HoldBody, over HTTP/3, leaves the request's body unread that long
+	// after its HEADERS, so no flow control credit returns meanwhile.
+	HoldBody time.Duration `json:"-"`
 	// Redirect, when set, answers 302 to the step with that label, which
 	// no page makes (an empty Page): a navigation's next document is that
 	// step's.
@@ -367,7 +376,7 @@ func (p h3Page) respond(host, port, path string) response {
 			}
 		}
 
-		r.delay = s.Delay
+		r.delay, r.holdBody = s.Delay, s.HoldBody
 		r.closeAfter, r.tcpOnly, r.blackhole = s.CloseAfter || s.GoAwayTCP, s.GoAwayTCP, s.Blackhole
 		r.silence = s.Silence
 

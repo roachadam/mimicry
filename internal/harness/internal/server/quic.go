@@ -264,6 +264,12 @@ func (s *Server) serveQUIC(ctx context.Context, sc *Scenario, log *pageLog, issu
 			return state, err
 		}
 
+		if sc.h3.lowered != nil {
+			if err := lowerTicket(state.Extra); err != nil {
+				return nil, err
+			}
+		}
+
 		if b, err := state.Bytes(); err == nil {
 			if err := q.keyLog.AddTicket(identity, b); err != nil && s.Logf != nil {
 				s.Logf("QUIC session ticket: %v", err)
@@ -312,6 +318,10 @@ func (s *Server) serveQUIC(ctx context.Context, sc *Scenario, log *pageLog, issu
 		// each packet.
 		tr.ConnContext = earlyContext
 		qcfg.Tracer = earlyTracer
+	}
+
+	if sc.h3.lowered != nil {
+		lowerLimits(qcfg, q, sc.h3.lowered)
 	}
 
 	ln, err := tr.ListenEarly(cfg, qcfg)

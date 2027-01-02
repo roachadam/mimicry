@@ -765,6 +765,26 @@ each pass's range).
     decimal, as before, and is not kept. Tests: `udp_batch_linux_test.go`
     (`TestSockaddrZoneCached`, `TestSockaddrZoneRefreshed`).
 
+36. **Limits lowered after accepted 0-RTT** (`profile.QUIC.LoweredLimits`;
+    `client_params.go`'s `loweredLimits`, `closeLowered`,
+    `ErrLimitsLowered`; `client_tls.go` keeps the ticket's parameters and
+    checks at `QUICHandshakeDone`; `client_send.go`'s `sends`). A server
+    that accepted 0-RTT and announces a limit below the remembered one
+    (RFC 9000, section 7.4.1) is closed on as the profile says: before the
+    Finished, in every packet type with keys but 0-RTT (Chrome), or once
+    the Finished and ACKs are out, in a Handshake packet alone (Safari).
+    The handshake never completes: the connection fails at once
+    (`ErrLimitsLowered`), Safari's streams cleaned before its close goes,
+    and no ticket the server sends then is stored. `conn_close.go`'s
+    `enterClosing` sends a pending Safari close in place of any other
+    close that comes first. `errors.go`'s `localTransportError`
+    gains `frameType`, which `conn_send.go`'s `appendConnectionCloseFrame`
+    sends (upstream: always 0). `closeOnly0RTT` became `closeOnly`, a
+    packet type. Test: `client_lowered_test.go`, on the synthetic peer,
+    which gains a ticket's resumption (`conn_test.go`: an option for the
+    peer's `tls.QUICConfig`, 0-RTT packets read with the client's keys,
+    `peerDeclinesEarly`; `endpoint_test.go`: `configPeerTLS`).
+
 ## Sockets
 
 `udp_packetconn.go` is upstream's but for `Read`'s signature (change 26:
@@ -802,10 +822,12 @@ needs the close to fall between a PTO and its probe;
 `stream_close_cause_test.go` (change 20): a handshake that stops short of
 confirmed; `client_path_test.go` (change 21): no capture server can
 send `disable_active_migration` (quic-go has no setting for it), so
-`TestQUICInterop` cannot reach it; and `loop_cpu_test.go` (changes 24 to
+`TestQUICInterop` cannot reach it; `loop_cpu_test.go` (changes 24 to
 26): each shortcut against the slow way it replaced, on the paths no
 capture steers (retransmission and acks inside the send buffer, loss and
-key updates under the path watch, a read's datagrams arriving at once).
+key updates under the path watch, a read's datagrams arriving at once);
+and `client_lowered_test.go` (change 36): an error path, the connection's
+error and every limit's reason, beside the captures' rows.
 
 ## Lint
 

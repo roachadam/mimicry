@@ -147,3 +147,4 @@ Each record explains why mimicry works the way it does, and what would reopen th
 | [0050](decisions/0050-quic-resumption-and-dial-delays.md) | QUIC resumption by `quic.zeroRtt` alone; dial delays per kind; close on GOAWAY | Amended by 0058 |
 | [0060](decisions/0060-qpack-remembered-settings.md) | QPACK on a resumed connection uses the SETTINGS remembered with its ticket; `http3.qpack.resumed` | Amended (a late fetch; older versions measured) |
 | [0073](decisions/0073-cubic-and-send-pacing.md) | Uploads over HTTP/3 back off by CUBIC and are paced as Chromium paces; the stream buffer follows the window | Accepted |
+| [0078](decisions/0078-lowered-limits-after-0rtt.md) | A server that lowers its limits after accepting 0-RTT: each browser's close (`quic.loweredLimits`, `h3-lowered` captures), the request again over TCP; not measured keeps the larger limits | Accepted |

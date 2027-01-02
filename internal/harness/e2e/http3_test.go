@@ -221,6 +221,10 @@ func h3StepsOf(sc *server.Scenario) ([]server.H3Step, bool) {
 		return server.H3QuitSteps(), true
 	}
 
+	if len(server.LoweredCases(sc)) > 0 {
+		return server.H3LoweredSteps(sc), true
+	}
+
 	return nil, false
 }
 

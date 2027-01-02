@@ -725,3 +725,38 @@ Mutations, 2026-10-31 (each fails `TestHTTP3EdgeMatchesBrowser`):
   - In the replay mimicry's raises go by two (see "Not covered": the spacing of requests made together). So it sends 7 and 13 by the same rule.
 - **Safari 27:** W, none. Two requests still waited after each raise (6 of 6 bursts).
 - **Chrome 155, Chrome 156 (Windows), Safari 26:** not measured.
+
+### Lowered limits after 0-RTT
+
+- **Claim:** `quic.loweredLimits` ([decision 0078](../../docs/decisions/0078-lowered-limits-after-0rtt.md)).
+- **Captures:** `h3-lowered`, `h3-lowered-streams`, `h3-lowered-data`, `h3-lowered-stream-data`, three samples each (2027-01-01, macOS, the newest of each browser).
+  - The server accepts 0-RTT on a resumed connection and announces limits below its ticket's connection's: a quarter of the windows, a tenth of the stream counts.
+  - `h3-lowered` lowers each limit alone, then all four, then the last three and the last two, one case per resumed connection.
+  - The probe pages lower one limit, then overrun it: 12 fetches at once, or a 400 KiB POST the server leaves unread.
+  - `server.H3LoweredCaptures`; [capture docs](../../docs/capturing/http3-scenarios.md).
+- **Generator:** `h3gen` (`edge_lowered.go`), from every lowered connection (30 per browser).
+  - The close mode, error code, frame type and reason, each the same on every sample.
+  - Reason templates from the single-limit cases; their order from the multi-limit ones.
+  - `reconnect` from when the next QUIC connection starts.
+  - It checks that each closed connection's request reached the server over TCP. Where the browser keeps the connection, it checks that the probes show the larger limits kept.
+- **Missing capture:** all four or none. Without them `loweredLimits` is nil: not measured, the limits kept as before.
+- **Tests:** `TestRegenerateReproducesProfiles` (h3gen). On mimicry's side, `TestLoweredLimitsMatchBrowser`, and the close itself in `internal/quic`.
+
+#### `quic.loweredLimits`
+
+- **Chrome 159, Edge 159, Brave 159 (macOS):** W, `flight`, 0xa (PROTOCOL_VIOLATION), frame 0x6 (CRYPTO), `reconnect` (30 of 30 connections each).
+  - The close leaves 0.1–2.4 ms after the server's Handshake flight, before the client's Finished.
+  - It is one 1250-byte datagram: an Initial carrying the padding, then a Handshake and a 1-RTT packet, each with the close.
+  - Reasons: `163:new bidirectional limit 10 decreases the current limit: 100`, `163:new unidirectional limit ...`, `163:new stream max data 131072 decreases current limit: 524288`, `163:new session max data 196608 ...`.
+  - Order: bidirectional, unidirectional, stream data, data. All four lowered named the bidirectional count, the last three the unidirectional, the last two the stream windows.
+  - The request sent in 0-RTT reached the open HTTP/2 connection within 2 ms of the close. A fresh QUIC connection started within 2 ms and carried the next request.
+- **Safari 27 (macOS):** W, `finished`, 0xa, frame 0x6, no reconnect (30 of 30).
+  - It sends its Finished and acknowledgements first, then a lone Handshake packet with the close, 0.1–0.8 ms later.
+  - One reason for every limit: `TP value has decreased after 0-RTT`.
+  - The request went again over TCP within 9 ms (a new connection the first time: its first one had had a GOAWAY).
+  - The next request, 0.5–2.2 s later, dialled a fresh QUIC connection.
+- **Firefox 162 (macOS):** W, `{}`: it keeps the connection (30 of 30).
+  - It kept the remembered stream count and `initial_max_data`: 12 bidirectional streams against a limit of 10, 250–370 KiB against 192 KiB. quic-go closed both (3 of 3 samples each).
+  - A stream opened after the server's parameters stopped at the lowered window: STREAM_DATA_BLOCKED at 131072 (3 of 3).
+  - That is mimicry's behaviour without the field.
+- **Every other profile:** not measured (see "Not covered").

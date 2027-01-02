@@ -6,13 +6,24 @@ package quic
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/roachadam/mimicry/internal/quic/quicwire"
 	"github.com/roachadam/mimicry/profile"
 )
+
+// ErrLimitsLowered is the error of a client connection whose server
+// accepted its 0-RTT, then announced a limit below the one remembered with
+// the ticket (RFC 9000, section 7.4.1 forbids it), where the profile closes
+// then (QUICLoweredLimits.Close): Conn.Err and Conn.WaitHandshake return
+// it, and the handshake never completes. The browser sends the requests it
+// had sent in 0-RTT again over TCP.
+var ErrLimitsLowered = errors.New("quic: the server lowered a limit after accepting 0-RTT")
 
 // tpEntry is one encoded transport parameter.
 type tpEntry struct {
@@ -189,4 +200,91 @@ func (c *Conn) applyRememberedParams(p transportParameters) error {
 	c.streams.peerInitialMaxStreamDataBidiLocal = p.initialMaxStreamDataBidiLocal
 
 	return c.connIDState.setPeerActiveConnIDLimit(c, defaultParamActiveConnIDLimit)
+}
+
+// loweredLimits reports whether the client closes because the server
+// accepted its 0-RTT and lowered a limit below the remembered one, with the
+// reason of the first such limit in the profile's order ("{new}" and
+// "{current}" replaced). Only at the handshake's end, when a rejection of
+// 0-RTT would have come already, and only for a profile that closes then.
+func (cc *clientState) loweredLimits() (string, bool) {
+	ll := cc.p.LoweredLimits
+	if ll == nil || ll.Close == "" || cc.remembered == nil || !cc.earlyOK.Load() {
+		return "", false
+	}
+
+	server, err := unmarshalTransportParams(cc.peerParams)
+	if err != nil {
+		// receiveTransportParameters parsed them already.
+		return "", false
+	}
+
+	was := cc.remembered
+
+	for _, r := range ll.Reasons {
+		// The server's value, then the remembered one, in the order
+		// whose first lowered names the close.
+		var pairs [3][2]int64
+
+		n := 1
+
+		switch r.Limit {
+		case profile.LimitStreamsBidi:
+			pairs[0] = [2]int64{server.initialMaxStreamsBidi, was.initialMaxStreamsBidi}
+		case profile.LimitStreamsUni:
+			pairs[0] = [2]int64{server.initialMaxStreamsUni, was.initialMaxStreamsUni}
+		case profile.LimitStreamData:
+			pairs, n = [3][2]int64{
+				{server.initialMaxStreamDataBidiRemote, was.initialMaxStreamDataBidiRemote},
+				{server.initialMaxStreamDataUni, was.initialMaxStreamDataUni},
+				{server.initialMaxStreamDataBidiLocal, was.initialMaxStreamDataBidiLocal},
+			}, 3
+		case profile.LimitData:
+			pairs[0] = [2]int64{server.initialMaxData, was.initialMaxData}
+		}
+
+		for _, p := range pairs[:n] {
+			if p[0] < p[1] {
+				return strings.NewReplacer(
+					"{new}", strconv.FormatInt(p[0], 10),
+					"{current}", strconv.FormatInt(p[1], 10),
+				).Replace(r.Reason), true
+			}
+		}
+	}
+
+	return "", false
+}
+
+// closeLowered closes the connection as its profile does on lowered limits
+// (loweredLimits), with a transport CONNECTION_CLOSE naming reason:
+// LoweredCloseFlight at once, in every packet type it has keys for but
+// 0-RTT, before its Finished (Chrome: Initial, Handshake and 1-RTT);
+// LoweredCloseFinished once its Finished and ACKs are out, in a Handshake
+// packet (Safari; maybeSendClient).
+func (c *Conn) closeLowered(now time.Time, reason string) {
+	cc := c.client
+	ll := cc.p.LoweredLimits
+	err := localTransportError{
+		code:        transportError(ll.ErrorCode),
+		reason:      reason,
+		fromProfile: true,
+		frameType:   ll.FrameType,
+	}
+
+	// The connection fails now: no response read from here on completes
+	// a request (Safari sends again over TCP a request quic-go already
+	// answered in 1-RTT).
+	c.setFinalError(ErrLimitsLowered)
+
+	if ll.Close == profile.LoweredCloseFinished {
+		// The close waits until the Finished and ACKs are out
+		// (maybeSendClient); until then no stream takes data.
+		cc.loweredClose = err
+		c.streamsCleanup()
+
+		return
+	}
+
+	c.enterClosing(now, err)
 }

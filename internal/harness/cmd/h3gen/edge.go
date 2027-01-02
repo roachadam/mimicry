@@ -184,6 +184,11 @@ func loadEdge(dir string, set *captureSet) (*edgeSet, error) {
 		return nil, err
 	}
 
+	return loadEdgeFiles(files, set)
+}
+
+// loadEdgeFiles reads files, captures of set's profile, as edge pages.
+func loadEdgeFiles(files []capture.File, set *captureSet) (*edgeSet, error) {
 	out := &edgeSet{
 		set: set,
 	}

@@ -239,6 +239,7 @@ type testEndpoint struct {
 	acceptQueue           []*testConn
 	configTransportParams []func(*transportParameters)
 	configTestConn        []func(*testConn)
+	configPeerTLS         []func(*tls.QUICConfig) // mimicry: the synthetic peer's TLS
 	peerTLSConn           *tls.QUICConn
 	lastInitialDstConnID  []byte // for parsing Retry packets
 

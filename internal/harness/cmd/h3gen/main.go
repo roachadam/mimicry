@@ -3,8 +3,9 @@
 //
 //	go run ./cmd/h3gen -captures testdata/captures -profile ../../profiles/data/chrome-155-macos.json
 //
-// It reads the profile's h3 and edge captures (server.H3ProfileCaptures,
-// server.H3EdgeCaptures) and refuses to write when any connection
+// It reads the profile's h3, edge and h3-lowered captures
+// (server.H3ProfileCaptures, server.H3EdgeCaptures,
+// server.H3LoweredCaptures) and refuses to write when any connection
 // disagrees, unless the difference is pinned in sampleGaps. http3.headers
 // is left to kindsgen. Run hellogen first.
 package main
@@ -109,6 +110,10 @@ func regenerate(data []byte, dir string) ([]byte, error) {
 
 		if p.HTTP3.Shutdown, err = deriveShutdown(dir, p); err != nil {
 			errs = append(errs, fmt.Errorf("http3.shutdown: %w", err))
+		}
+
+		if p.QUIC.LoweredLimits, err = deriveLowered(dir, set); err != nil {
+			errs = append(errs, fmt.Errorf("quic.loweredLimits: %w", err))
 		}
 
 		if err := set.unusedGaps(); err != nil {

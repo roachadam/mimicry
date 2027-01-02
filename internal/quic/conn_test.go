@@ -149,6 +149,11 @@ type testConn struct {
 	// mimicry: version is the QUIC version of the peer's long headers and
 	// of the Handshake and 1-RTT keys; zero is version 1.
 	version uint32
+	// mimicry: keys0RTT reads the client's 0-RTT packets (its keys);
+	// peerDeclinesEarly makes the peer decline 0-RTT on a ticket it
+	// resumes (its QUICResumeSession event).
+	keys0RTT          fixedKeys
+	peerDeclinesEarly bool
 
 	// testConn uses a test hook to snoop on the conn's TLS events.
 	// CRYPTO data produced by the conn's QUICConn is placed in
@@ -219,12 +224,15 @@ func newTestConn(t *testing.T, side connSide, opts ...any) *testConn {
 	}
 	var configTransportParams []func(*transportParameters)
 	var configTestConn []func(*testConn)
+	var configPeerTLS []func(*tls.QUICConfig) // mimicry: the synthetic peer's TLS
 	for _, o := range opts {
 		switch o := o.(type) {
 		case func(*Config):
 			o(config)
 		case func(*tls.Config):
 			o(config.TLSConfig)
+		case func(*tls.QUICConfig):
+			configPeerTLS = append(configPeerTLS, o)
 		case func(cids *newServerConnIDs):
 			o(&cids)
 		case func(p *transportParameters):
@@ -246,6 +254,7 @@ func newTestConn(t *testing.T, side connSide, opts ...any) *testConn {
 	endpoint.localAddr = path.local
 	endpoint.configTransportParams = configTransportParams
 	endpoint.configTestConn = configTestConn
+	endpoint.configPeerTLS = configPeerTLS
 	conn, err := endpoint.e.newConn(
 		time.Now(),
 		config,
@@ -306,6 +315,9 @@ func newTestConnForConn(t *testing.T, endpoint *testEndpoint, conn *Conn, cids n
 	if conn.client != nil {
 		// mimicry: a browser profile's client offers h3 only.
 		peerQUICConfig.TLSConfig.NextProtos = []string{"h3"}
+	}
+	for _, f := range endpoint.configPeerTLS {
+		f(peerQUICConfig)
 	}
 
 	if conn.side == clientSide {
@@ -833,7 +845,7 @@ func parseTestDatagram(t *testing.T, te *testEndpoint, tc *testConn, buf []byte)
 					token:     retry.token,
 				}},
 			}
-		case packetTypeInitial, packetTypeHandshake:
+		case packetTypeInitial, packetType0RTT, packetTypeHandshake: // mimicry: 0-RTT
 			var k fixedKeys
 			var pnumMax packetNumber
 			if tc == nil {
@@ -848,6 +860,9 @@ func parseTestDatagram(t *testing.T, te *testEndpoint, tc *testConn, buf []byte)
 				case packetTypeInitial:
 					k = tc.keysInitial.r
 					pnumMax = tc.pnumMax[initialSpace]
+				case packetType0RTT:
+					k = tc.keys0RTT
+					pnumMax = tc.pnumMax[appDataSpace]
 				case packetTypeHandshake:
 					k = tc.keysHandshake.r
 					pnumMax = tc.pnumMax[handshakeSpace]
@@ -864,6 +879,8 @@ func parseTestDatagram(t *testing.T, te *testEndpoint, tc *testConn, buf []byte)
 				switch ptype {
 				case packetTypeInitial:
 					tc.pnumMax[initialSpace] = max(pnumMax, p.num)
+				case packetType0RTT:
+					tc.pnumMax[appDataSpace] = max(pnumMax, p.num)
 				case packetTypeHandshake:
 					tc.pnumMax[handshakeSpace] = max(pnumMax, p.num)
 				}
@@ -1012,6 +1029,10 @@ func (tc *testConnHooks) handleTLSEvent(e tls.QUICEvent) {
 			space = handshakeSpace
 		case tls.QUICEncryptionLevelApplication: // mimicry: modernize
 			space = appDataSpace
+		case tls.QUICEncryptionLevelEarly:
+			// mimicry: 0-RTT keys, the client's and the peer's alike
+			// (keys0RTT).
+			return
 		default:
 			tc.t.Errorf("unexpected encryption level %v", e.Level)
 			return
@@ -1049,6 +1070,8 @@ func (tc *testConnHooks) handleTLSEvent(e tls.QUICEvent) {
 			tc.keysHandshake.r.initVersion(v, e.Suite, e.Data)
 		case tls.QUICEncryptionLevelApplication:
 			setAppDataKey(e.Suite, e.Data, &tc.rkeyAppData)
+		case tls.QUICEncryptionLevelEarly:
+			tc.keys0RTT.init(e.Suite, e.Data) // mimicry: 0-RTT
 		}
 	case tls.QUICWriteData:
 		tc.cryptoDataOut[e.Level] = append(tc.cryptoDataOut[e.Level], e.Data...)
@@ -1083,6 +1106,11 @@ func (tc *testConnHooks) handleTLSEvent(e tls.QUICEvent) {
 				tc.t.Logf("sent unparsable transport parameters %x %v", e.Data, err)
 			} else {
 				tc.sentTransportParameters = &p
+			}
+		case tls.QUICResumeSession:
+			// mimicry: the peer's answer to a ticket allowing 0-RTT.
+			if tc.peerDeclinesEarly {
+				e.SessionState.EarlyData = false
 			}
 		}
 	}

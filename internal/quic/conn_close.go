@@ -316,6 +316,12 @@ func (c *Conn) abortImmediately(now time.Time, err error) {
 // enterClosing starts an immediate close.
 // We will send a CONNECTION_CLOSE to the peer and wait for their response.
 func (c *Conn) enterClosing(now time.Time, err error) {
+	if cc := c.client; cc != nil && cc.loweredClose != nil {
+		// mimicry: a lowered-limits close waiting for the Finished
+		// (closeLowered) is the close sent, whatever closes first.
+		err, cc.loweredClose, cc.closeOnly = cc.loweredClose, nil, packetTypeHandshake
+	}
+
 	switch c.lifetime.state {
 	case connStateAlive:
 		c.lifetime.localErr = err

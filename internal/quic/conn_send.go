@@ -469,7 +469,9 @@ func (c *Conn) appendConnectionCloseFrame(now time.Time, space numberSpace, err 
 			reason = ""
 		}
 
-		c.w.appendConnectionCloseTransportFrame(e.code, 0, reason)
+		// mimicry: the frame type a profile's close names (lowered
+		// limits); upstream's is 0.
+		c.w.appendConnectionCloseTransportFrame(e.code, e.frameType, reason)
 	case *ConnectionCloseError:
 		if space != appDataSpace {
 			// "CONNECTION_CLOSE frames signaling application errors (type 0x1d)

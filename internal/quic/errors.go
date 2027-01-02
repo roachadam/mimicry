@@ -89,6 +89,9 @@ type localTransportError struct {
 	// fromProfile: reason is the browser's, so a mimicry client sends it.
 	// Any other is this package's wording, kept to Error.
 	fromProfile bool
+	// frameType is the Frame Type field of the CONNECTION_CLOSE
+	// (mimicry: a profile's lowered-limits close names one).
+	frameType uint64
 }
 
 func (e localTransportError) Error() string {

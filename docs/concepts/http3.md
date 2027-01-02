@@ -117,6 +117,25 @@ so resending them early would show the server duplicates. While a request
 waits on a quiet connection, mimicry sends PINGs as the browser does. An
 idle connection with no request waiting still closes silently.
 
+## If a server lowers its limits after 0-RTT
+
+A server must not announce, on a connection resumed with 0-RTT, limits
+below the ones the ticket remembers (RFC 9000, section 7.4.1). Some
+browsers close such a connection. mimicry does what the profile's
+`quic.loweredLimits` says ([decision 0078](../decisions/0078-lowered-limits-after-0rtt.md)):
+
+| Browser | What it does |
+| --- | --- |
+| Chrome, Edge, Brave | closes before its Finished, naming the first lowered limit; sends the request again over TCP, and dials a new QUIC connection at once |
+| Safari | closes right after its Finished, one reason for every limit; sends the request again over TCP; the next request dials QUIC |
+| Firefox | keeps the connection, and of `initial_max_data` and the stream counts the larger |
+
+- The request goes again over TCP, and so does one held for the handshake
+  (a POST).
+- The site is not kept on TCP: its next request takes QUIC again.
+- A profile without the capture (all but the newest of each browser on
+  macOS) keeps the connection, as Firefox does.
+
 ## Settings
 
 - `Config.DisableHTTP3` keeps every request on TCP.

@@ -31,13 +31,20 @@ import (
 
 // errTCPOnly is a request that goes again, on TCP only: its QUIC
 // connection died with it pending, where the profile sends such requests
-// on TCP (Fallback.PendingTCP), or its 0-RTT connection is overdue
-// (errEarlyOverdue).
+// on TCP (Fallback.PendingTCP), its 0-RTT connection is overdue
+// (errEarlyOverdue), or the client closed it on lowered limits
+// (errLimitsLowered).
 var errTCPOnly = fmt.Errorf("%w: it goes on TCP", errRetry)
 
 // errEarlyOverdue is a request whose resumed connection's server has said
 // nothing for as long as fast fallback lets it wait (Engine.earlyWait).
 var errEarlyOverdue = fmt.Errorf("%w: the server has not answered its 0-RTT connection", errTCPOnly)
+
+// errLimitsLowered is a request whose resumed connection its profile closed
+// because the server, having accepted 0-RTT, lowered a limit
+// (quic.ErrLimitsLowered): it goes again on TCP at once, as the browser
+// sends it.
+var errLimitsLowered = fmt.Errorf("%w: its server lowered a limit after accepting 0-RTT", errTCPOnly)
 
 // errTCP is quicFor's answer for a request that goes on TCP.
 var errTCP = errors.New("the request goes on TCP")
@@ -1021,6 +1028,10 @@ func (e *Engine) h3Result(r route, c *quicConn, req *http.Request, resp *http.Re
 	case errors.Is(err, h3.ErrConnUnusable):
 		e.quic.pool.RemoveShared(key, c)
 
+		if e.limitsLowered(c) {
+			return nil, true, fmt.Errorf("%w: %w: %w", errNotSent, errLimitsLowered, err)
+		}
+
 		return nil, true, fmt.Errorf("%w: %w", errNotSent, err)
 
 	case errors.Is(err, h3.ErrRejected):
@@ -1031,6 +1042,10 @@ func (e *Engine) h3Result(r route, c *quicConn, req *http.Request, resp *http.Re
 
 	case errors.Is(err, h3.ErrConnLost) && replayable(req):
 		e.quic.pool.RemoveShared(key, c)
+
+		if e.limitsLowered(c) {
+			return nil, true, fmt.Errorf("%w: %w", errLimitsLowered, err)
+		}
 
 		if e.diedPending(r, c, req) {
 			return nil, true, fmt.Errorf("%w: its QUIC connection died: %w", errTCPOnly, err)
@@ -1044,6 +1059,25 @@ func (e *Engine) h3Result(r route, c *quicConn, req *http.Request, resp *http.Re
 	}
 
 	return resp, true, err
+}
+
+// limitsLowered reports whether c ended with quic.ErrLimitsLowered, once
+// that outcome is recorded in the origin's state (watchHandshake), so a
+// reconnection has started before the request goes again.
+func (e *Engine) limitsLowered(c *quicConn) bool {
+	select {
+	case <-c.qc.Done():
+	default:
+		return false
+	}
+
+	if !c.resumed || !errors.Is(c.qc.Err(), quic.ErrLimitsLowered) {
+		return false
+	}
+
+	<-c.handshake
+
+	return true
 }
 
 // diedPending handles c's death with requests pending, once, and reports
@@ -1381,6 +1415,23 @@ func (e *Engine) watchHandshake(o *origin, r route, c *quicConn) {
 		// Resumed, then asked for a certificate: not a failure either
 		// (errClientAuthOverQUIC).
 		o.clientAuth = true
+
+	case errors.Is(err, quic.ErrLimitsLowered):
+		// The server lowered a limit after accepting 0-RTT, and the
+		// client closed (QUICLoweredLimits): the path works, so nothing
+		// counts. With Reconnect a fresh connection, a full handshake
+		// (the ticket is spent), is dialled at once for the next
+		// requests (Chrome); otherwise the next request dials one.
+		if e.profile.QUIC.LoweredLimits.Reconnect {
+			e.quic.pool.RemoveShared(h3Key(r), c)
+			e.dropTicket(r)
+
+			if port, ok := e.mayDial(o, r); ok {
+				e.startAttempt(o, r, dialSpec{
+					port: port,
+				})
+			}
+		}
 
 	default:
 		e.failed(o, true)

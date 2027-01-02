@@ -38,7 +38,7 @@ it, use [`Transport.Plan`](how-a-request-is-built.md#5-seeing-it-before-it-is-se
 | [QUIC failure](#when-quic-fails) | TCP connections racing QUIC | `Config.BrowserQUICFallback` |
 | [QUIC dial delay](#a-new-quic-connection-starts-at-once) | none: a dial a few ms sooner than Safari's and Firefox's | `Config.BrowserDialDelay` |
 | [Keep-alive and housekeeping](#keep-alive-and-housekeeping-frames) | PING, WINDOW_UPDATE, ACK frames | none |
-| [TLS resumption and 0-RTT](#tls-resumption-and-0-rtt) | a `425 Too Early` request sent again | `Config.DisableHTTP3` stops 0-RTT |
+| [TLS resumption and 0-RTT](#tls-resumption-and-0-rtt) | a `425 Too Early` request sent again; after a server lowered its limits, the request again over TCP, and (Chrome) a new QUIC connection | `Config.DisableHTTP3` stops 0-RTT |
 | [Encrypted Client Hello](#encrypted-client-hello) | a DNS HTTPS query per new host (desktop Chrome, Edge and Brave from 157, Firefox from 159, 158 on Linux) | a profile without `tls.realEch` |
 | [WebSockets](#websockets) | only when you call `DialWebSocket` | don't call it |
 | [Proxies](#proxies) | CONNECT or SOCKS5 handshakes | `Config.Proxy` |
@@ -341,7 +341,10 @@ connections to the same host. Safari never resumes over TCP. No TCP
 connection sends early (0-RTT) data. Over QUIC every profile resumes, and
 sends its first GET, HEAD or OPTIONS requests early; other methods wait
 for the handshake. A request answered `425 Too Early` is sent again once
-the handshake completes.
+the handshake completes. A resumed connection whose server lowers the
+limits the ticket remembers is closed as the browser closes it, and its
+request sent again over TCP; Chrome, Edge and Brave also dial a new QUIC
+connection at once ([HTTP/3](http3.md#if-a-server-lowers-its-limits-after-0-rtt)).
 
 **Why.** A client that never resumes looks unlike a browser, and is
 slower.

@@ -131,6 +131,19 @@ From `h3-resume-table` alone (`server.H3ResumeTableCaptures`), h3gen derives `ht
   - not set again: `remembered` (Firefox).
 - Without the capture it stays unset.
 
+#### From the h3-lowered pages
+
+From `h3-lowered`, `h3-lowered-streams`, `h3-lowered-data` and `h3-lowered-stream-data` (`server.H3LoweredCaptures`), h3gen derives `quic.loweredLimits` ([decision 0078](../decisions/0078-lowered-limits-after-0rtt.md)).
+
+- Every lowered connection must agree: all closed the same way, or none.
+  - `flight`: no Finished before the close, one datagram with an Initial, a Handshake and a 1-RTT close.
+  - `finished`: the Finished first, then a lone Handshake close.
+  - No close: the probe pages must show the larger data and stream limits kept, and the lowered stream window.
+- The reason templates come from the single-limit cases, their order from the multi-limit ones; an order the captures do not fix is refused.
+- `reconnect`: the next QUIC connection starts within 100 ms of every close, and is not resumed.
+- Each closed connection's request must reach the server over TCP.
+- The four come together. Without them it stays unset.
+
 #### From h3-quit
 
 From `h3-quit` alone (`server.H3QuitCaptures`), h3gen derives `http3.shutdown`.

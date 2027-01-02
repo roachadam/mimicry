@@ -72,6 +72,19 @@ So it needs the capture CA trusted by the system, as Safari does (the tool warns
   - Two bursts of 6 fetches are answered 300 ms late each, so the page waits on the limit.
   - It shows the browser's STREAMS_BLOCKED and where waiting requests go.
 
+- `h3-lowered`: a server that accepts 0-RTT on each resumed connection but announces limits below the ones its ticket's connection announced (RFC 9000, 7.4.1 forbids it; issue #244).
+  - The first connection, and every one that sends no 0-RTT, announces quic-go's defaults: `initial_max_data` 768 KiB, each `initial_max_stream_data` 512 KiB, both `initial_max_streams` 100.
+  - Each resumed connection lowers the next case: the bidirectional stream count, the unidirectional one, the stream windows, `initial_max_data`, all four, the last three, the last two. Lowered values are a quarter of the windows and a tenth of the counts.
+  - quic-go announces one value for the three `initial_max_stream_data`, so they are lowered together only.
+  - quic-go picks a connection's configuration at its first Initial, before its ClientHello is whole. So the server waits up to 5 ms for a 0-RTT packet from the address; a full handshake's answer comes that much later.
+  - quic-go refuses 0-RTT when the server's limits are below the ticket's. The server lowers the limits saved in the ticket as it opens it.
+  - Each case: a fetch that resumes, then another 1.5 s later: whether the browser closes, and where both requests go.
+- `h3-lowered-streams`, `h3-lowered-data`, `h3-lowered-stream-data`: one lowered connection each, then a probe 500 ms after the resumed request.
+  - Streams: 12 fetches at once, answered a second late, above the lowered count of 10.
+  - Data and stream data: a 400 KiB POST whose body the server leaves unread 2 s, above the lowered window.
+  - They show whether a browser that keeps the connection keeps to the lowered limits. A browser that does not makes quic-go close with an error, and Firefox then sends every request over TCP: so each probe has its own page.
+  - h3gen derives `quic.loweredLimits` from the four pages (`server.H3LoweredCaptures`); `TestLoweredLimitsMatchBrowser` replays them.
+
 - `h3-quit`: a warm-up and a fetch to each of two sites over HTTP/3, then the capture tool quits the browser.
   - Only the main process is sent SIGTERM, so it shuts down its helpers itself, the way a quit does. Killing them all at once (as other scenarios end) sends nothing.
   - The page's QUIC connections are recorded after the browser exits, so they hold its close.
