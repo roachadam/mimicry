@@ -613,7 +613,7 @@ func sideGaps(t *testing.T, p *profile.Spec, sc *server.Scenario, skip func(stri
 		t.Fatal(err)
 	}
 
-	host := h3Steps(sc)[0].Host
+	host := h3Steps(t, sc)[0].Host
 	if !slices.ContainsFunc(pages, func(page *capture.Page) bool {
 		return capture.HasSideConnection(p, page, host)
 	}) {
