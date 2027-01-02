@@ -223,7 +223,7 @@ type sending struct {
 	// cond is the request's condition, which picks its variant; variant
 	// is the index of the one it takes in the navigation's or kind's
 	// variants, -1 for their own lists (Plan.Variant).
-	cond    profile.Variant
+	cond    profile.Condition
 	variant int
 	// hints are the client hints the request sends, lowercase (nil for a
 	// profile without profile.ClientHints): a Critical-CH restart is for

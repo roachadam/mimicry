@@ -366,7 +366,7 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		set = pageSet(without, list)
 	}
 
-	cond := profile.Variant{
+	cond := profile.Condition{
 		Site:        map[string]string{"same-site": profile.SiteSameSite, "cross-site": profile.SiteCrossSite, "none": profile.SiteNone}[targetSite],
 		CORSChecked: (sendOrigin || set) && r.Kind != kindWebSocket,
 		PageSet:     set,
@@ -406,7 +406,7 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 	}
 
 	i := slices.IndexFunc(variants, func(v profile.Variant) bool {
-		return sameCondition(v, cond)
+		return v.Condition() == cond
 	})
 	if i < 0 && set && table != nil {
 		if cond.Redirected && !table.Redirected {
@@ -422,7 +422,7 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 
 		base.CORSChecked, base.PageSet = sendOrigin, false
 		i = slices.IndexFunc(variants, func(v profile.Variant) bool {
-			return sameCondition(v, base)
+			return v.Condition() == base
 		})
 	}
 
@@ -676,12 +676,6 @@ func combinePageHeaders(h http.Header, list []profile.Header) {
 
 		h[names[0]] = []string{strings.Join(values, ", ")}
 	}
-}
-
-// sameCondition reports whether variant v is for exactly the requests cond
-// describes.
-func sameCondition(v, cond profile.Variant) bool {
-	return v.Method == cond.Method && v.Site == cond.Site && v.CORSChecked == cond.CORSChecked && v.PageSet == cond.PageSet && v.Redirected == cond.Redirected && v.CrossOriginRedirect == cond.CrossOriginRedirect && v.CrossSiteRedirect == cond.CrossSiteRedirect && v.OriginBeforeRedirect == cond.OriginBeforeRedirect && v.MethodChangedByRedirect == cond.MethodChangedByRedirect && v.InsecureBeforeRedirect == cond.InsecureBeforeRedirect && v.Insecure == cond.Insecure && v.Range == cond.Range
 }
 
 // userNavigation reports whether navigation req sends Sec-Fetch-User: after
