@@ -16,6 +16,7 @@ import (
 	"github.com/roachadam/mimicry/internal/handshake"
 	"github.com/roachadam/mimicry/internal/quic"
 	"github.com/roachadam/mimicry/internal/testutil"
+	"github.com/roachadam/mimicry/profile"
 	"github.com/roachadam/mimicry/profiles"
 )
 
@@ -145,6 +146,14 @@ var okResponse = []byte{0x01, 0x03, 0x00, 0x00, 0xd9, 0x00, 0x02, 'o', 'k'}
 func rawH3(t *testing.T, response []byte) *Conn {
 	t.Helper()
 
+	return rawH3With(t, response, nil)
+}
+
+// rawH3With is rawH3 with edit, if not nil, applied to Chrome's HTTP/3
+// settings.
+func rawH3With(t *testing.T, response []byte, edit func(*profile.HTTP3)) *Conn {
+	t.Helper()
+
 	cert, roots := testutil.Certificate(t, "localhost")
 
 	pc, err := (&net.ListenConfig{}).ListenPacket(t.Context(), "udp", "127.0.0.1:0")
@@ -187,6 +196,10 @@ func rawH3(t *testing.T, response []byte) *Conn {
 	}()
 
 	p := profiles.ChromeMacOS().Spec()
+	if edit != nil {
+		edit(p.HTTP3)
+	}
+
 	plan := fingerprint.Compile(p)
 
 	spec, err := handshake.Spec(plan.QUICHello())
