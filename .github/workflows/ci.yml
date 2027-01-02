@@ -126,6 +126,12 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+          # Not the captures (about 270 MB) it never reads: with the filter,
+          # their blobs are never fetched.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup
         with:
           cache: lint
@@ -155,6 +161,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): the library never reads them.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup
         with:
           cache: test-root
@@ -187,6 +198,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): govulncheck reads Go code.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       - uses: ./.github/actions/setup
         with:
           cache: vuln
@@ -219,6 +235,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): it reads .github alone.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
