@@ -54,6 +54,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the captures (about 270 MB): neither language analyses them.
+          sparse-checkout: |
+            /*
+            !/internal/harness/testdata/captures/
+          sparse-checkout-cone-mode: false
       # Before init, so CodeQL finds the pinned Go. CodeQL traces the go
       # binary itself, and proto's shim fails under its tracer ("nul byte
       # found in provided data" in a local run), so the pinned Go's own bin
