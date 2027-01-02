@@ -5,26 +5,12 @@ import (
 	"net"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
-
-	"golang.org/x/net/http/httpguts"
 
 	"github.com/roachadam/mimicry/internal/headerorder"
 	"github.com/roachadam/mimicry/internal/qpack"
-	"github.com/roachadam/mimicry/internal/weburl"
 	"github.com/roachadam/mimicry/profile"
 )
-
-// hopByHop are the headers HTTP/3 never carries (RFC 9114, 4.2).
-var hopByHop = map[string]bool{
-	"connection":        true,
-	"proxy-connection":  true,
-	"keep-alive":        true,
-	"transfer-encoding": true,
-	"upgrade":           true,
-	"host":              true,
-}
 
 // Measured reports whether p covers a request planned as plan over HTTP/3:
 // HTTP3 and QUIC sections and, where its HTTP/3 lists add alt-used, an entry
@@ -70,22 +56,8 @@ type head struct {
 // pseudo-headers first, built as RoundTrip builds it. An error is one
 // RoundTrip returns before sending anything.
 func Head(p *profile.Spec, altHost, altPort string, req *http.Request) ([]qpack.Field, error) {
-	hd, err := buildHead(p, altHost, altPort, req, bodyLength(req))
+	hd, err := buildHead(p, altHost, altPort, req, headerorder.BodyLength(req))
 	return hd.fields, err
-}
-
-// bodyLength is the length of req's body as RoundTrip sends it: 0 for
-// none, -1 when unknown (as in net/http, a body with ContentLength 0).
-func bodyLength(req *http.Request) int64 {
-	if req.Body == nil || req.Body == http.NoBody {
-		return 0
-	}
-
-	if req.ContentLength <= 0 {
-		return -1
-	}
-
-	return req.ContentLength
 }
 
 // buildHead builds req's field list for p on a connection to the alternative
@@ -93,99 +65,33 @@ func bodyLength(req *http.Request) int64 {
 // order, then the HTTP/2 list as HTTP3.Headers changes it. length is the
 // body's (0 for none, -1 unknown). A field invalid on the wire is an error.
 func buildHead(p *profile.Spec, altHost, altPort string, req *http.Request, length int64) (head, error) {
-	method := req.Method
-	if method == "" {
-		method = http.MethodGet
+	// HTTP/3 sends no CONNECT here: CONNECT-UDP has its own head
+	// (connectUDPHead).
+	if req.Method == http.MethodConnect {
+		return head{}, fmt.Errorf("h3: invalid method %q", req.Method)
 	}
 
-	if !httpguts.ValidHeaderFieldName(method) || method == http.MethodConnect {
-		return head{}, fmt.Errorf("h3: invalid method %q", method)
-	}
-
-	host := req.Host
-	if host == "" {
-		host = req.URL.Host
-	}
-
-	host = strings.TrimSuffix(host, ":")
-	if !httpguts.ValidHostHeader(host) {
-		return head{}, fmt.Errorf("h3: invalid host %q", host)
-	}
-
-	path := weburl.RequestURI(req.URL)
-	if (!strings.HasPrefix(path, "/") && path != "*") || !httpguts.ValidHeaderFieldValue(path) {
-		return head{}, fmt.Errorf("h3: invalid path %q", path)
-	}
-
-	pseudo := map[string]string{
-		":method":    method,
-		":authority": host,
-		":scheme":    req.URL.Scheme,
-		":path":      path,
-	}
-	plan := headerorder.PlanFrom(req.Context())
-
-	// A body's length is the one declared, never the caller's header:
-	// unknown, or not sent by the browser, it is none, not even a profile
-	// default. Without a body, the plan says whether the browser sends
-	// content-length: 0 (profile.EmptyBody); its HEADERS frame ends the
-	// stream either way.
-	var sets []headerorder.Set
-
-	empty := length == 0 && plan != nil && plan.ZeroContentLength
-
-	switch {
-	case length != 0:
-		set := headerorder.Set{
-			Name: "content-length",
-		}
-		if length > 0 && (plan == nil || !plan.NoContentLength) {
-			set.Value = strconv.FormatInt(length, 10)
-		}
-
-		sets = []headerorder.Set{
-			set,
-		}
-
-	case empty:
-		sets = []headerorder.Set{
-			{
-				Name:  "content-length",
-				Value: "0",
-			},
-		}
-	}
-
-	list := p.Headers
-
-	var (
-		table  *profile.HeaderTable
-		ownRun bool
-	)
-
-	if plan != nil {
-		list, table, ownRun = plan.Headers, plan.Table, plan.OwnRun
-	}
-
-	ordered := headerorder.Build(nil, list, headerorder.WithoutFraming(req.Header), sets, func(name string) bool {
-		return hopByHop[name]
-	}, table, ownRun)
-	if empty && plan.ZeroContentLengthLast {
-		ordered = headerorder.ToEnd(ordered, "content-length")
+	r, fields, err := headerorder.BuildRequest(nil, req, headerorder.RequestOptions{
+		Prefix:  "h3",
+		Headers: p.Headers,
+		Length:  length,
+	})
+	if err != nil {
+		return head{}, err
 	}
 
 	hd := p.HTTP3.Headers
 
-	if hd != nil && !exact(plan) {
-		ordered = slices.DeleteFunc(ordered, func(f headerorder.Field) bool {
+	if hd != nil && !exact(r.Plan) {
+		fields = slices.DeleteFunc(fields, func(f headerorder.Field) bool {
 			return slices.Contains(hd.Drop, f.Name)
 		})
 		if sendsAltUsed(hd) {
-			ordered = placeAltUsed(p, altUsedValue(altHost, altPort), ordered, plan)
+			fields = placeAltUsed(p, altUsedValue(altHost, altPort), fields, r.Plan)
 		}
 	}
 
-	ordered, err := headerorder.Place(ordered, headerorder.PlacementsFrom(req.Context()))
+	fields, err = headerorder.FinishRequest(req.Context(), fields, "h3")
 	if err != nil {
 		return head{}, err
 	}
@@ -196,50 +102,16 @@ func buildHead(p *profile.Spec, altHost, altPort string, req *http.Request, leng
 	}
 
 	out := head{
-		fields: make([]qpack.Field, 0, len(order)+len(ordered)),
+		fields: make([]qpack.Field, 0, len(order)+len(fields)),
 	}
-	for _, name := range order {
-		out.fields = append(out.fields, qpack.Field{
-			Name:  name,
-			Value: pseudo[name],
-		})
-	}
-
-	for _, f := range ordered {
-		if !httpguts.ValidHeaderFieldName(f.Name) {
-			return head{}, fmt.Errorf("h3: invalid header field name %q", f.Name)
-		}
-
-		if !httpguts.ValidHeaderFieldValue(f.Value) {
-			// The value is not quoted: it may be a secret.
-			return head{}, fmt.Errorf("h3: invalid value for header field %q", f.Name)
-		}
-
+	for _, f := range fields {
 		if f.Name == "priority" && out.priority == "" {
 			out.priority = f.Value
 		}
-
-		if f.Name == "cookie" {
-			crumbs := headerorder.Crumbs(f.Value)
-			if p.HTTP2.SplitCookie {
-				for _, crumb := range crumbs {
-					out.fields = append(out.fields, qpack.Field{
-						Name:  f.Name,
-						Value: crumb,
-					})
-				}
-
-				continue
-			}
-
-			f.Value = strings.Join(crumbs, "; ")
-		}
-
-		out.fields = append(out.fields, qpack.Field{
-			Name:  f.Name,
-			Value: f.Value,
-		})
 	}
+
+	out.fields = headerorder.AppendPseudo(out.fields, &r, order)
+	out.fields = headerorder.AppendFields(out.fields, fields, p.HTTP2.SplitCookie)
 
 	return out, nil
 }

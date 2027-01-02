@@ -1,6 +1,7 @@
 package h3
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/roachadam/mimicry/internal/headerorder"
@@ -42,5 +43,18 @@ func TestAltUsedPort(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("port %s: alt-used %q, want %q", tt.port, got, tt.want)
 		}
+	}
+}
+
+// HTTP/3 sends no CONNECT request: CONNECT-UDP has its own head.
+func TestHeadRefusesConnect(t *testing.T) {
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodConnect, "https://www.example.com/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = `h3: invalid method "CONNECT"`
+	if _, err := Head(profiles.ChromeMacOS().Spec(), "www.example.com", "443", req); err == nil || err.Error() != want {
+		t.Errorf("error %v, want %s", err, want)
 	}
 }
