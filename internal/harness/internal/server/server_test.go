@@ -64,23 +64,33 @@ func startServer(t *testing.T) *testServer {
 	}
 	ts.pool.AddCert(ca.Cert)
 
+	ctx, cancel := context.WithCancel(context.Background())
 	srv := &Server{
 		TLSConfig: &tls.Config{
 			Certificates: []tls.Certificate{
 				cert,
 			},
 			GetConfigForClient: func(info *tls.ClientHelloInfo) (*tls.Config, error) {
-				ts.infos <- info
+				select {
+				case ts.infos <- info:
+				case <-ctx.Done():
+				}
+
 				return nil, nil //nolint:nilnil // crypto/tls: a nil config keeps the current one
 			},
 		},
 		OnCapture: func(c *capture.Capture) {
-			ts.captures <- c
+			// Given up once the test ends, so a client that opened more
+			// connections than the buffer holds fails the test instead of
+			// hanging its server's shutdown.
+			select {
+			case ts.captures <- c:
+			case <-ctx.Done():
+			}
 		},
 		Logf:        t.Logf,
 		ConnTimeout: 10 * time.Second,
 	}
-	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 
 	go func() {

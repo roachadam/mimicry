@@ -52,7 +52,13 @@ func captureClientWith(t *testing.T, p *profile.Spec, sc *server.Scenario, jar *
 			},
 		},
 		OnCapture: func(c *capture.Capture) {
-			captures <- c
+			// Given up once the test ends, so a client that opened more
+			// connections than the buffer holds fails the test instead of
+			// hanging its server's shutdown.
+			select {
+			case captures <- c:
+			case <-ctx.Done():
+			}
 		},
 		Logf: t.Logf,
 	}

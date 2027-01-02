@@ -26,10 +26,11 @@ func TestIOSQuickScenarios(t *testing.T) {
 	}
 }
 
-// TestIOSListsNameScenarios keeps the iPhone's scenario lists to scenarios
-// that exist.
-func TestIOSListsNameScenarios(t *testing.T) {
-	for _, name := range append(append([]string{}, iosCORSOrder...), iosAutomationMatches...) {
+// TestNameListsNameScenarios keeps the scenario lists held as names to
+// scenarios that exist: a misspelled TimedScenarios entry would otherwise
+// leave that scenario captured under load.
+func TestNameListsNameScenarios(t *testing.T) {
+	for _, name := range slices.Concat(iosCORSOrder, iosAutomationMatches, iosSafariOnly, TimedScenarios) {
 		if _, err := ScenarioByName(name); err != nil {
 			t.Error(err)
 		}

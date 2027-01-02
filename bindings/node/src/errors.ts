@@ -250,29 +250,60 @@ export function errorFromPb(e: PbError): MimicryError {
   const code = codeOf(e.code);
   const err = new classes[code](e.message, code, e.matches.map(codeOf));
 
-  // The typed fields go on the class of the error's own code.
-  if (err instanceof CORSError && code === "CORS" && e.cors !== undefined) {
-    err.url = e.cors.url;
-    err.redirect = e.cors.redirect;
-    err.reason = e.cors.reason;
-    err.status = e.cors.status;
-    err.header = headerFromPb(e.cors.header);
-  } else if (err instanceof ProxyError && code === "PROXY" && e.proxy !== undefined) {
-    err.proxy = e.proxy.proxy;
-    err.statusCode = e.proxy.statusCode;
-    err.header = headerFromPb(e.proxy.header);
-  } else if (err instanceof PinError && code === "PIN" && e.pin !== undefined) {
-    err.host = e.pin.host;
-    err.presented = e.pin.presented;
-  } else if (err instanceof CloseError && code === "CLOSE" && e.close !== undefined) {
-    err.closeCode = e.close.code;
-    err.reason = e.close.reason;
-  } else if (err instanceof ValidationError && code === "VALIDATION" && e.validation !== undefined) {
-    err.problems = e.validation.problems.map((p) => ({
-      path: p.path,
-      message: p.message,
-    }));
+  // The fields of every matched typed error present, so a check for any
+  // matched class sees its own; the error's own code goes last and wins on
+  // shared names (header, reason).
+  const f = err as Partial<CORSError & ProxyError & PinError & CloseError & ValidationError>;
+  const { cors, proxy, pin, close, validation } = e;
+  const appliers: [ErrorCode, (() => void) | undefined][] = [
+    [
+      "CORS",
+      cors &&
+        (() => {
+          f.url = cors.url;
+          f.redirect = cors.redirect;
+          f.reason = cors.reason;
+          f.status = cors.status;
+          f.header = headerFromPb(cors.header);
+        }),
+    ],
+    [
+      "PROXY",
+      proxy &&
+        (() => {
+          f.proxy = proxy.proxy;
+          f.statusCode = proxy.statusCode;
+          f.header = headerFromPb(proxy.header);
+        }),
+    ],
+    [
+      "PIN",
+      pin &&
+        (() => {
+          f.host = pin.host;
+          f.presented = pin.presented;
+        }),
+    ],
+    [
+      "CLOSE",
+      close &&
+        (() => {
+          f.closeCode = close.code;
+          f.reason = close.reason;
+        }),
+    ],
+    [
+      "VALIDATION",
+      validation &&
+        (() => {
+          f.problems = validation.problems.map((p) => ({ path: p.path, message: p.message }));
+        }),
+    ],
+  ];
+  for (const [c, apply] of appliers) {
+    if (c !== code && err.matches.has(c)) apply?.();
   }
+  appliers.find(([c]) => c === code)?.[1]?.();
 
   return err;
 }

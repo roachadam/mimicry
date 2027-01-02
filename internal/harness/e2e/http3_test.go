@@ -123,7 +123,7 @@ func TestHTTP3MarkupMatchesBrowserWhenSlow(t *testing.T) {
 
 			sc := server.H3Discovery
 			want := h3Captures(t, p, sc)
-			steps := h3Steps(sc)
+			steps := h3Steps(t, sc)
 			host := steps[0].Host
 			s := startPage(t, p, sc)
 
@@ -178,36 +178,50 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// h3Steps are sc's steps.
-func h3Steps(sc *server.Scenario) []server.H3Step {
-	switch sc {
-	case server.H3Page:
-		return server.H3PageSteps()
-	case server.H3Blackhole:
-		return server.H3BlackholeSteps()
-	case server.H3Broken:
-		return server.H3BrokenSteps()
-	case server.H3VN:
-		return server.H3VNSteps()
-	case server.H3V2:
-		return server.H3V2Steps()
-	case server.H3Download:
-		return server.H3DownloadSteps()
-	case server.H3Early, server.H3TooEarly:
-		return server.H3EarlySteps()
-	case server.H3ResumeTable:
-		return server.H3ResumeTableSteps()
-	case server.H3StreamsBlocked:
-		return server.H3StreamsBlockedSteps()
-	case server.Bodiless:
-		return server.BodilessSteps()
-	case server.ClientHints:
-		return server.ClientHintsSteps()
-	case server.H3Quit:
-		return server.H3QuitSteps()
+// h3Steps are sc's steps; it fails t on a scenario h3StepsOf lacks.
+func h3Steps(t testing.TB, sc *server.Scenario) []server.H3Step {
+	t.Helper()
+
+	steps, ok := h3StepsOf(sc)
+	if !ok {
+		t.Fatalf("no H3 steps for scenario %s", sc.Name)
 	}
 
-	return server.H3DiscoverySteps()
+	return steps
+}
+
+// h3StepsOf are sc's steps; false for a scenario it does not list.
+func h3StepsOf(sc *server.Scenario) ([]server.H3Step, bool) {
+	switch sc {
+	case server.H3Discovery:
+		return server.H3DiscoverySteps(), true
+	case server.H3Page:
+		return server.H3PageSteps(), true
+	case server.H3Blackhole:
+		return server.H3BlackholeSteps(), true
+	case server.H3Broken:
+		return server.H3BrokenSteps(), true
+	case server.H3VN:
+		return server.H3VNSteps(), true
+	case server.H3V2:
+		return server.H3V2Steps(), true
+	case server.H3Download:
+		return server.H3DownloadSteps(), true
+	case server.H3Early, server.H3TooEarly:
+		return server.H3EarlySteps(), true
+	case server.H3ResumeTable:
+		return server.H3ResumeTableSteps(), true
+	case server.H3StreamsBlocked:
+		return server.H3StreamsBlockedSteps(), true
+	case server.Bodiless:
+		return server.BodilessSteps(), true
+	case server.ClientHints:
+		return server.ClientHintsSteps(), true
+	case server.H3Quit:
+		return server.H3QuitSteps(), true
+	}
+
+	return nil, false
 }
 
 // firstPageDelay is how long after the first QUIC connection to host
@@ -346,7 +360,7 @@ func driveH3Page(t *testing.T, s *pageSession, sc *server.Scenario, browser *cap
 
 	s.planEvery()
 
-	steps := h3Steps(sc)
+	steps := h3Steps(t, sc)
 	order := sentOrder(browser)
 	host := steps[0].Host
 
@@ -690,4 +704,18 @@ func streamPacket(c *quictrace.Conn, id uint64) string {
 	}
 
 	return ""
+}
+
+// Every scenario with an h3 page has steps in h3StepsOf, so none reaches
+// its default; ech-h3 serves HTTP/3 with a page of its own (ECHH3Steps).
+func TestH3StepsCoverScenarios(t *testing.T) {
+	for _, sc := range server.Scenarios {
+		if !sc.HTTP3() || sc == server.ECHH3 {
+			continue
+		}
+
+		if _, ok := h3StepsOf(sc); !ok {
+			t.Errorf("h3StepsOf lacks %s", sc.Name)
+		}
+	}
 }

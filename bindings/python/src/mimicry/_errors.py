@@ -267,22 +267,45 @@ def from_pb(e: pb.Error) -> MimicryError:
     matches = [Code(m) for m in e.matches if m in Code._value2member_map_]
     out = error_class(code, matches)(e.message, matches=matches)
     err: Any = out
-    if e.HasField("cors"):
+
+    def cors() -> None:
         err.url = e.cors.url
         err.redirect = e.cors.redirect
         err.reason = e.cors.reason
         err.status = e.cors.status
         err.header = _headers(e.cors.header)
-    if e.HasField("proxy"):
+
+    def proxy() -> None:
         err.proxy = e.proxy.proxy
         err.status_code = e.proxy.status_code
         err.header = _headers(e.proxy.header)
-    if e.HasField("pin"):
+
+    def pin() -> None:
         err.host = e.pin.host
         err.presented = list(e.pin.presented)
-    if e.HasField("close"):
+
+    def close() -> None:
         err.close_code = e.close.code
         err.reason = e.close.reason
-    if e.HasField("validation"):
+
+    def validation() -> None:
         err.problems = [(p.path, p.message) for p in e.validation.problems]
+
+    # The fields of every matched typed error present, so an except for any
+    # matched class sees its own; the error's own code goes last and wins on
+    # shared names (header, reason).
+    appliers = (
+        (Code.CORS, "cors", cors),
+        (Code.PROXY, "proxy", proxy),
+        (Code.PIN, "pin", pin),
+        (Code.CLOSE, "close", close),
+        (Code.VALIDATION, "validation", validation),
+    )
+    present = [(c, apply) for c, field, apply in appliers if (c == code or c in matches) and e.HasField(field)]
+    for c, apply in present:
+        if c != code:
+            apply()
+    for c, apply in present:
+        if c == code:
+            apply()
     return out
