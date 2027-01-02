@@ -1,19 +1,23 @@
 // The harness's Node driver (internal/harness/e2e, TestNodeMatchesGo*):
 // sends a page's requests and WebSocket messages through this SDK as the
 // Go test asks, so the server's records can be compared with the Go
-// client's. One JSON command per line on stdin, one JSON answer per line
-// on stdout, matched by id; commands run concurrently (a socket's reads
-// wait while its writes go).
+// client's. One JSON command per line on stdin, {"id", "op", "args"}; one
+// answer per line on stdout, {"id", "result"} or {"id", "error"}. Commands
+// run concurrently (a socket's reads wait while its writes go). The core
+// is $MIMICRY_CORE, the one the test built. Bytes cross as base64 (Go's
+// encoding of []byte in JSON).
 //
-//   {"id":1,"op":"start","profile":<JSON>,"rootCAs":"<PEM>","dnsServer":"","proxy":"","browserProxyAuth":false}
-//   {"id":2,"op":"send","method":"GET","url":"…","options":{…}|null,"header":[{"name":"…","values":["…"]}],
-//    "headerOrder":[…],"body":"<base64>","stream":false,"exact":false}
-//   {"id":3,"op":"dial","url":"ws://…","page":"…","protocols":[…]}      → {"ws":n}
-//   {"id":4,"op":"write","ws":n,"binary":true,"data":"<base64>"}
-//   {"id":5,"op":"read","ws":n}                                         → {"data":"<base64>"}
-//   {"id":6,"op":"close","ws":n}
+// The schema is the harness's (internal/harness/e2e/sdk_test.go, sdkCommand
+// and the types after it), shared with the Python SDK's driver
+// (bindings/python/tests/e2e_driver.py); the interfaces below declare it.
 //
-// Every answer is {"id":n} plus the result, or {"id":n,"error":"…"}.
+//   op       args          result
+//   "start"  StartArgs     null
+//   "send"   SendArgs      null
+//   "dial"   DialArgs      the socket's number
+//   "write"  MessageArgs   null
+//   "read"   MessageArgs   the message's data
+//   "close"  MessageArgs   null
 
 import { createInterface } from "node:readline";
 
@@ -32,7 +36,46 @@ import {
 interface Command {
   id: number;
   op: string;
-  [k: string]: unknown;
+  args: unknown;
+}
+
+/** The profile's JSON, rootCAs PEM. */
+interface StartArgs {
+  profile: string;
+  rootCAs: string;
+  dnsServer: string;
+  proxy: string;
+  browserProxyAuth: boolean;
+}
+
+/** A header name with its values; none removes a default, as in Go. */
+interface HeaderArg {
+  name: string;
+  values: string[];
+}
+
+interface SendArgs {
+  method: string;
+  url: string;
+  options: Options;
+  header: HeaderArg[];
+  headerOrder: string[];
+  body: string;
+  stream: boolean;
+  exact: boolean;
+}
+
+interface DialArgs {
+  url: string;
+  page: string;
+  protocols: string[];
+  header: HeaderArg[];
+}
+
+interface MessageArgs {
+  ws: number;
+  binary: boolean;
+  data: string | null;
 }
 
 const state: { client: Client | null } = { client: null };
@@ -57,78 +100,81 @@ function need(): Client {
   return state.client;
 }
 
-async function run(c: Command): Promise<object> {
+async function run(c: Command): Promise<unknown> {
   switch (c.op) {
     case "start": {
-      const profile = await parseProfile(JSON.stringify(c["profile"]));
+      const a = c.args as StartArgs;
+      const profile = await parseProfile(a.profile);
       state.client = await newClient({
         profile,
-        rootCAs: c["rootCAs"] as string,
-        dnsServer: c["dnsServer"] as string,
-        proxy: c["proxy"] as string,
-        browserProxyAuth: c["browserProxyAuth"] as boolean,
+        rootCAs: a.rootCAs,
+        dnsServer: a.dnsServer,
+        proxy: a.proxy,
+        browserProxyAuth: a.browserProxyAuth,
       });
 
-      return {};
+      return null;
     }
 
     case "send": {
-      const header = (c["header"] as { name: string; values: string[] }[]).map((h) => [h.name, h.values] as const);
-      const body = Buffer.from(c["body"] as string, "base64");
+      const a = c.args as SendArgs;
+      const body = Buffer.from(a.body, "base64");
       let req: Request = {
-        method: c["method"] as string,
-        url: c["url"] as string,
-        header: Object.fromEntries(header),
-        headerOrder: c["headerOrder"] as string[],
+        method: a.method,
+        url: a.url,
+        header: Object.fromEntries(a.header.map((h) => [h.name, h.values])),
+        headerOrder: a.headerOrder,
       };
-      if (c["stream"] === true) {
+      if (a.stream) {
         req.body = chunks(body);
       } else if (body.length > 0) {
         req.body = body;
       }
 
-      const options = c["options"] as Options | null;
-      if (options !== null) {
-        req = withOptions(req, options);
-      }
+      req = withOptions(req, a.options);
 
-      if (c["exact"] === true) {
+      if (a.exact) {
         req = exact(req);
       }
 
       const r = await need().do(req);
       await r.bytes();
 
-      return {};
+      return null;
     }
 
     case "dial": {
-      const ws = await need().dialWebSocket(c["url"] as string, {
-        page: c["page"] as string,
-        protocols: c["protocols"] as string[],
+      const a = c.args as DialArgs;
+      const ws = await need().dialWebSocket(a.url, {
+        page: a.page,
+        protocols: a.protocols,
+        header: Object.fromEntries(a.header.map((h) => [h.name, h.values])),
       });
       sockets.set(c.id, ws);
 
-      return { ws: c.id };
+      return c.id;
     }
 
     case "write": {
-      const ws = sockets.get(c["ws"] as number);
-      await ws?.writeMessage(c["binary"] === true ? MessageType.Binary : MessageType.Text, Buffer.from(c["data"] as string, "base64"));
+      const a = c.args as MessageArgs;
+      await sockets.get(a.ws)?.writeMessage(a.binary ? MessageType.Binary : MessageType.Text, Buffer.from(a.data ?? "", "base64"));
 
-      return {};
+      return null;
     }
 
     case "read": {
-      const m = await sockets.get(c["ws"] as number)?.readMessage();
+      const a = c.args as MessageArgs;
+      const m = await sockets.get(a.ws)?.readMessage();
 
-      return { data: Buffer.from(m?.data ?? []).toString("base64") };
+      return Buffer.from(m?.data ?? []).toString("base64");
     }
 
-    case "close":
-      await sockets.get(c["ws"] as number)?.close(1000, "");
+    case "close": {
+      const a = c.args as MessageArgs;
+      await sockets.get(a.ws)?.close(1000, "");
 
-      return {};
+      return null;
+    }
   }
 
   throw new Error(`unknown op ${c.op}`);
@@ -137,8 +183,8 @@ async function run(c: Command): Promise<object> {
 for await (const line of createInterface({ input: process.stdin })) {
   const c = JSON.parse(line) as Command;
   run(c).then(
-    (r) => {
-      reply({ id: c.id, ...r });
+    (result) => {
+      reply({ id: c.id, result });
     },
     (e: unknown) => {
       reply({ id: c.id, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
