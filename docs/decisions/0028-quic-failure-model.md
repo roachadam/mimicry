@@ -1,6 +1,6 @@
 # 0028: QUIC and HTTP/3 fail as each browser's do
 
-- Status: Accepted; amended 2026-10-28 by [0036](0036-fast-quic-fallback.md) (holds shortened by default); amended 2026-10-28 (`brokenAfter` counts only attempts that sent a datagram); amended 2026-10-30 (blackhole detection and resumed probes not modelled)
+- Status: Accepted; amended 2026-10-28 by [0036](0036-fast-quic-fallback.md) (holds shortened by default); amended 2026-10-28 (`brokenAfter` counts only attempts that sent a datagram); amended 2026-10-30 (blackhole detection and resumed probes not modelled); amended 2026-10-31 (a server that disables migration); amended 2026-11-03 (what counts as an abandoned attempt)
 - Date: 2026-10-25
 - Commits: `4e8c207`; amendments `1d9e67f` (0036), `f5772cb` (`brokenAfter`)
 

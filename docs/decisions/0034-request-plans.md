@@ -1,6 +1,6 @@
 # 0034: Request plans: RoundTrip's path, without sending
 
-- Status: Accepted
+- Status: Accepted; amended 2026-12-25 (farbled values in a plan)
 - Date: 2026-10-26
 - Commits: `33fb830`
 

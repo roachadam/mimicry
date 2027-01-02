@@ -1,6 +1,6 @@
 # 0036: Fast QUIC fallback by default, the browser's timing on request
 
-- Status: Accepted
+- Status: Accepted; amended 2026-11-07 (fast mode only where it can differ)
 - Date: 2026-10-28
 - Commits: `1d9e67f`
 

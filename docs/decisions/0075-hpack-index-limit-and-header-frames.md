@@ -1,6 +1,6 @@
 # 0075: HPACK's indexing limit and header block frames per profile
 
-- Status: Accepted
+- Status: Accepted; amended 2026-12-30 (rounding, tables of 0 and 64 KiB, oversized entries); amended 2026-12-31 (Windows and Linux); amended 2026-12-31 (Edge and Brave); amended 2026-12-31 (the iPhone)
 - Date: 2026-12-30
 - Commits: `90b4f1b`
 

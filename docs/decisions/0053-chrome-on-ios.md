@@ -1,6 +1,6 @@
 # 0053: Chrome on an iPhone: its own iPhone captures, Safari's WebKit for the rest
 
-- Status: Accepted; amended 2026-11-03 (Firefox on an iPhone, `firefox-159-ios`)
+- Status: Accepted; amended 2026-11-03 (Firefox on an iPhone, `firefox-159-ios`); amended 2026-11-03 (`abandonOnTcp` derived)
 - Date: 2026-11-02
 - Commits: the one adding `chrome-157-ios` ([#57](https://github.com/roachadam/mimicry/issues/57))
 
