@@ -13,6 +13,7 @@ import (
 	"golang.org/x/net/http/httpguts"
 	"golang.org/x/net/http2"
 
+	"github.com/roachadam/mimicry/internal/headerorder"
 	"github.com/roachadam/mimicry/internal/hpack"
 	"github.com/roachadam/mimicry/profile"
 )
@@ -57,13 +58,8 @@ func (c *Conn) Tunnel(ctx context.Context, authority string, fields []profile.He
 	}
 
 	for _, f := range fields {
-		if !httpguts.ValidHeaderFieldName(f.Name) {
-			return nil, nil, fmt.Errorf("h2: invalid header field name %q", f.Name)
-		}
-
-		if !httpguts.ValidHeaderFieldValue(f.Value) {
-			// The value is not quoted: it may be a secret.
-			return nil, nil, fmt.Errorf("h2: invalid value for header field %q", f.Name)
+		if err := headerorder.CheckField("h2", f.Name, f.Value); err != nil {
+			return nil, nil, err
 		}
 
 		head.fields = append(head.fields, hpack.Field{

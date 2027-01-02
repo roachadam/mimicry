@@ -1056,11 +1056,11 @@ func rewound(req *http.Request) (*http.Request, bool) {
 func (c *Conn) roundTrip(req *http.Request, mayEarly bool) (resp *http.Response, early bool, err error) {
 	ctx := req.Context()
 	hasBody := req.Body != nil && req.Body != http.NoBody
-	length := bodyLength(req)
+	length := headerorder.BodyLength(req)
 
 	hd, err := buildHead(c.p, c.altHost, c.altPort, req, length)
 	if err != nil {
-		closeBody(req)
+		headerorder.CloseBody(req)
 
 		return nil, false, err
 	}
@@ -1074,7 +1074,7 @@ func (c *Conn) roundTrip(req *http.Request, mayEarly bool) (resp *http.Response,
 		c.release()
 
 		if !errors.Is(err, ErrConnUnusable) {
-			closeBody(req)
+			headerorder.CloseBody(req)
 		}
 
 		return nil, false, err
@@ -1130,12 +1130,6 @@ func (c *Conn) roundTrip(req *http.Request, mayEarly bool) (resp *http.Response,
 	}
 
 	return resp, early, nil
-}
-
-func closeBody(req *http.Request) {
-	if req.Body != nil {
-		_ = req.Body.Close()
-	}
 }
 
 // start opens the request's stream and sends its HEADERS (ending the
@@ -1550,8 +1544,13 @@ func (r *requestStream) writeBody(body io.Reader, length int64) error {
 		sent += int64(k)
 		if length > 0 {
 			if sent == length && !eof {
-				if err := noMore(body, probe[:]); err != nil {
+				more, err := headerorder.HasMore(body, probe[:])
+				if err != nil {
 					return err
+				}
+
+				if more {
+					return errBodyTooLong
 				}
 
 				eof = true
@@ -1575,25 +1574,6 @@ func (r *requestStream) writeBody(body io.Reader, length int64) error {
 
 		if eof {
 			return nil
-		}
-	}
-}
-
-// noMore fails with errBodyTooLong if body has bytes left, reading at most
-// one into probe.
-func noMore(body io.Reader, probe []byte) error {
-	for {
-		n, err := body.Read(probe)
-		if n > 0 {
-			return errBodyTooLong
-		}
-
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-
-		if err != nil {
-			return err
 		}
 	}
 }
