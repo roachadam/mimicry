@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -213,5 +214,144 @@ func TestClientTimeout(t *testing.T) {
 				t.Fatalf("reading a stopped body: %v, want a timeout", err)
 			}
 		})
+	}
+}
+
+// chokedConn is a connection whose peer stops reading once choke is closed:
+// from then on a write blocks until the connection closes, as a socket's
+// does once its send buffer is full.
+type chokedConn struct {
+	net.Conn
+	choke, closed chan struct{}
+	shut          sync.Once
+}
+
+func (c *chokedConn) Write(b []byte) (int, error) {
+	select {
+	case <-c.choke:
+		<-c.closed
+
+		return 0, net.ErrClosed
+
+	default:
+	}
+
+	return c.Conn.Write(b)
+}
+
+func (c *chokedConn) Close() error {
+	c.shut.Do(func() {
+		close(c.closed)
+	})
+
+	return c.Conn.Close()
+}
+
+// chokedBody is a request body whose first read waits for choke, so its
+// first byte is written on a choked connection.
+type chokedBody struct {
+	choke <-chan struct{}
+}
+
+func (b chokedBody) Read(p []byte) (int, error) {
+	<-b.choke
+
+	return len(p), nil
+}
+
+// Config.Timeout bounds an HTTP/2 upload whose connection stopped taking
+// writes (the peer or a proxy no longer reads): the request fails with a
+// timeout instead of waiting for the blocked write (decision 0041).
+func TestClientTimeoutBoundsBlockedUpload(t *testing.T) {
+	cert, roots := shopCertificate()
+	arrived := make(chan struct{})
+	stop := make(chan struct{})
+
+	var once sync.Once
+
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		once.Do(func() {
+			close(arrived)
+		})
+
+		select {
+		case <-r.Context().Done():
+		case <-stop:
+		}
+	}))
+
+	srv.EnableHTTP2 = true
+	srv.TLS = &tls.Config{
+		Certificates: []tls.Certificate{
+			cert,
+		},
+	}
+	srv.StartTLS()
+
+	defer srv.Close()
+	defer close(stop)
+
+	choke := make(chan struct{})
+
+	client, err := mimicry.NewClient(mimicry.Config{
+		Profile: profiles.ChromeMacOS(),
+		RootCAs: roots,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			conn, err := (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+			if err != nil {
+				return nil, err
+			}
+
+			return &chokedConn{
+				Conn:   conn,
+				choke:  choke,
+				closed: make(chan struct{}),
+			}, nil
+		},
+		Timeout: 200 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer client.CloseIdleConnections()
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://www.shop.test/upload", chokedBody{
+		choke: choke,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result := make(chan error, 1)
+
+	go func() {
+		resp, err := client.Do(mimicry.As(req, mimicry.Fetch))
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+
+		result <- err
+	}()
+
+	// The request's headers reached the server: the connection chokes
+	// before the body's first byte.
+	select {
+	case <-arrived:
+	case err := <-result:
+		t.Fatalf("the request ended before it reached the server: %v", err)
+	}
+
+	close(choke)
+
+	select {
+	case err := <-result:
+		var ne net.Error
+		if !errors.As(err, &ne) || !ne.Timeout() {
+			t.Fatalf("a blocked upload: %v, want a timeout", err)
+		}
+
+	case <-time.After(3 * time.Second):
+		t.Fatal("still blocked 3 s into a request with a 200 ms timeout, behind its body's blocked write")
 	}
 }

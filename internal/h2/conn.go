@@ -86,6 +86,10 @@ const (
 	// goAwayTimeout bounds how long a connection that failed waits to write
 	// its GOAWAY before it closes anyway.
 	goAwayTimeout = time.Second
+	// resetTimeout bounds how long a stream's RST_STREAM waits to be
+	// written before the connection closes: a frame write blocked that
+	// long means the peer stopped reading.
+	resetTimeout = 5 * time.Second
 )
 
 // Conn is a client HTTP/2 connection that opens like the profile's browser.
@@ -1392,6 +1396,7 @@ func (c *Conn) reset(s *stream, code http2.ErrCode, err error) {
 // endStream is where every stream ends, once, with io.EOF or an error. It
 // removes s, sends RST_STREAM if asked, delivers the error to RoundTrip or
 // the body, and closes a draining connection once its last stream is gone.
+// An RST_STREAM not written within resetTimeout closes the connection.
 func (c *Conn) endStream(s *stream, e ending) {
 	err := e.err
 
@@ -1438,11 +1443,26 @@ func (c *Conn) endStream(s *stream, e ending) {
 	c.cond.Broadcast()
 	c.mu.Unlock()
 
-	if e.rst && id != 0 {
-		c.wmu.Lock()
+	// The RST_STREAM goes out before the caller learns of the end, so a
+	// request it sends next follows the reset on the wire. Not when a frame
+	// is being written, though: that write may be blocked by a peer that
+	// stopped reading, and the caller must not wait for it.
+	rst := e.rst && id != 0
 
-		_ = c.broken(c.fr.WriteRSTStream(id, e.code))
-		c.wmu.Unlock()
+	var (
+		timer clockwork.Timer
+		wrote bool
+	)
+
+	if rst {
+		// A write that stays blocked ends with the connection.
+		timer = c.clock.AfterFunc(resetTimeout, func() {
+			_ = c.conn.Close()
+		})
+
+		if wrote = c.wmu.TryLock(); wrote {
+			c.writeReset(id, e.code, timer)
+		}
 	}
 
 	if deliver {
@@ -1451,13 +1471,28 @@ func (c *Conn) endStream(s *stream, e ending) {
 		})
 	}
 
-	if n := s.body.end(err); n > 0 {
+	n := s.body.end(err)
+
+	if rst && !wrote {
+		c.wmu.Lock()
+		c.writeReset(id, e.code, timer)
+	}
+
+	if n > 0 {
 		_ = c.returnConnCredit(uint32(n))
 	}
 
 	if idle {
 		_ = c.conn.Close()
 	}
+}
+
+// writeReset writes RST_STREAM for stream id, releases wmu, which must be
+// held, and stops timer, endStream's bound on the whole of it.
+func (c *Conn) writeReset(id uint32, code http2.ErrCode, timer clockwork.Timer) {
+	_ = c.broken(c.fr.WriteRSTStream(id, code))
+	c.wmu.Unlock()
+	timer.Stop()
 }
 
 func (c *Conn) readLoop() {

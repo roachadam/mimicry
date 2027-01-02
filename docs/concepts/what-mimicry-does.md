@@ -240,6 +240,12 @@ normal.
 30 s, redirects and reading the body included. `NewTransport` sets none.
 Nothing on the wire changes.
 
+- The request fails at the timeout even while one of its HTTP/2 frames is
+  blocked in the socket, because the server or a proxy stopped reading.
+- If the stream's RST_STREAM then cannot be written for 5 s, the
+  connection closes. Other requests in flight on it fail and are not sent
+  again.
+
 **Why.** A stalled connection should fail, not hang forever.
 
 **How to change it.** `Config.Timeout` (negative for none), or the
