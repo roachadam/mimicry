@@ -21,6 +21,134 @@ import (
 // as hints says (nil: the list's) and Accept-Language's last q value
 // languageQ (farbled, profile.Context.AcceptLanguageQ; "": the list's).
 func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, config http.Header, hints *hintsOut, languageQ string) (*sending, error) {
+	rs := newResolver(p, req, r, from, config)
+
+	l, err := rs.checkRequest()
+	if err != nil {
+		return nil, err
+	}
+
+	if rs.redirected {
+		rs.dropRedirectReferer()
+	}
+
+	rel := rs.chainRelation()
+	if r.Kind == Beacon && rel.targetSite == "cross-site" && p.Context != nil && p.Context.BlocksCrossSiteBeacons {
+		// Brave's Shields drop it: the browser never sends one.
+		return nil, fmt.Errorf("%w: profile %s sends no beacon to another site (profile.Context.BlocksCrossSiteBeacons)", ErrBlocked, p.Name)
+	}
+
+	mode := fetchMode(r, l.list)
+	values := rs.fetchValues(mode, rel.site)
+
+	credentialed := credentialedFor(r, mode, rel.sameOrigin)
+	if !credentialed {
+		delHeader(rs.h, "Cookie")
+	}
+
+	sendOrigin, err := rs.addRequestValues(values, mode, rel.targetSite, credentialed)
+	if err != nil {
+		return nil, err
+	}
+
+	s := rs.newSending(values, mode, rel, credentialed, sendOrigin)
+
+	u, h3Only, err := urgencyFor(p, l.kind, r)
+	if err != nil {
+		return nil, err
+	}
+
+	if u != nil {
+		l.weight = rs.applyUrgency(u, values, l.weight)
+	}
+
+	set, table, rng := rs.pageSetFor(l.list, l.variants)
+
+	cond, err := rs.conditionFor(mode, set, rng, sendOrigin, rel.targetSite)
+	if err != nil {
+		return nil, err
+	}
+
+	// The order: the variant matching this request's conditions, else the
+	// kind's own. A redirected request of a kind with redirected variants
+	// takes only its exact one; a non-secure request never takes the
+	// secure lists.
+	i, measured, user, err := rs.pickVariant(l.variants, cond, table, sendOrigin)
+	if err != nil {
+		return nil, err
+	}
+
+	if i >= 0 {
+		l.list, l.h1 = l.variants[i].Headers, l.variants[i].HTTP1
+	}
+
+	// The client hints the request's page opted in to join its list
+	// (decision 0055).
+	ownRun := false
+	if hints != nil {
+		var run *profile.HeaderTable
+
+		l.list, l.h1, run = rs.withPageHints(hints, l.list, l.h1)
+		if run != nil {
+			table, ownRun = run, true
+		}
+	}
+
+	if p.ClientHints != nil {
+		s.hints = sentHints(p.ClientHints, l.list)
+	}
+
+	s.cond, s.variant = cond, i
+	// A variant measured over HTTP/2 only has no HTTP/1.1 list, and one
+	// measured over HTTP/1.1 only on a script's navigations no slot for a
+	// user's Sec-Fetch-User: the connection refuses it if it turns out to
+	// be HTTP/1.1.
+	noHTTP1 := i >= 0 && (len(l.h1) == 0 || user && !placesHeader(l.h1, "sec-fetch-user")) && p.HTTP1 != nil
+	if _, ok := values["origin"]; ok && !measured {
+		if err := rs.checkOriginPlaced(cond, l.list, l.h1); err != nil {
+			return nil, err
+		}
+	}
+
+	if languageQ != "" && r.Kind != Preflight {
+		addAcceptLanguage(values, languageQ, l.list, l.h1)
+	}
+
+	if r.Kind == Navigate && i < 0 && len(values) == 0 && cond.Method == "" && !cond.Insecure && hints == nil {
+		// A typed GET navigation: the profile's own lists.
+		return s, nil
+	}
+
+	s.plan = rs.plan(l, values, planFlags{
+		noHTTP1:  noHTTP1,
+		h3Only:   h3Only,
+		ownRun:   ownRun,
+		measured: measured,
+	}, table)
+
+	return s, nil
+}
+
+// resolver is what every step of resolve reads: its arguments, the
+// request's headers (which the steps edit) and the redirect chain.
+type resolver struct {
+	p    *profile.Spec
+	req  *http.Request
+	r    Request
+	from *url.URL
+	// ctx is p.Context, or an empty one.
+	ctx *profile.Context
+	h   http.Header
+	// target is req.URL; chain is the redirect chain this request ends,
+	// first URL first (target last).
+	target     *url.URL
+	chain      []*url.URL
+	redirected bool
+}
+
+// newResolver starts resolving req: its headers with config added and,
+// once a redirect changed origin, Authorization deleted.
+func newResolver(p *profile.Spec, req *http.Request, r Request, from *url.URL, config http.Header) resolver {
 	h := req.Header.Clone()
 	if h == nil {
 		h = http.Header{}
@@ -29,12 +157,6 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 	// The redirect chain this request ends, first URL first.
 	target := req.URL
 	chain := append(redirectsBefore(req), target)
-	// Browsers send Sec-Fetch-*, client hints and their full
-	// Accept-Encoding only to potentially trustworthy URLs.
-	insecure := !site.Trustworthy(target)
-	// insecureBefore: the request a redirect answered went to a non-secure
-	// URL (http:// upgraded to https://).
-	insecureBefore := len(chain) > 1 && !site.Trustworthy(chain[len(chain)-2])
 	// Config.Header count as the page's from here on: for the variant,
 	// credentials and the preflight.
 	crossed := crossedOrigin(chain)
@@ -49,133 +171,170 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		delHeader(h, "Authorization")
 	}
 
-	if r.Stylesheet != nil && r.Kind != Font && r.Kind != Image {
-		return nil, fmt.Errorf("mimicry: %s requests take no stylesheet: CSS loads fonts and images", r.Kind)
-	}
-
-	if r.ClientHints < HintsDefault || r.ClientHints > HintsWithheld {
-		return nil, fmt.Errorf("mimicry: unknown Request.ClientHints %d", int(r.ClientHints))
-	}
-
-	var (
-		list, h1  []profile.Header
-		variants  []profile.Variant
-		weight    uint8
-		kind      *profile.Kind
-		emptyBody *profile.EmptyBody
-	)
-	if r.Kind == Navigate {
-		if r.Priority != PriorityAuto || r.CrossOrigin != CrossOriginNone || r.Credentials != CredentialsSameOrigin || r.NoCORS {
-			return nil, errors.New("mimicry: a navigation takes no priority, crossorigin, credentials or mode")
-		}
-
-		if r.ClientHints != HintsDefault {
-			return nil, errors.New("mimicry: a navigation takes no Request.ClientHints: it sends what its own origin opted in to")
-		}
-
-		if from == nil && req.Method != http.MethodGet && req.Method != http.MethodHead {
-			// Only a page's form makes a navigation that is not a GET: no
-			// browser types one into the address bar.
-			return nil, fmt.Errorf("mimicry: a %s navigation needs Request.From, the page whose form sends it; an API call is a Fetch", req.Method)
-		}
-
-		list, variants, emptyBody = p.Headers, p.Variants, p.EmptyBody
-		if p.HTTP1 != nil {
-			h1 = p.HTTP1.Headers
-		}
-	} else {
-		name, ok := profileKinds[r.Kind]
-		if !ok {
-			return nil, fmt.Errorf("mimicry: unknown request kind %d", int(r.Kind))
-		}
-
-		if kind = p.Kinds[name]; kind == nil {
-			return nil, fmt.Errorf("%w: profile %s has no %s requests", ErrNotMeasured, p.Name, r.Kind)
-		}
-
-		if r.CrossOrigin != CrossOriginNone && !slices.Contains(elements, r.Kind) {
-			return nil, fmt.Errorf("mimicry: %s requests take no crossorigin attribute", r.Kind)
-		}
-
-		if (r.Credentials != CredentialsSameOrigin || r.NoCORS) && r.Kind != Fetch && (r.Kind != XHR || r.NoCORS) {
-			return nil, fmt.Errorf("mimicry: %s requests take no credentials mode or no-cors", r.Kind)
-		}
-
-		// No browser sends these: the Fetch standard's Request constructor
-		// refuses a no-cors one, and sendBeacon always POSTs.
-		if r.NoCORS && !cors.SafelistedMethod(req.Method) {
-			return nil, fmt.Errorf("mimicry: a no-cors fetch() cannot use method %s, only GET, HEAD or POST", req.Method)
-		}
-
-		if r.Kind == Beacon && req.Method != http.MethodPost {
-			return nil, fmt.Errorf("mimicry: a beacon is a POST, not %s", req.Method)
-		}
-
-		list, h1, variants, weight, emptyBody = kind.Headers, kind.HTTP1, kind.Variants, kind.Weight, kind.EmptyBody
-	}
-
 	ctx := p.Context
 	if ctx == nil {
 		ctx = &profile.Context{}
 	}
 
-	redirected := len(chain) > 1
-	if redirected {
-		// http.Client sets Referer to the previous URL when it follows a
-		// redirect, as the caller spelled it (the chain is canonical);
-		// browsers keep the page's. A caller's own value stays.
-		prev := *chain[len(chain)-2]
+	return resolver{
+		p:          p,
+		req:        req,
+		r:          r,
+		from:       from,
+		ctx:        ctx,
+		h:          h,
+		target:     target,
+		chain:      chain,
+		redirected: len(chain) > 1,
+	}
+}
 
-		prev.User = nil
-
-		if ref, err := url.Parse(h.Get("Referer")); err == nil {
-			if c, err := canonicalURL(ref, p); err == nil && weburl.String(c) == weburl.String(&prev) {
-				h.Del("Referer")
-			}
-		}
+// checkRequest refuses a Request no browser makes, or one of a kind the
+// profile has no captures of, and returns the lists it takes: its kind's,
+// or the profile's own for a navigation.
+func (rs *resolver) checkRequest() (kindLists, error) {
+	p, req, r := rs.p, rs.req, rs.r
+	if r.Stylesheet != nil && r.Kind != Font && r.Kind != Image {
+		return kindLists{}, fmt.Errorf("mimicry: %s requests take no stylesheet: CSS loads fonts and images", r.Kind)
 	}
 
+	if r.ClientHints < HintsDefault || r.ClientHints > HintsWithheld {
+		return kindLists{}, fmt.Errorf("mimicry: unknown Request.ClientHints %d", int(r.ClientHints))
+	}
+
+	if r.Kind == Navigate {
+		if r.Priority != PriorityAuto || r.CrossOrigin != CrossOriginNone || r.Credentials != CredentialsSameOrigin || r.NoCORS {
+			return kindLists{}, errors.New("mimicry: a navigation takes no priority, crossorigin, credentials or mode")
+		}
+
+		if r.ClientHints != HintsDefault {
+			return kindLists{}, errors.New("mimicry: a navigation takes no Request.ClientHints: it sends what its own origin opted in to")
+		}
+
+		if rs.from == nil && req.Method != http.MethodGet && req.Method != http.MethodHead {
+			// Only a page's form makes a navigation that is not a GET: no
+			// browser types one into the address bar.
+			return kindLists{}, fmt.Errorf("mimicry: a %s navigation needs Request.From, the page whose form sends it; an API call is a Fetch", req.Method)
+		}
+
+		l := kindLists{list: p.Headers, variants: p.Variants, emptyBody: p.EmptyBody}
+		if p.HTTP1 != nil {
+			l.h1 = p.HTTP1.Headers
+		}
+
+		return l, nil
+	}
+
+	name, ok := profileKinds[r.Kind]
+	if !ok {
+		return kindLists{}, fmt.Errorf("mimicry: unknown request kind %d", int(r.Kind))
+	}
+
+	kind := p.Kinds[name]
+	if kind == nil {
+		return kindLists{}, fmt.Errorf("%w: profile %s has no %s requests", ErrNotMeasured, p.Name, r.Kind)
+	}
+
+	if r.CrossOrigin != CrossOriginNone && !slices.Contains(elements, r.Kind) {
+		return kindLists{}, fmt.Errorf("mimicry: %s requests take no crossorigin attribute", r.Kind)
+	}
+
+	if (r.Credentials != CredentialsSameOrigin || r.NoCORS) && r.Kind != Fetch && (r.Kind != XHR || r.NoCORS) {
+		return kindLists{}, fmt.Errorf("mimicry: %s requests take no credentials mode or no-cors", r.Kind)
+	}
+
+	// No browser sends these: the Fetch standard's Request constructor
+	// refuses a no-cors one, and sendBeacon always POSTs.
+	if r.NoCORS && !cors.SafelistedMethod(req.Method) {
+		return kindLists{}, fmt.Errorf("mimicry: a no-cors fetch() cannot use method %s, only GET, HEAD or POST", req.Method)
+	}
+
+	if r.Kind == Beacon && req.Method != http.MethodPost {
+		return kindLists{}, fmt.Errorf("mimicry: a beacon is a POST, not %s", req.Method)
+	}
+
+	return kindLists{kind: kind, list: kind.Headers, h1: kind.HTTP1, variants: kind.Variants, weight: kind.Weight, emptyBody: kind.EmptyBody}, nil
+}
+
+// kindLists is what a request's kind (or, for a navigation, the profile)
+// sends: its lists, variants, HTTP/2 weight and empty-body rule.
+type kindLists struct {
+	// kind is the request's kind (nil: a navigation).
+	kind      *profile.Kind
+	list, h1  []profile.Header
+	variants  []profile.Variant
+	weight    uint8
+	emptyBody *profile.EmptyBody
+}
+
+// dropRedirectReferer deletes the Referer http.Client set when it followed
+// the redirect to this request.
+func (rs *resolver) dropRedirectReferer() {
+	// http.Client sets Referer to the previous URL when it follows a
+	// redirect, as the caller spelled it (the chain is canonical);
+	// browsers keep the page's. A caller's own value stays.
+	prev := *rs.chain[len(rs.chain)-2]
+
+	prev.User = nil
+
+	if ref, err := url.Parse(rs.h.Get("Referer")); err == nil {
+		if c, err := canonicalURL(ref, rs.p); err == nil && weburl.String(c) == weburl.String(&prev) {
+			rs.h.Del("Referer")
+		}
+	}
+}
+
+// chainRel is how a request's redirect chain relates to its page.
+type chainRel struct {
 	// site is sec-fetch-site, the most distant relation along the chain
 	// (from the last cross-site hop under redirects.navigationSite
 	// restart); targetSite is this URL's own, which picks the order.
+	site, targetSite string
+	// crossOrigin: the target is another origin than the page's.
 	// tainted means Origin: null (Fetch standard); sameOrigin is a chain
 	// that never left the page's origin.
-	site, targetSite := "none", "none"
-	crossOrigin, tainted, sameOrigin := false, false, true
+	crossOrigin, tainted, sameOrigin bool
+}
 
-	if from != nil {
-		targetSite, crossOrigin = relation(from, target)
-		site = targetSite
-
-		counted := 0
-
-		if r.Kind == Navigate && p.Redirects != nil && p.Redirects.NavigationSite == profile.RedirectSiteRestart {
-			for i := len(chain) - 1; i > 0; i-- {
-				if rel, _ := relation(chain[i-1], chain[i]); rel == "cross-site" {
-					counted = i
-					break
-				}
-			}
-		}
-
-		for i, u := range chain {
-			s, other := relation(from, u)
-			if i >= counted && siteRank[s] > siteRank[site] {
-				site = s
-			}
-
-			sameOrigin = sameOrigin && !other
-		}
-
-		tainted = isTainted(from, chain)
+// chainRelation relates the request's chain to its page ("none" without
+// one).
+func (rs *resolver) chainRelation() chainRel {
+	rel := chainRel{site: "none", targetSite: "none", sameOrigin: true}
+	if rs.from == nil {
+		return rel
 	}
 
-	if r.Kind == Beacon && targetSite == "cross-site" && p.Context != nil && p.Context.BlocksCrossSiteBeacons {
-		// Brave's Shields drop it: the browser never sends one.
-		return nil, fmt.Errorf("%w: profile %s sends no beacon to another site (profile.Context.BlocksCrossSiteBeacons)", ErrBlocked, p.Name)
+	rel.targetSite, rel.crossOrigin = relation(rs.from, rs.target)
+	rel.site = rel.targetSite
+
+	counted := 0
+
+	if rs.r.Kind == Navigate && rs.p.Redirects != nil && rs.p.Redirects.NavigationSite == profile.RedirectSiteRestart {
+		for i := len(rs.chain) - 1; i > 0; i-- {
+			if s, _ := relation(rs.chain[i-1], rs.chain[i]); s == "cross-site" {
+				counted = i
+				break
+			}
+		}
 	}
 
-	values := map[string]string{}
+	for i, u := range rs.chain {
+		s, other := relation(rs.from, u)
+		if i >= counted && siteRank[s] > siteRank[rel.site] {
+			rel.site = s
+		}
+
+		rel.sameOrigin = rel.sameOrigin && !other
+	}
+
+	rel.tainted = isTainted(rs.from, rs.chain)
+
+	return rel
+}
+
+// fetchMode is the request's sec-fetch-mode: its crossorigin attribute's
+// or no-cors, else its list's.
+func fetchMode(r Request, list []profile.Header) string {
 	mode := valueOf(list, "sec-fetch-mode")
 
 	switch {
@@ -185,44 +344,56 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		mode = "no-cors"
 	}
 
-	if r.Kind != Navigate {
+	return mode
+}
+
+// fetchValues starts the computed values with the request's Sec-Fetch-Mode
+// and Sec-Fetch-Site.
+func (rs *resolver) fetchValues(mode, site string) map[string]string {
+	values := map[string]string{}
+	if rs.r.Kind != Navigate {
 		values["sec-fetch-mode"] = mode
 	}
 
-	if r.Kind != Navigate || from != nil || redirected {
+	if rs.r.Kind != Navigate || rs.from != nil || rs.redirected {
 		// A typed navigation's redirect keeps sec-fetch-site none, which
 		// its hop's list leaves to fill.
 		values["sec-fetch-site"] = site
 	}
 
-	// Credentials: fetch() and XHR follow their credentials mode
-	// (same-origin by default, whatever the mode); elements carry them in
-	// no-cors mode, and in CORS mode only same-origin unless
-	// crossorigin="use-credentials"; navigations, frames and beacons always.
-	var credentialed bool
+	return values
+}
+
+// credentialedFor reports whether the request carries credentials
+// (cookies): fetch() and XHR follow their credentials mode (same-origin by
+// default, whatever the mode); elements carry them in no-cors mode, and in
+// CORS mode only same-origin unless crossorigin="use-credentials";
+// navigations, frames and beacons always.
+func credentialedFor(r Request, mode string, sameOrigin bool) bool {
 	switch {
 	case r.Kind == Preflight:
 		// A preflight never carries credentials (Fetch standard), as
 		// every browser's captures show.
-		credentialed = false
+		return false
 	case r.Kind == Fetch || r.Kind == XHR:
-		credentialed = r.Credentials == CredentialsInclude || (r.Credentials == CredentialsSameOrigin && sameOrigin)
+		return r.Credentials == CredentialsInclude || (r.Credentials == CredentialsSameOrigin && sameOrigin)
 	case mode == "cors":
-		credentialed = sameOrigin || r.CrossOrigin == CrossOriginUseCredentials
+		return sameOrigin || r.CrossOrigin == CrossOriginUseCredentials
 	default:
-		credentialed = true
+		return true
 	}
+}
 
-	if !credentialed {
-		delHeader(h, "Cookie")
-	}
-
+// addRequestValues adds the request's Origin, Referer,
+// Sec-Fetch-Storage-Access and a preflight's Content-Length to values, and
+// reports whether it sends Origin.
+func (rs *resolver) addRequestValues(values map[string]string, mode, targetSite string, credentialed bool) (bool, error) {
 	// Origin: on every request but GET and HEAD, and on CORS requests to
 	// another origin (or same-origin element ones, where the browser does);
 	// "null" once the chain is tainted.
-	sentOrigin, err := originOf(p, ctx, req, r, mode, from)
+	sentOrigin, err := originOf(rs.p, rs.ctx, rs.req, rs.r, mode, rs.from)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 
 	sendOrigin := sentOrigin != ""
@@ -230,52 +401,64 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		values["origin"] = sentOrigin
 	}
 
-	referrerURL := from
-	if r.Stylesheet != nil && ctx.StylesheetReferrer {
-		referrerURL = r.Stylesheet
+	referrerURL := rs.from
+	if rs.r.Stylesheet != nil && rs.ctx.StylesheetReferrer {
+		referrerURL = rs.r.Stylesheet
 	}
 
-	if ref := referrer(referrerURL, chain); ref != "" {
+	if ref := referrer(referrerURL, rs.chain); ref != "" {
 		values["referer"] = ref
 	}
 
-	if targetSite == "cross-site" && credentialed && ctx.StorageAccess != "" {
-		values["sec-fetch-storage-access"] = ctx.StorageAccess
+	if targetSite == "cross-site" && credentialed && rs.ctx.StorageAccess != "" {
+		values["sec-fetch-storage-access"] = rs.ctx.StorageAccess
 	}
 
-	if r.Kind == Preflight {
+	if rs.r.Kind == Preflight {
 		// Safari sends an empty preflight's length; lists without the
 		// slot drop it.
 		values["content-length"] = "0"
 	}
 
+	return sendOrigin, nil
+}
+
+// newSending starts the request's sending: its headers, credentials,
+// cookie request, CORS origin and connection partition.
+func (rs *resolver) newSending(values map[string]string, mode string, rel chainRel, credentialed, sendOrigin bool) *sending {
+	r := rs.r
 	// Connections: Chrome keeps credential-less requests, and a cross-site
 	// frame's navigation, on connections of their own.
 	s := &sending{
-		header:       h,
+		header:       rs.h,
 		credentialed: credentialed,
 		cookies: cookies.Request{
-			URL:        target,
-			Method:     req.Method,
+			URL:        rs.target,
+			Method:     rs.req.Method,
 			Navigation: r.Kind == Navigate,
-			Page:       from,
-			Redirects:  chain[:len(chain)-1],
+			Page:       rs.from,
+			Redirects:  rs.chain[:len(rs.chain)-1],
 			WebSocket:  r.Kind == kindWebSocket,
 		},
 	}
-	if sendOrigin && mode == "cors" && (crossOrigin || tainted) && (r.Kind == Fetch || r.Kind == XHR || slices.Contains(elements, r.Kind)) {
+	if sendOrigin && mode == "cors" && (rel.crossOrigin || rel.tainted) && (r.Kind == Fetch || r.Kind == XHR || slices.Contains(elements, r.Kind)) {
 		s.corsOrigin = values["origin"]
 	}
 
 	switch {
-	case ctx.FrameConnections && r.Kind == Frame && targetSite == "cross-site":
-		s.partition = framePartition(target)
-	case ctx.AnonymousConnections && !credentialed:
+	case rs.ctx.FrameConnections && r.Kind == Frame && rel.targetSite == "cross-site":
+		s.partition = framePartition(rs.target)
+	case rs.ctx.AnonymousConnections && !credentialed:
 		s.partition = "anonymous"
 	}
 
-	// h3Only: the request's priority was measured over HTTP/3 only
-	// (http3.high, http3.low), so a TCP connection refuses it.
+	return s
+}
+
+// urgencyFor returns the measured urgency of the request's fetchpriority
+// (nil: auto, the kind's own), and whether it was measured over HTTP/3
+// only (http3.high, http3.low), so a TCP connection refuses it.
+func urgencyFor(p *profile.Spec, kind *profile.Kind, r Request) (*profile.Urgency, bool, error) {
 	h3Only := false
 	switch r.Priority {
 	case PriorityHigh, PriorityLow:
@@ -302,30 +485,43 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		}
 
 		if u == nil {
-			return nil, fmt.Errorf("%w: profile %s has no measured fetchpriority %s for %s requests", ErrNotMeasured, p.Name, map[Priority]string{PriorityHigh: "high", PriorityLow: "low"}[r.Priority], r.Kind)
+			return nil, false, fmt.Errorf("%w: profile %s has no measured fetchpriority %s for %s requests", ErrNotMeasured, p.Name, map[Priority]string{PriorityHigh: "high", PriorityLow: "low"}[r.Priority], r.Kind)
 		}
 
-		values["priority"] = u.Priority
-		if u.Priority == "" {
-			// The browser sends none: suppress the kind's default.
-			if !hasHeader(h, "Priority") {
-				h["Priority"] = nil
-			}
-		}
-
-		if u.Weight != 0 {
-			weight = u.Weight
-		}
+		return u, h3Only, nil
 
 	case PriorityAuto:
 		// The kind's own priority.
 	}
 
-	// The order: the variant matching this request's conditions, else the
-	// kind's own. A redirected request of a kind with redirected variants
-	// takes only its exact one; a non-secure request never takes the
-	// secure lists.
-	set := pageSet(h, list)
+	return nil, false, nil
+}
+
+// applyUrgency sets the request's Priority to u's and returns its HTTP/2
+// weight (u's, else weight).
+func (rs *resolver) applyUrgency(u *profile.Urgency, values map[string]string, weight uint8) uint8 {
+	values["priority"] = u.Priority
+	if u.Priority == "" {
+		// The browser sends none: suppress the kind's default.
+		if !hasHeader(rs.h, "Priority") {
+			rs.h["Priority"] = nil
+		}
+	}
+
+	if u.Weight != 0 {
+		weight = u.Weight
+	}
+
+	return weight
+}
+
+// pageSetFor reports whether the page set headers of its own that pick the
+// order, the header table that places them (fetch() and XHR, whose page
+// headers it combines), and whether the request takes a Range variant.
+func (rs *resolver) pageSetFor(list []profile.Header, variants []profile.Variant) (set bool, table *profile.HeaderTable, rng bool) {
+	h, r := rs.h, rs.r
+
+	set = pageSet(h, list)
 	switch r.Kind {
 	case Preflight:
 		// A preflight carries the page's headers by name only
@@ -340,9 +536,8 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		// A page's headers decide.
 	}
 
-	var table *profile.HeaderTable
 	if r.Kind == Fetch || r.Kind == XHR {
-		table = ctx.HeaderTable
+		table = rs.ctx.HeaderTable
 
 		combinePageHeaders(h, list)
 	}
@@ -352,7 +547,6 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 	// sends with it (identity); Range is then none of the page's own
 	// headers. A profile without Range variants (no range capture) sends
 	// it as before, a page header in the kind's lists (decision 0076).
-	rng := false
 	if (r.Kind == Fetch || r.Kind == XHR) && carries(h, "Range") {
 		rng = slices.ContainsFunc(variants, func(v profile.Variant) bool {
 			return v.Range
@@ -366,14 +560,23 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		set = pageSet(without, list)
 	}
 
+	return set, table, rng
+}
+
+// conditionFor returns the request's variant condition.
+func (rs *resolver) conditionFor(mode string, set, rng, sendOrigin bool, targetSite string) (profile.Condition, error) {
+	p, req, r, chain, target := rs.p, rs.req, rs.r, rs.chain, rs.target
+
 	cond := profile.Condition{
 		Site:        map[string]string{"same-site": profile.SiteSameSite, "cross-site": profile.SiteCrossSite, "none": profile.SiteNone}[targetSite],
 		CORSChecked: (sendOrigin || set) && r.Kind != kindWebSocket,
 		PageSet:     set,
 		// A preflight for a redirect's next URL is a request of its own.
-		Redirected: redirected && r.Kind != Preflight,
-		Insecure:   insecure,
-		Range:      rng,
+		Redirected: rs.redirected && r.Kind != Preflight,
+		// Browsers send Sec-Fetch-*, client hints and their full
+		// Accept-Encoding only to potentially trustworthy URLs.
+		Insecure: !site.Trustworthy(target),
+		Range:    rng,
 	}
 	if req.Method != http.MethodGet {
 		cond.Method = req.Method
@@ -384,14 +587,16 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 
 		cond.CrossOriginRedirect = !isSameOrigin(chain[len(chain)-2], target)
 
-		before, err := originOf(p, ctx, prev, r, mode, from)
+		before, err := originOf(p, rs.ctx, prev, r, mode, rs.from)
 		if err != nil {
-			return nil, err
+			return profile.Condition{}, err
 		}
 
 		cond.OriginBeforeRedirect = before != ""
 		cond.MethodChangedByRedirect = methodOf(prev) != methodOf(req)
-		cond.InsecureBeforeRedirect = insecureBefore
+		// The request a redirect answered went to a non-secure URL
+		// (http:// upgraded to https://).
+		cond.InsecureBeforeRedirect = !site.Trustworthy(chain[len(chain)-2])
 
 		if r.Kind == Navigate {
 			rel, _ := relation(chain[len(chain)-2], target)
@@ -400,19 +605,28 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		}
 	}
 
+	return cond, nil
+}
+
+// pickVariant returns the index of the variant cond takes (-1: the kind's
+// own lists), whether it was measured on this condition (not a non-secure
+// fallback), and whether the request is a user's navigation (user: a typed
+// URL, a link, a clicked form), which sends Sec-Fetch-User.
+func (rs *resolver) pickVariant(variants []profile.Variant, cond profile.Condition, table *profile.HeaderTable, sendOrigin bool) (i int, measured, user bool, err error) {
+	p, req, r := rs.p, rs.req, rs.r
 	if cond.Range && cond.PageSet {
 		// No capture shows a ranged request with headers of the page's own.
-		return nil, fmt.Errorf("%w: profile %s has no %s request carrying Range with other headers the page set", ErrNotMeasured, p.Name, r.Kind)
+		return 0, false, false, fmt.Errorf("%w: profile %s has no %s request carrying Range with other headers the page set", ErrNotMeasured, p.Name, r.Kind)
 	}
 
-	i := slices.IndexFunc(variants, func(v profile.Variant) bool {
+	i = slices.IndexFunc(variants, func(v profile.Variant) bool {
 		return v.Condition() == cond
 	})
-	if i < 0 && set && table != nil {
+	if i < 0 && cond.PageSet && table != nil {
 		if cond.Redirected && !table.Redirected {
 			// The captures do not show the table ordering a redirect's
 			// request: only a capture of this condition says how.
-			return nil, fmt.Errorf("%w: profile %s has no %s request after a redirect with headers the page set for method %q, site %q, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.Insecure)
+			return 0, false, false, fmt.Errorf("%w: profile %s has no %s request after a redirect with headers the page set for method %q, site %q, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.Insecure)
 		}
 
 		// The browser's header table places the page's headers among its
@@ -427,7 +641,7 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 	}
 
 	if i < 0 && cond.Range {
-		return nil, fmt.Errorf("%w: profile %s has no %s request carrying Range for method %q, site %q, CORS-checked %v, redirected %v, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.Redirected, cond.Insecure)
+		return 0, false, false, fmt.Errorf("%w: profile %s has no %s request carrying Range for method %q, site %q, CORS-checked %v, redirected %v, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.Redirected, cond.Insecure)
 	}
 
 	if i < 0 && cond.Redirected && slices.ContainsFunc(variants, func(v profile.Variant) bool {
@@ -436,123 +650,121 @@ func resolve(p *profile.Spec, req *http.Request, r Request, from *url.URL, confi
 		// The kind's redirects were captured, and browsers order a
 		// redirect's request by how it was made (Safari rebuilds it
 		// whole): no other list is this one.
-		return nil, fmt.Errorf("%w: profile %s has no %s request after a redirect for method %q, site %q, CORS-checked %v, page-set headers %v, cross-origin redirect %v, cross-site redirect %v, Origin before the redirect %v, method changed by the redirect %v, non-secure before the redirect %v, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.PageSet, cond.CrossOriginRedirect, cond.CrossSiteRedirect, cond.OriginBeforeRedirect, cond.MethodChangedByRedirect, cond.InsecureBeforeRedirect, cond.Insecure)
+		return 0, false, false, fmt.Errorf("%w: profile %s has no %s request after a redirect for method %q, site %q, CORS-checked %v, page-set headers %v, cross-origin redirect %v, cross-site redirect %v, Origin before the redirect %v, method changed by the redirect %v, non-secure before the redirect %v, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.PageSet, cond.CrossOriginRedirect, cond.CrossSiteRedirect, cond.OriginBeforeRedirect, cond.MethodChangedByRedirect, cond.InsecureBeforeRedirect, cond.Insecure)
 	}
 
-	// user: a user's navigation (a typed URL, a link, a clicked form),
-	// which sends Sec-Fetch-User, in a variant's condition.
-	user := r.Kind == Navigate && i >= 0 && !cond.Insecure && userNavigation(p, req, cond.Redirected, h)
+	user = r.Kind == Navigate && i >= 0 && !cond.Insecure && userNavigation(p, req, cond.Redirected, rs.h)
 	if user && !placesHeader(variants[i].Headers, "sec-fetch-user") {
 		// The variant was measured on navigations without it (a
 		// script's): where the browser places it is not measured.
-		return nil, fmt.Errorf("%w: profile %s has no %s navigation sending Sec-Fetch-User (a typed URL, a link or a clicked form) for site %q, redirected %v, cross-origin redirect %v; a script's navigation suppresses it (a nil Sec-Fetch-User header)", ErrNotMeasured, p.Name, methodOf(req), cond.Site, cond.Redirected, cond.CrossOriginRedirect)
+		return 0, false, false, fmt.Errorf("%w: profile %s has no %s navigation sending Sec-Fetch-User (a typed URL, a link or a clicked form) for site %q, redirected %v, cross-origin redirect %v; a script's navigation suppresses it (a nil Sec-Fetch-User header)", ErrNotMeasured, p.Name, methodOf(req), cond.Site, cond.Redirected, cond.CrossOriginRedirect)
 	}
 
-	measured := i >= 0
+	measured = i >= 0
 	if i < 0 && cond.Insecure {
 		i = slices.IndexFunc(variants, func(v profile.Variant) bool {
 			return v.Insecure && v.Method == "" && v.Site == "" && !v.CORSChecked && !v.PageSet && !v.Redirected
 		})
 		if i < 0 {
-			return nil, fmt.Errorf("%w: profile %s has no %s request to a non-secure origin (http://) for method %q, site %q, CORS-checked %v, page-set headers %v, redirected %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.PageSet, cond.Redirected)
+			return 0, false, false, fmt.Errorf("%w: profile %s has no %s request to a non-secure origin (http://) for method %q, site %q, CORS-checked %v, page-set headers %v, redirected %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.PageSet, cond.Redirected)
 		}
 	}
 
-	if i >= 0 {
-		list, h1 = variants[i].Headers, variants[i].HTTP1
+	return i, measured, user, nil
+}
+
+// withPageHints joins the client hints the request's page opted in to with
+// list and h1, and returns the header table run they take (nil: none).
+func (rs *resolver) withPageHints(hints *hintsOut, list, h1 []profile.Header) ([]profile.Header, []profile.Header, *profile.HeaderTable) {
+	nav := rs.r.Kind == Navigate || rs.r.Kind == Frame
+
+	var run *profile.HeaderTable
+
+	list, run = withHints(rs.p.ClientHints, list, hints, nav, rs.ctx.HeaderTable)
+	if len(h1) > 0 {
+		h1, _ = withHints(rs.p.ClientHints, h1, hints, nav, rs.ctx.HeaderTable)
 	}
 
-	// The client hints the request's page opted in to join its list
-	// (decision 0055).
-	ownRun := false
-	if hints != nil {
-		nav := r.Kind == Navigate || r.Kind == Frame
+	return list, h1, run
+}
 
-		var run *profile.HeaderTable
-
-		list, run = withHints(p.ClientHints, list, hints, nav, ctx.HeaderTable)
-		if len(h1) > 0 {
-			h1, _ = withHints(p.ClientHints, h1, hints, nav, ctx.HeaderTable)
-		}
-
-		if run != nil {
-			table, ownRun = run, true
-		}
+// checkOriginPlaced refuses an Origin that a fallback list (the kind's own,
+// or its non-secure one) has no slot for: it was measured only on requests
+// without one, so it cannot say where this one sends it. Non-secure lists
+// are HTTP/1.1 only.
+func (rs *resolver) checkOriginPlaced(cond profile.Condition, list, h1 []profile.Header) error {
+	placing := list
+	if cond.Insecure {
+		placing = h1
 	}
 
-	if p.ClientHints != nil {
-		s.hints = sentHints(p.ClientHints, list)
+	if !slices.ContainsFunc(placing, func(hd profile.Header) bool {
+		return strings.EqualFold(hd.Name, "origin")
+	}) {
+		return fmt.Errorf("%w: profile %s has no %s request with Origin for method %q, site %q, CORS-checked %v, page-set headers %v, redirected %v, non-secure %v", ErrNotMeasured, rs.p.Name, rs.r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.PageSet, cond.Redirected, cond.Insecure)
 	}
 
-	s.cond, s.variant = cond, i
-	// A variant measured over HTTP/2 only has no HTTP/1.1 list, and one
-	// measured over HTTP/1.1 only on a script's navigations no slot for a
-	// user's Sec-Fetch-User: the connection refuses it if it turns out to
-	// be HTTP/1.1.
-	noHTTP1 := i >= 0 && (len(h1) == 0 || user && !placesHeader(h1, "sec-fetch-user")) && p.HTTP1 != nil
-	if _, ok := values["origin"]; ok && !measured {
-		// A fallback list (the kind's own, or its non-secure one) without
-		// an Origin slot was measured only on requests without one: it
-		// cannot say where this one sends it. Non-secure lists are
-		// HTTP/1.1 only.
-		placing := list
-		if cond.Insecure {
-			placing = h1
-		}
+	return nil
+}
 
-		if !slices.ContainsFunc(placing, func(hd profile.Header) bool {
-			return strings.EqualFold(hd.Name, "origin")
-		}) {
-			return nil, fmt.Errorf("%w: profile %s has no %s request with Origin for method %q, site %q, CORS-checked %v, page-set headers %v, redirected %v, non-secure %v", ErrNotMeasured, p.Name, r.Kind, cond.Method, cond.Site, cond.CORSChecked, cond.PageSet, cond.Redirected, cond.Insecure)
-		}
+// addAcceptLanguage sets Accept-Language to the list's (else the HTTP/1.1
+// list's) with its last q value languageQ.
+func addAcceptLanguage(values map[string]string, languageQ string, list, h1 []profile.Header) {
+	value := valueOf(list, "accept-language")
+	if value == "" {
+		value = valueOf(h1, "Accept-Language")
 	}
 
-	if languageQ != "" && r.Kind != Preflight {
-		value := valueOf(list, "accept-language")
-		if value == "" {
-			value = valueOf(h1, "Accept-Language")
-		}
-
-		if value != "" {
-			values["accept-language"] = withQ(value, languageQ)
-		}
+	if value != "" {
+		values["accept-language"] = withQ(value, languageQ)
 	}
+}
 
-	if r.Kind == Navigate && i < 0 && len(values) == 0 && cond.Method == "" && !cond.Insecure && hints == nil {
-		// A typed GET navigation: the profile's own lists.
-		return s, nil
-	}
+// planFlags are the plan's flags resolve decided along the way.
+type planFlags struct {
+	// noHTTP1: the variant has no HTTP/1.1 list for this request.
+	noHTTP1 bool
+	// h3Only: the priority was measured over HTTP/3 only.
+	h3Only bool
+	// ownRun: table is the page's client hints' own run.
+	ownRun bool
+	// measured: the list was measured on this request's condition.
+	measured bool
+}
 
+// plan returns the request's header plan: l's lists filled with values.
+func (rs *resolver) plan(l kindLists, values map[string]string, f planFlags, table *profile.HeaderTable) *headerorder.Plan {
+	req, r, emptyBody := rs.req, rs.r, l.emptyBody
 	// A POST or PUT without a body may send content-length: 0, where the
 	// list places it or last (profile.EmptyBody).
-	zero := (req.Body == nil || req.Body == http.NoBody) && emptyBody != nil && slices.Contains(emptyBody.ContentLength, methodOf(req)) && (emptyBody.Last || placesHeader(list, "content-length"))
+	zero := (req.Body == nil || req.Body == http.NoBody) && emptyBody != nil && slices.Contains(emptyBody.ContentLength, methodOf(req)) && (emptyBody.Last || placesHeader(l.list, "content-length"))
 
-	s.plan = &headerorder.Plan{
+	plan := &headerorder.Plan{
 		Kind:    profileKinds[r.Kind],
-		Headers: fill(list, values),
-		NoHTTP1: noHTTP1,
+		Headers: fill(l.list, values),
+		NoHTTP1: f.noHTTP1,
 		// Measured over HTTP/3 only: refused on TCP.
-		HTTP3Only: h3Only,
-		Weight:    weight,
+		HTTP3Only: f.h3Only,
+		Weight:    l.weight,
 		Table:     table,
-		OwnRun:    ownRun,
+		OwnRun:    f.ownRun,
 		// fetch()'s Headers object lowercases names; XHR keeps the
 		// page's spelling (headers-order capture, over HTTP/1.1).
 		LowerOwn: r.Kind == Fetch,
 		// A body whose measured list has no content-length goes without
 		// one (Safari's redirected PATCH and POST after a preflight).
-		NoContentLength: measured && req.Body != nil && req.Body != http.NoBody && !slices.ContainsFunc(list, func(hd profile.Header) bool {
+		NoContentLength: f.measured && req.Body != nil && req.Body != http.NoBody && !slices.ContainsFunc(l.list, func(hd profile.Header) bool {
 			return strings.EqualFold(hd.Name, "content-length")
 		}),
 		ZeroContentLength:     zero,
 		ZeroContentLengthLast: zero && emptyBody.Last,
 		EmptyData:             zero && emptyBody.Data,
 	}
-	if len(h1) > 0 {
-		s.plan.HTTP1 = fill(h1, values)
+	if len(l.h1) > 0 {
+		plan.HTTP1 = fill(l.h1, values)
 	}
 
-	return s, nil
+	return plan
 }
 
 // fill copies list with the computed values set, case-blind. A computed
