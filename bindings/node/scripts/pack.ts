@@ -11,11 +11,10 @@
 // Linux has one package per architecture for glibc and musl alike: the core
 // is static (CGO_ENABLED=0), so no `libc` field narrows it.
 //
-//   node scripts/pack.ts                 every platform
-//   node scripts/pack.ts --host          this platform only (CI's smoke test)
-//   node scripts/pack.ts --version 1.2.3 the version to stamp (default package.json's)
-//   node scripts/pack.ts --core <dir>    take the cores bindings/build-core.sh
-//                                        built there instead of building them
+//   node scripts/pack.ts --core <dir>    every platform, with the cores
+//                                        bindings/build-core.sh <dir> built
+//   ... --host                           this platform only
+//   ... --version 1.2.3                  the version to stamp (default package.json's)
 
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,6 +53,9 @@ const flag = (name: string): string | undefined => {
 };
 const version = flag("--version") ?? pkg.version;
 const coreDir = flag("--core");
+if (coreDir === undefined) {
+  throw new Error("--core <dir> is needed: the cores bindings/build-core.sh built there (bash ../build-core.sh <dir> [v<version>])");
+}
 
 // Node's platform and arch, and Go's.
 const targets = [
@@ -86,15 +88,7 @@ for (const t of targets) {
   const exe = t.platform === "win32" ? "mimicry-core.exe" : "mimicry-core";
   mkdirSync(join(dir, "bin"), { recursive: true });
 
-  if (coreDir === undefined) {
-    execFileSync("go", ["build", "-trimpath", "-ldflags", `-s -w -X main.version=v${version}`, "-o", join(dir, "bin", exe), "./cmd/mimicry-core"], {
-      cwd: repo,
-      env: { ...process.env, CGO_ENABLED: "0", GOOS: t.goos, GOARCH: t.goarch },
-      stdio: "inherit",
-    });
-  } else {
-    copyFileSync(join(coreDir, `mimicry-core-${t.goos}-${t.goarch}${t.platform === "win32" ? ".exe" : ""}`), join(dir, "bin", exe));
-  }
+  copyFileSync(join(coreDir, `mimicry-core-${t.goos}-${t.goarch}${t.platform === "win32" ? ".exe" : ""}`), join(dir, "bin", exe));
   chmodSync(join(dir, "bin", exe), 0o755);
   copyFileSync(join(repo, "LICENSE"), join(dir, "LICENSE"));
   writeFileSync(

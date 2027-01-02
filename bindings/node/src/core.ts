@@ -41,8 +41,9 @@ const exitGrace = 2000;
 
 /**
  * The core binary: MIMICRY_CORE when set (an absolute path, for
- * development: `go build ./cmd/mimicry-core`), else the one in this
- * platform's package (`@<name>/<platform>-<arch>`, an optional dependency).
+ * development: `bash bindings/build-core.sh --host <dir>`), else the one
+ * in this platform's package (`@<name>/<platform>-<arch>`, an optional
+ * dependency).
  * Never looked up in PATH.
  */
 export function corePath(): string {

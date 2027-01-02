@@ -242,7 +242,8 @@ From the repository root, with Go and [uv](https://docs.astral.sh/uv/):
 ```sh
 moon run python:test python:lint   # builds the core into src/mimicry/_bin, then pytest; ruff and mypy
 moon run python:proto              # after editing proto/: regenerates src/mimicry/_pb (buf, pinned)
-bash bindings/python/build-wheels.sh dist   # every platform's wheel, its core cross-compiled
+bash bindings/build-core.sh /tmp/core && MIMICRY_CORE_DIR=/tmp/core \
+  bash bindings/python/build-wheels.sh dist   # every platform's wheel, with every platform's core
 ```
 
-Without moon: `CGO_ENABLED=0 go build -o bindings/python/src/mimicry/_bin/ ./cmd/mimicry-core` (PowerShell: `$env:CGO_ENABLED=0` first; with a directory for `-o`, Go names the binary, `mimicry-core.exe` on Windows), then `uv run pytest` in `bindings/python`. `MIMICRY_CORE` (an absolute path) runs another core build. The tests replay the wire protocol's vectors (`proto/testdata/wire`), check the generated code against the schema, and run the SDK against a local TLS and WebSocket server; `internal/harness/e2e/python_test.go` checks that requests through the SDK are the Go client's on the wire (`MIMICRY_PYTHON=bindings/python/.venv/bin/python go test -run TestPythonSDK ./e2e` in `internal/harness`; a relative path there is the repository root's).
+Without moon: `bash bindings/build-core.sh --host bindings/python/src/mimicry/_bin` (`mimicry-core.exe` on Windows; Git Bash there), then `uv run pytest` in `bindings/python`. `MIMICRY_CORE` (an absolute path) runs another core build. The tests replay the wire protocol's vectors (`proto/testdata/wire`), check the generated code against the schema, and run the SDK against a local TLS and WebSocket server; `internal/harness/e2e/python_test.go` checks that requests through the SDK are the Go client's on the wire (`MIMICRY_PYTHON=bindings/python/.venv/bin/python go test -run TestPythonSDK ./e2e` in `internal/harness`; a relative path there is the repository root's).

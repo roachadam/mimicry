@@ -1,15 +1,12 @@
-// Builds mimicry-core for the tests (bun run test runs it first): the command
-// at the repository's root, as released (CGO_ENABLED=0), into .core/. The
-// tests use it through MIMICRY_CORE unless that is already set.
+// Builds mimicry-core for the tests (bun run test runs it first) into .core/,
+// as released but for this machine: bindings/build-core.sh --host. The tests
+// use it through MIMICRY_CORE unless that is already set. Needs bash (on
+// Windows, Git's: node.yml runs the tests from its shell).
 
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
-const out = join(root, ".core", process.platform === "win32" ? "mimicry-core.exe" : "mimicry-core");
-
-execFileSync("go", ["build", "-o", out, "./cmd/mimicry-core"], {
-  cwd: join(root, "..", ".."),
-  env: { ...process.env, CGO_ENABLED: "0" },
+execFileSync("bash", ["../build-core.sh", "--host", ".core"], {
+  cwd: join(import.meta.dirname, ".."),
   stdio: "inherit",
 });
