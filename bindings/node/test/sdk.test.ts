@@ -31,6 +31,7 @@ import {
   MimicryError,
   NetError,
   NotMeasuredError,
+  PinError,
   ProxyError,
   ValidationError,
   VerifyError,
@@ -545,6 +546,36 @@ describe("errors", () => {
     assert.ok(!(e instanceof CORSError));
     assert.equal(e.code, "PROXY");
     assert.ok(e instanceof ProxyError && e.proxy === "http://p:1");
+  });
+
+  test("every matched error keeps its fields, the own code's win", () => {
+    // An HTTPS proxy's pin failure: code PROXY, and a PinError check sees the pin.
+    const e = errorFromPb(
+      create(ErrorSchema, {
+        code: Code.PROXY,
+        matches: [Code.PROXY, Code.PIN],
+        message: "m",
+        pin: { host: "p", presented: ["sha256/x"] },
+        proxy: { proxy: "https://p:443" },
+      }),
+    );
+    assert.ok(e instanceof PinError);
+    assert.deepEqual([e.host, e.presented], ["p", ["sha256/x"]]);
+    assert.ok(e instanceof ProxyError && e.proxy === "https://p:443");
+
+    // Shared names: the own code's header wins.
+    const c = errorFromPb(
+      create(ErrorSchema, {
+        code: Code.CORS,
+        matches: [Code.CORS, Code.PROXY],
+        message: "m",
+        cors: { url: "u", header: [{ name: "a", values: [new TextEncoder().encode("1")] }] },
+        proxy: { proxy: "p", statusCode: 407, header: [{ name: "b", values: [new TextEncoder().encode("2")] }] },
+      }),
+    );
+    assert.ok(c instanceof CORSError && c.url === "u" && c.header !== null);
+    assert.equal(c.header.get("a"), "1");
+    assert.equal(c.header.get("b"), undefined);
   });
 
   test("a refused connection is a NetError, a blocked cross-origin fetch a CORSError", async () => {

@@ -94,6 +94,18 @@ def _seconds(d: Duration | None) -> float | None:
     return float(d)
 
 
+_DEFAULT_DIAL_TIMEOUT = 30.0
+"""The dial timeout when ``Config.dial_timeout`` is unset or zero, seconds
+(Go's ``Config.DialTimeout``)."""
+
+
+def _dial_seconds(config: Any) -> float:
+    """The bound on connecting of a transport made from ``config`` (a
+    :class:`Config`, or ``None`` when unknown)."""
+    s = _seconds(config.dial_timeout) if config is not None else None
+    return s if s else _DEFAULT_DIAL_TIMEOUT
+
+
 def _duration(d: Duration | None, msg: Any) -> None:
     s = _seconds(d)
     if s is None:

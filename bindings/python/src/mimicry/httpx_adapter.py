@@ -47,6 +47,7 @@ from ._types import (
     MultipartPart,
     Options,
     Request,
+    _dial_seconds,
     _form_headers,
 )
 
@@ -230,22 +231,24 @@ def _form_request(headers: Headers, content_type: str, body: bytes) -> tuple[Hea
     return _form_headers(headers, content_type, len(body)), iter((body,)), len(body)
 
 
-def _timeout(request: httpx.Request) -> float | None:
-    """httpx's per-phase timeout as mimicry's whole-exchange timeout.
+def _timeout(request: httpx.Request, dial: float) -> float | None:
+    """httpx's per-phase timeout as mimicry's whole-call timeout.
 
-    mimicry bounds the whole call, not each phase: take the largest of
-    ``connect`` and ``read``.
+    httpx bounds connecting and each wait for the server, as requests does.
+    mimicry bounds the whole call, request and response bodies included, so
+    it gets ``connect + read``, the requests adapter's rule: a request that
+    connects within ``connect`` and is done within ``read`` of that is never
+    cut; long uploads or downloads need a larger timeout. ``read=None``
+    leaves the call without a limit; ``connect=None`` is mimicry's dial
+    bound, ``dial`` seconds.
     """
-    extensions = request.extensions
-    timeout = extensions.get("timeout")
+    timeout = request.extensions.get("timeout")
     if not isinstance(timeout, Mapping):
         return None
-    values: list[float] = []
-    for phase in ("connect", "read"):
-        value = timeout.get(phase)
-        if isinstance(value, (int, float)):
-            values.append(float(value))
-    return max(values) if values else None
+    connect, read = timeout.get("connect"), timeout.get("read")
+    if not isinstance(read, (int, float)):
+        return None
+    return (float(connect) if isinstance(connect, (int, float)) else dial) + float(read)
 
 
 def _http_version(proto: str) -> bytes:
@@ -276,6 +279,7 @@ def _request(
     body: Body,
     content_length: int | None,
     options: Options,
+    dial: float,
 ) -> Request:
     return Request(
         method=request.method,
@@ -284,7 +288,7 @@ def _request(
         body=body,
         content_length=content_length,
         options=options,
-        timeout=_timeout(request),
+        timeout=_timeout(request, dial),
     )
 
 
@@ -303,6 +307,7 @@ class MimicryTransport(httpx.BaseTransport):
         kind: Kind = Kind.FETCH,
         page: str | None = None,
     ) -> None:
+        self._dial = _dial_seconds(transport if isinstance(transport, Config) else None)
         self._transport = mimicry.new_transport(transport) if isinstance(transport, Config) else transport
         self._options = Options(kind=kind, page=page)
         self._defaults = _defaults()
@@ -325,7 +330,7 @@ class MimicryTransport(httpx.BaseTransport):
         else:
             body = _sync_body(cast(httpx.SyncByteStream, request.stream))
             content_length = _content_length(headers)
-        resp = self._transport.round_trip(_request(request, headers, body, content_length, self._options))
+        resp = self._transport.round_trip(_request(request, headers, body, content_length, self._options, self._dial))
         return httpx.Response(
             resp.status_code,
             headers=_headers(resp.headers),
@@ -356,6 +361,7 @@ class AsyncMimicryTransport(httpx.AsyncBaseTransport):
         page: str | None = None,
     ) -> None:
         self._config = transport if isinstance(transport, Config) else None
+        self._dial = _dial_seconds(self._config)
         self._transport: aio.AsyncTransport | None = None if self._config is not None else transport  # type: ignore[assignment]
         self._options = Options(kind=kind, page=page)
         self._defaults = _defaults()
@@ -385,7 +391,7 @@ class AsyncMimicryTransport(httpx.AsyncBaseTransport):
         else:
             body = await _async_body(request.stream)
             content_length = _content_length(headers)
-        resp = await transport.round_trip(_request(request, headers, body, content_length, self._options))
+        resp = await transport.round_trip(_request(request, headers, body, content_length, self._options, self._dial))
         return httpx.Response(
             resp.status_code,
             headers=_headers(resp.headers),

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import requests
@@ -20,9 +20,12 @@ from .conftest import (
     FORM_DATA,
     FORM_FILES,
     LIBRARY_BOUNDARY,
+    RecordingTransport,
+    Sent,
     check_form,
     config,
     deprecated_profile,
+    run_within,
 )
 from .server import Server
 
@@ -133,6 +136,37 @@ def test_requests_redirects_and_cookies(server: Server) -> None:
 def test_requests_timeout(server: Server) -> None:
     with session_with(server) as session, pytest.raises(mimicry.DeadlineError):
         session.get(server.url("/hang"), timeout=0.3)
+
+
+def test_requests_timeout_without_connect_limit(server: Server) -> None:
+    # connect=None is mimicry's dial bound (Config.dial_timeout), not no limit.
+    session = requests.Session()
+    session.trust_env = False
+    session.mount(server.url("/"), MimicryAdapter(config(dial_timeout=0.2)))
+    with session, pytest.raises(mimicry.DeadlineError):
+        run_within(5, lambda: session.get(server.url("/hang"), timeout=(None, 0.3)))
+
+
+@pytest.mark.parametrize(
+    ("timeout", "want"),
+    [
+        (None, None),
+        (5, 10.0),
+        ((2, 5), 7.0),
+        ((None, 5), 35.0),
+        ((2, None), None),
+    ],
+)
+def test_requests_timeout_is_connect_plus_read(timeout: Any, want: float | None) -> None:
+    # A number is both phases; mimicry's whole-call timeout is connect + read.
+    recorder = RecordingTransport()
+    session = requests.Session()
+    session.trust_env = False
+    session.mount("https://", MimicryAdapter(cast(mimicry.Transport, recorder)))
+    with session, pytest.raises(Sent):
+        session.get("https://example.com/", timeout=timeout)
+    assert recorder.request is not None
+    assert recorder.request.timeout == want
 
 
 def test_requests_proxy_is_mapped(server: Server) -> None:

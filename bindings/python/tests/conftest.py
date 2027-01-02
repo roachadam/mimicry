@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -47,6 +48,45 @@ def deprecated_profile() -> mimicry.Profile:
     """chrome-156-macos, a deprecated profile without the multipart capture,
     parsed (a name would spend its one DeprecatedProfileWarning)."""
     return mimicry.parse_profile(mimicry.profile_spec("chrome-156-macos")[1])
+
+
+def run_within(seconds: float, fn: Callable[[], object]) -> None:
+    """Run ``fn`` on a daemon thread and re-raise what it raises; fail if it
+    is still running after ``seconds`` (the thread is left behind)."""
+    done: list[BaseException | None] = []
+
+    def run() -> None:
+        try:
+            fn()
+        except BaseException as e:  # noqa: BLE001 - re-raised on the caller's thread
+            done.append(e)
+        else:
+            done.append(None)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(seconds)
+    assert done, f"still running after {seconds} s"
+    if done[0] is not None:
+        raise done[0]
+
+
+class Sent(Exception):
+    """What RecordingTransport raises instead of sending."""
+
+
+class RecordingTransport:
+    """Records the request it is given and sends nothing."""
+
+    def __init__(self) -> None:
+        self.request: mimicry.Request | None = None
+
+    def round_trip(self, request: mimicry.Request) -> mimicry.Response:
+        self.request = request
+        raise Sent
+
+    def close(self) -> None:
+        pass
 
 
 @pytest.fixture(scope="session")

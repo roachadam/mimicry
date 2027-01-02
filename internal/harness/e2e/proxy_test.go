@@ -575,6 +575,7 @@ func startProxied(t *testing.T, p *profile.Spec, sc *server.Scenario, user *url.
 
 	s.pool.AddCert(ca.Cert)
 
+	ctx, cancel := context.WithCancel(t.Context())
 	srv := &server.Server{
 		Scenario: sc,
 		TLSConfig: &tls.Config{
@@ -586,7 +587,13 @@ func startProxied(t *testing.T, p *profile.Spec, sc *server.Scenario, user *url.
 			return ca.Issue(hosts, time.Now())
 		},
 		OnCapture: func(c *capture.Capture) {
-			s.captures <- c
+			// Given up once the test ends, so a client that opened more
+			// connections than the buffer holds fails the test instead of
+			// hanging its server's shutdown.
+			select {
+			case s.captures <- c:
+			case <-ctx.Done():
+			}
 		},
 		Logf: t.Logf,
 	}
@@ -596,7 +603,6 @@ func startProxied(t *testing.T, p *profile.Spec, sc *server.Scenario, user *url.
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithCancel(t.Context())
 	served, proxied := make(chan error, 1), make(chan error, 1)
 
 	go func() {

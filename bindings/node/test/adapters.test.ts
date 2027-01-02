@@ -10,7 +10,17 @@ import { after, afterEach, before, describe, test } from "node:test";
 import axios, { AxiosError, CanceledError } from "axios";
 
 import { createAxiosAdapter } from "../src/axios.ts";
-import { Kind, type Client, createFetch, newClient, newTransport, parseProfile, profileSpec } from "../src/index.ts";
+import {
+  Kind,
+  type Client,
+  type Request as MimicryRequest,
+  type Response as MimicryResponse,
+  createFetch,
+  newClient,
+  newTransport,
+  parseProfile,
+  profileSpec,
+} from "../src/index.ts";
 import { type TestServer, caPEM, profile, startServer } from "./helpers.ts";
 
 let server: TestServer;
@@ -378,6 +388,23 @@ describe("axios adapter", () => {
       slow.get("/hang"),
       (e: unknown) => e instanceof AxiosError && e.code === AxiosError.ECONNABORTED,
     );
+  });
+
+  test("timeout is mimicry's whole-call timeout as is", async () => {
+    // axios's timeout bounds the whole request, as mimicry's does; 0 is none.
+    const t = await newTransport({ profile, rootCAs: caPEM });
+    opened.push(t);
+    const seen: (number | undefined)[] = [];
+    t.roundTrip = (req: MimicryRequest): Promise<MimicryResponse> => {
+      seen.push(req.timeout);
+      return Promise.reject(new Error("not sent"));
+    };
+    const instance = axios.create({ adapter: createAxiosAdapter(t), baseURL: server.tls });
+    for (const config of [{ timeout: 1500 }, { timeout: 0 }, {}]) {
+      await assert.rejects(instance.get("/echo", config), AxiosError);
+    }
+
+    assert.deepEqual(seen, [1500, undefined, undefined]);
   });
 
   test("cancellation and cookies", async () => {

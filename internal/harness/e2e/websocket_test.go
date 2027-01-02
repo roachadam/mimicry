@@ -264,6 +264,7 @@ func startProxiedPage(t *testing.T, p *profile.Spec, sc *server.Scenario, user *
 		px.Auth = server.ProxyAuthorization()
 	}
 
+	ctx, cancel := context.WithCancel(t.Context())
 	srv := &server.Server{
 		Scenario:  sc,
 		TLSConfig: &tls.Config{},
@@ -271,10 +272,17 @@ func startProxiedPage(t *testing.T, p *profile.Spec, sc *server.Scenario, user *
 			return ca.Issue(hosts, time.Now())
 		},
 		OnCapture: func(c *capture.Capture) {
-			s.captures <- c
+			// Given up once the test ends, so a client that opened more
+			// connections than the buffer holds fails the test instead of
+			// hanging its server's shutdown.
+			select {
+			case s.captures <- c:
+			case <-ctx.Done():
+			}
 		},
 		Logf: t.Logf,
 	}
+
 	if sc.PlainPort() {
 		s.plainPort = "8080"
 		px.PlainPort = 8080
@@ -286,7 +294,6 @@ func startProxiedPage(t *testing.T, p *profile.Spec, sc *server.Scenario, user *
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithCancel(t.Context())
 	served, proxied := make(chan error, 1), make(chan error, 1)
 
 	go func() {

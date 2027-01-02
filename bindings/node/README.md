@@ -137,9 +137,10 @@ It keeps axios's `baseURL` and `params` (including `paramsSerializer`),
 headers (axios's default `Accept` is dropped so the browser's wins), JSON,
 string, FormData and Node stream request bodies, `responseType` of `json`,
 `text`, `arraybuffer`, `blob` and `stream`, `validateStatus`,
-`maxContentLength` (buffered responses) and `timeout` (milliseconds, mapped
-to mimicry's whole-call timeout; rejects as an `AxiosError` with
-`ECONNABORTED`). `AbortSignal` cancellation rejects with `CanceledError`;
+`maxContentLength` (buffered responses) and `timeout` (milliseconds; rejects
+as an `AxiosError` with `ECONNABORTED`). axios's `timeout` bounds the whole
+request, so it is mimicry's whole-call timeout as is, response body
+included; `0` is none. `AbortSignal` cancellation rejects with `CanceledError`;
 other failures are `AxiosError`s with the `MimicryError` as `cause`.
 
 Gaps:
