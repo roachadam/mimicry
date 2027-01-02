@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -200,31 +201,36 @@ func TestContinuedEventHostile(t *testing.T) {
 				Continued: tt.n,
 			})
 
+			// The client may reset the stream before Open returns: that is
+			// the refusal this test wants, so it ends the same way as a
+			// failed Reply.
 			st, err := core.Open(ctx, head, false)
 			if err != nil {
-				t.Fatal(err)
-			}
-
-			if tt.data != nil {
-				_, _ = st.Write(tt.data)
-				_ = st.CloseWrite()
-			}
-
-			done := make(chan error, 1)
-
-			go func() {
-				_, err := st.Reply()
-				done <- err
-			}()
-
-			select {
-			case err := <-done:
-				if err == nil {
-					t.Fatal("the client answered the reverse call")
+				if _, ok := errors.AsType[*wire.RemoteError](err); !ok {
+					t.Fatal(err)
+				}
+			} else {
+				if tt.data != nil {
+					_, _ = st.Write(tt.data)
+					_ = st.CloseWrite()
 				}
 
-			case <-time.After(5 * time.Second):
-				t.Fatal("the client stalled reading the event")
+				done := make(chan error, 1)
+
+				go func() {
+					_, err := st.Reply()
+					done <- err
+				}()
+
+				select {
+				case err := <-done:
+					if err == nil {
+						t.Fatal("the client answered the reverse call")
+					}
+
+				case <-time.After(5 * time.Second):
+					t.Fatal("the client stalled reading the event")
+				}
 			}
 
 			select {
