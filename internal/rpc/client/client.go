@@ -182,12 +182,13 @@ func (c *Client) answer(st *wire.Stream) {
 	}
 
 	if n := e.GetContinued(); n > 0 {
-		buf := make([]byte, n)
-		if _, err := io.ReadFull(st, buf); err != nil {
+		buf, err := readContinued(st, n)
+		if err != nil {
 			return
 		}
 
-		if proto.Unmarshal(buf, e) != nil {
+		e = &pb.Event{}
+		if proto.Unmarshal(buf, e) != nil || e.GetContinued() != 0 {
 			return
 		}
 	}
@@ -311,8 +312,8 @@ func (k *Call) Reply() (*pb.Reply, error) {
 	}
 
 	if n := r.GetContinued(); n > 0 {
-		buf := make([]byte, n)
-		if _, err := io.ReadFull(k.st, buf); err != nil {
+		buf, err := readContinued(k.st, n)
+		if err != nil {
 			return nil, err
 		}
 
@@ -320,9 +321,32 @@ func (k *Call) Reply() (*pb.Reply, error) {
 		if err := proto.Unmarshal(buf, r); err != nil {
 			return nil, err
 		}
+
+		if r.GetContinued() != 0 {
+			return nil, errors.New("client: a continued reply continued again")
+		}
 	}
 
 	return r, nil
+}
+
+// maxContinued bounds a reply or event sent as DATA, as the core bounds a
+// continued call (server.maxContinued): a bad length fails at once rather
+// than allocating what the core announced.
+const maxContinued = 64 << 20
+
+// readContinued reads the n-byte message a continued frame announced.
+func readContinued(st *wire.Stream, n uint32) ([]byte, error) {
+	if n > maxContinued {
+		return nil, fmt.Errorf("client: a %d-byte continued message, over %d", n, maxContinued)
+	}
+
+	buf := make([]byte, n)
+	if _, err := io.ReadFull(st, buf); err != nil {
+		return nil, fmt.Errorf("client: reading a continued message: %w", err)
+	}
+
+	return buf, nil
 }
 
 // Read reads the reply's body; a body the core failed part way returns

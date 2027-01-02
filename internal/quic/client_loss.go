@@ -368,7 +368,7 @@ func (c *Conn) clientGiveUp(now time.Time) {
 // Abandon ends the connection as a browser drops a QUIC attempt that lost
 // the race to TCP (QUICLoss.AbandonClose). Before the handshake completes it
 // sends at most one 0-RTT CONNECTION_CLOSE (H3_NO_ERROR) and ends at once;
-// after, it is Abort(nil).
+// after, it is Abort(nil). Dial connections only.
 func (c *Conn) Abandon() {
 	c.sendMsg(func(now time.Time, c *Conn) {
 		cc := c.client

@@ -972,7 +972,14 @@ func (e *Engine) dial(ctx context.Context, req *http.Request, r route) (net.Conn
 }
 
 func (e *Engine) dialOnce(ctx context.Context, req *http.Request, r route) (net.Conn, string, error) {
-	lookup := e.startECHLookup(ctx, req, r)
+	// A dial that fails ends the lookup with it, rather than leaving it
+	// waiting until the request context ends or the HTTPS query times out
+	// (5 s by default); one that succeeds waits for the lookup's result
+	// first.
+	lctx, cancelLookup := context.WithCancel(ctx)
+	defer cancelLookup()
+
+	lookup := e.startECHLookup(lctx, req, r)
 
 	conn, err := e.dialRoute(ctx, r)
 	if err != nil {

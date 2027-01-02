@@ -756,6 +756,14 @@ each pass's range).
     MAX_STREAM_DATA is not dropped by `StopSending`. Tests:
     `client_flow_test.go`, and upstream's in `conn_flow_test.go` and
     `stream_limits_test.go`.
+35. **Zone names cached** (`udp_batch_linux.go`: `scopeZone`). A
+    link-local IPv6 sender's scope ID became its zone through
+    `net.InterfaceByIndex`, a netlink query for every datagram of the
+    batch. The name is now cached per scope ID and looked up again once
+    the entry is older than 60 s, as `net`'s `ipv6ZoneCache` does, so a
+    renamed interface is picked up; a failed lookup gives the index in
+    decimal, as before, and is not kept. Tests: `udp_batch_linux_test.go`
+    (`TestSockaddrZoneCached`, `TestSockaddrZoneRefreshed`).
 
 ## Sockets
 

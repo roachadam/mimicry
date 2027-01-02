@@ -129,7 +129,7 @@ type nodeAnswer struct {
 func startNode(t *testing.T, p *profile.Spec, s *pageSession, dns string, browserAuth bool) via {
 	t.Helper()
 
-	var stderr bytes.Buffer
+	var stderr lockedBuffer
 
 	cmd := exec.Command("node", filepath.Join(nodeRoot, "test", "fixtures", "harness-driver.ts")) //nolint:gosec,noctx // the SDK's own driver, by the node nodeSDK checked; closing its stdin stops it
 
