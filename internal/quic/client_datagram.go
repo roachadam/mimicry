@@ -66,6 +66,7 @@ func newClientDatagrams() *clientDatagrams {
 // packet of the profile's datagram size with nothing else in it, within
 // the peer's max_datagram_frame_size. Zero until the peer's transport
 // parameters arrive, and on a connection that carries no DATAGRAM frames.
+// Dial connections only.
 func (c *Conn) MaxDatagramSize() int {
 	d := c.client.datagrams
 	if d == nil {
@@ -79,7 +80,7 @@ func (c *Conn) MaxDatagramSize() int {
 // packet with room for it, under congestion control, never sent again
 // when lost (RFC 9221, section 5). A datagram the queue has no room for is
 // dropped without an error, as a full socket drops one. b may be reused
-// once it returns.
+// once it returns. Dial connections only.
 func (c *Conn) SendDatagram(b []byte) error {
 	d := c.client.datagrams
 
@@ -115,7 +116,8 @@ func (c *Conn) SendDatagram(b []byte) error {
 }
 
 // ReceiveDatagram returns the payload of the next DATAGRAM frame the peer
-// sent, waiting for one until ctx ends or the connection does.
+// sent, waiting for one until ctx ends or the connection does. Dial
+// connections only.
 func (c *Conn) ReceiveDatagram(ctx context.Context) ([]byte, error) {
 	d := c.client.datagrams
 	if d == nil {
