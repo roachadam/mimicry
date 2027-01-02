@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jonboulle/clockwork"
@@ -43,6 +44,11 @@ var ErrRejected = errors.New("h3: request rejected by the server")
 // it timed out, or reset) before the response's headers arrived: the
 // server may or may not have processed it.
 var ErrConnLost = errors.New("h3: connection ended before the response")
+
+var (
+	errBodyTooLong  = errors.New("h3: request body longer than its ContentLength")
+	errBodyTooShort = errors.New("h3: request body shorter than its ContentLength")
+)
 
 // maxFieldSection bounds a response's field section and control frames
 // when the profile announces no SETTINGS_MAX_FIELD_SECTION_SIZE.
@@ -1091,6 +1097,14 @@ func (c *Conn) roundTrip(req *http.Request, mayEarly bool) (resp *http.Response,
 	}
 
 	resp, err = r.readResponse(ctx, req)
+	if berr := r.failedBody(); berr != nil {
+		// As on h2, a body that failed fails the request, whatever the
+		// stream or the server said.
+		r.finish(berr)
+
+		return nil, false, berr
+	}
+
 	if err != nil {
 		r.finish(err)
 
@@ -1407,6 +1421,18 @@ type requestStream struct {
 	// once ends the request: the stream released and cancelled if
 	// unfinished.
 	once sync.Once
+	// bodyErr is why the request body failed, set by sendBody and read
+	// by RoundTrip and the response body.
+	bodyErr atomic.Pointer[error]
+}
+
+// failedBody returns why the request body failed, or nil.
+func (r *requestStream) failedBody() error {
+	if p := r.bodyErr.Load(); p != nil {
+		return *p
+	}
+
+	return nil
 }
 
 // cancel abandons the stream: the context ended or the body was closed
@@ -1438,42 +1464,50 @@ func (r *requestStream) finish(err error) {
 }
 
 // sendBody sends the request body in DATA frames as the profile frames
-// them, then ends the stream; a body that fails resets it.
+// them, then ends the stream. A body that fails (too long or short, or its
+// read failing) fails the request, as on h2: the error is kept for
+// RoundTrip and the stream cancelled so the response stops waiting. A
+// failed write leaves the request to the stream: the server may have
+// answered and stopped reading (RFC 9114, 4.1).
 func (r *requestStream) sendBody(body io.ReadCloser, length int64) {
 	defer func() {
 		_ = body.Close()
 	}()
 
 	if err := r.writeBody(body, length); err != nil {
-		_ = r.s.Reset(codeRequestCancelled)
+		if _, ok := errors.AsType[streamWriteError](err); ok {
+			_ = r.s.Reset(codeRequestCancelled)
+
+			return
+		}
+
+		r.bodyErr.Store(&err)
+		r.cancel()
+
 		return
 	}
 
 	_ = r.s.CloseWrite()
 }
 
+// streamWriteError is writeBody's failure to write to the stream, told
+// apart from the body's own.
+type streamWriteError struct{ err error }
+
+func (e streamWriteError) Error() string { return e.err.Error() }
+func (e streamWriteError) Unwrap() error { return e.err }
+
 // writeBody writes body in DATA frames: one for the whole of a body of
 // known length where the profile sends it so (MaxDataFrame zero), else
-// frames of up to MaxDataFrame (FirstDataFrame for the first).
+// frames of up to MaxDataFrame (FirstDataFrame for the first). A body
+// longer or shorter than a known length fails without sending past it:
+// its last bytes are held until one more read finds nothing left, as on
+// h2, so the server never sees a complete body before the reset.
 func (r *requestStream) writeBody(body io.Reader, length int64) error {
+	var probe [1]byte
+
 	h := r.c.h3
-	if h.MaxDataFrame == 0 && length > 0 {
-		header := quicwire.AppendVarint(quicwire.AppendVarint(nil, frameData), uint64(length))
-		if _, err := r.s.Write(header); err != nil {
-			return err
-		}
-
-		n, err := io.Copy(r.s, io.LimitReader(body, length))
-		if err != nil {
-			return err
-		}
-
-		if n != length {
-			return fmt.Errorf("h3: request body is %d bytes, not %d", n, length)
-		}
-
-		return nil
-	}
+	single := h.MaxDataFrame == 0 && length > 0
 
 	size := h.MaxDataFrame
 	if size == 0 {
@@ -1481,38 +1515,87 @@ func (r *requestStream) writeBody(body io.Reader, length int64) error {
 	}
 
 	first := size
-	if h.FirstDataFrame > 0 {
+	if h.FirstDataFrame > 0 && !single {
 		first = h.FirstDataFrame
 	}
 
-	buf := make([]byte, max(first, size))
+	bufSize := max(first, size)
+	if length > 0 {
+		bufSize = int(min(int64(bufSize), length))
+	}
+
+	buf := make([]byte, bufSize)
+
+	if single {
+		header := quicwire.AppendVarint(quicwire.AppendVarint(nil, frameData), uint64(length))
+		if _, err := r.s.Write(header); err != nil {
+			return streamWriteError{err}
+		}
+	}
 
 	var sent int64
 
 	for n := first; ; n = size {
-		k, err := io.ReadFull(body, buf[:n])
-		if k > 0 {
-			if _, werr := r.s.Write(appendFrame(nil, frameData, buf[:k])); werr != nil {
-				return werr
-			}
-
-			sent += int64(k)
+		if length > 0 {
+			n = int(min(int64(n), length-sent))
 		}
 
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			break
+		k, err := io.ReadFull(body, buf[:n])
+		eof := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+
+		if err != nil && !eof {
+			return err
+		}
+
+		sent += int64(k)
+		if length > 0 {
+			if sent == length && !eof {
+				if err := noMore(body, probe[:]); err != nil {
+					return err
+				}
+
+				eof = true
+			}
+
+			if eof && sent != length {
+				return errBodyTooShort
+			}
+		}
+
+		if k > 0 {
+			data := buf[:k]
+			if !single {
+				data = appendFrame(nil, frameData, data)
+			}
+
+			if _, err := r.s.Write(data); err != nil {
+				return streamWriteError{err}
+			}
+		}
+
+		if eof {
+			return nil
+		}
+	}
+}
+
+// noMore fails with errBodyTooLong if body has bytes left, reading at most
+// one into probe.
+func noMore(body io.Reader, probe []byte) error {
+	for {
+		n, err := body.Read(probe)
+		if n > 0 {
+			return errBodyTooLong
+		}
+
+		if errors.Is(err, io.EOF) {
+			return nil
 		}
 
 		if err != nil {
 			return err
 		}
 	}
-
-	if length > 0 && sent != length {
-		return fmt.Errorf("h3: request body is %d bytes, not %d", sent, length)
-	}
-
-	return nil
 }
 
 // readResponse reads the response's HEADERS (skipping interim ones) and
@@ -1743,8 +1826,13 @@ func (b *body) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// end records how the body ended and ends the request.
+// end records how the body ended and ends the request. A request body that
+// failed (sendBody cancelling the stream) is the error a read returns.
 func (b *body) end(err error) {
+	if berr := b.r.failedBody(); berr != nil && !errors.Is(err, io.EOF) {
+		err = berr
+	}
+
 	b.mu.Lock()
 
 	b.err = err
