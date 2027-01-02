@@ -175,6 +175,7 @@ func TestContinuedEventHostile(t *testing.T) {
 						Hello: &pb.HelloReply{},
 					},
 				})
+
 				_ = st.WriteReply(hello, true)
 			}()
 
