@@ -152,11 +152,13 @@ type attempt struct {
 	delay time.Duration
 	// cancel drops the dial (Fallback.AbandonOnTCP).
 	cancel context.CancelFunc
-	// joined: a request waits for it (hold or await). closeIdle:
-	// CloseIdleConnections ran while it dialled, so its connection, once
-	// up, closes unless a request waits for it or has taken it. Both
-	// under e.quic.mu.
-	joined, closeIdle bool
+	// joined counts the requests waiting for it (hold or await), or
+	// that took its connection; one that leaves without it no longer
+	// counts (leave). closeIdle: CloseIdleConnections ran while it
+	// dialled and no request for its origin came after, so its
+	// connection, once up, closes unless joined. Both under e.quic.mu.
+	joined    int
+	closeIdle bool
 }
 
 // dialSpec is how an attempt dials.
@@ -625,6 +627,12 @@ func (e *Engine) quicFor(ctx context.Context, r route) (c *quicConn, race chan s
 
 	_, tcpOpen := e.pool.Shared(r.key)
 
+	if o.attempt != nil {
+		// The origin is in use again: its connection, once up, stays
+		// pooled (net/http stops closing idle connections the same way).
+		o.attempt.closeIdle = false
+	}
+
 	var a *attempt
 
 	hold := false
@@ -707,7 +715,7 @@ func (e *Engine) quicFor(ctx context.Context, r route) (c *quicConn, race chan s
 	}
 
 	if a != nil {
-		a.joined = true
+		a.joined++
 	}
 
 	q.mu.Unlock()
@@ -720,19 +728,35 @@ func (e *Engine) quicFor(ctx context.Context, r route) (c *quicConn, race chan s
 		select {
 		case <-a.done:
 			if a.conn == nil {
+				q.leave(a)
+
 				return nil, nil, errTCP
 			}
 
 			return a.conn, nil, nil
 
 		case <-ctx.Done():
+			q.leave(a)
+
 			return nil, nil, ctx.Err()
 		}
 	}
 
 	c, err = e.await(ctx, a, held)
+	if c == nil {
+		q.leave(a)
+	}
 
 	return c, nil, err
+}
+
+// leave uncounts a request that stopped waiting for a without taking its
+// connection (attempt.joined).
+func (q *quicState) leave(a *attempt) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	a.joined--
 }
 
 // await waits for a racing attempt (FallbackRace) up to TCPDelayMillis,
@@ -1277,7 +1301,7 @@ func (e *Engine) runAttempt(ctx context.Context, o *origin, r route, a *attempt,
 		}
 	}
 
-	closeIdle := a.closeIdle && !a.joined
+	closeIdle := a.closeIdle && a.joined == 0
 
 	q.mu.Unlock()
 
@@ -1287,11 +1311,19 @@ func (e *Engine) runAttempt(ctx context.Context, o *origin, r route, a *attempt,
 
 	close(a.done)
 
-	if closeIdle {
-		// Idle from the start: CloseIdleConnections would have closed it,
-		// as a browser quitting closes the connection it had just opened.
-		q.pool.CloseSharedIfIdle(h3Key(r), c)
+	if !closeIdle {
+		return
 	}
+
+	// Idle from the start: CloseIdleConnections would have closed it, as a
+	// browser quitting closes the connection it had just opened. A resumed
+	// one closes once its handshake's outcome is recorded: closed before,
+	// it would count as a failed attempt (watchHandshake).
+	if c.resumed {
+		<-c.handshake
+	}
+
+	q.pool.CloseSharedIfIdle(h3Key(r), c)
 }
 
 // goAwayIfReplaced sends GOAWAY on s, just pooled by req, if the origin's
