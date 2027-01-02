@@ -11270,6 +11270,11 @@
   "urls": {
     "pathEncodes": "|"
   },
+  "multipart": {
+    "boundaryPrefix": "----WebKitFormBoundary",
+    "boundaryChars": 16,
+    "boundaryAlphabet": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzAB"
+  },
   "cookies": {
     "unsetSamesite": "lax",
     "laxAllowsUnsafeSeconds": 120,

@@ -46,6 +46,7 @@ message Call {
     DialWebSocket dial_websocket = 32;
     CloseWebSocket close_websocket = 33;
     FetchPins fetch_pins = 34;
+    EncodeMultipart encode_multipart = 35;
 
     WriteJSON write_json = 40;
     ReadJSON read_json = 41;
@@ -99,6 +100,9 @@ message Reply {
     Strings strings = 16;
     // Traffic is a traffic meter's counts: TrafficSnapshot.
     Traffic traffic = 17;
+    // Multipart is an encoded multipart body's Content-Type:
+    // EncodeMultipart, the body following as DATA.
+    MultipartBody multipart = 18;
   }
 }
 
@@ -649,6 +653,53 @@ message CertPins {
   repeated CertPin pins = 1;
 }
 
+// EncodeMultipart is a multipart/form-data body as the profile's browser
+// writes FormData (mimicry.NewMultipartWriter, decision 0077): parts
+// written in order. Each file's content is the call's DATA, the files'
+// contents one after another in the parts' order, then END. The reply's
+// MultipartBody has the body's Content-Type, and the body follows as
+// DATA. A profile whose multipart was never captured, a name or file name
+// with a control character other than CR and LF, or no parts, is
+// NOT_MEASURED. A body over 64 MiB is TOO_LARGE, before the DATA is read
+// when the parts' text and file sizes alone pass it.
+message EncodeMultipart {
+  // Browser is the profile whose browser writes the body.
+  oneof browser {
+    ProfileRef profile = 1;
+    // Transport is a client or transport: the profile it was made with,
+    // which a freed ParseProfile object does not change.
+    uint64 transport = 3;
+  }
+  repeated MultipartPart parts = 2;
+}
+
+// MultipartPart is one entry of a FormData: a text field
+// (MultipartWriter.WriteField) or a file (CreateFormFile).
+message MultipartPart {
+  string name = 1;
+  oneof value {
+    string text = 2;
+    MultipartFile file = 3;
+  }
+}
+
+// MultipartFile is a file part: a Blob appended without a file name is
+// "blob", an empty file input "".
+message MultipartFile {
+  string filename = 1;
+  // Content_type is the file's type; "" sends application/octet-stream.
+  string content_type = 2;
+  // Size is the length of its content, the next size bytes of the DATA.
+  uint64 size = 3;
+}
+
+// MultipartBody is EncodeMultipart's result.
+message MultipartBody {
+  // Content_type is "multipart/form-data; boundary=" and the boundary
+  // (MultipartWriter.FormDataContentType).
+  string content_type = 1;
+}
+
 // WriteJSON is WriteJSON of a jar, ticket cache, Alt-Svc cache or client
 // hint store: the reply, then the JSON as DATA.
 message WriteJSON {
@@ -897,6 +948,9 @@ enum Code {
   // CODE_VERIFY is the SDK's answer to a verify_connection reverse call
   // failing the connection (Error.message is the SDK's).
   CODE_VERIFY = 13;
+  // CODE_TOO_LARGE is a body over the core's bound on one it holds whole
+  // (EncodeMultipart's 64 MiB).
+  CODE_TOO_LARGE = 14;
 }
 
 // Error is a Go error: its code (the most specific), its message, every

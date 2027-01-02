@@ -180,6 +180,10 @@ type Spec struct {
 	// measured. Nil: not measured, so a URL where browsers differ (a '|'
 	// in its path, an "xn--" host label) is an error.
 	URLs *URLs `json:"urls,omitempty"`
+	// Multipart is how the browser writes a multipart/form-data body's
+	// boundary (mimicry.NewMultipartWriter). Nil: not measured, so
+	// NewMultipartWriter is an error.
+	Multipart *Multipart `json:"multipart,omitempty"`
 	// Cookies are the browser's cookie rules. Required.
 	Cookies *Cookies `json:"cookies,omitempty"`
 	// Proxy is how the browser talks to HTTP and SOCKS5 proxies. Nil: not

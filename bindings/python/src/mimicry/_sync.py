@@ -29,6 +29,7 @@ from ._types import (
     Duration,
     Headers,
     MessageType,
+    MultipartPart,
     Plan,
     ProfileInfo,
     Request,
@@ -175,6 +176,10 @@ class Core:
     @property
     def core_version(self) -> str:
         return self._async.core_version
+
+    @property
+    def protocol_minor(self) -> int:
+        return self._async.protocol_minor
 
     @property
     def pid(self) -> int | None:
@@ -539,6 +544,18 @@ def list_profiles(*, core: Core | None = None) -> aio.ProfileList:
 def profile_spec(profile: Any, *, core: Core | None = None) -> tuple[ProfileInfo, bytes]:
     """A profile's name, user agent and data as JSON."""
     return _run(aio.profile_spec(profile, core=_core(core)))
+
+
+def encode_multipart(profile: Any, parts: Sequence[MultipartPart], *, core: Core | None = None) -> tuple[str, bytes]:
+    """A multipart/form-data body of ``parts`` as ``profile``'s browser writes
+    FormData (Go's ``mimicry.NewMultipartWriter``): its Content-Type, and the
+    body."""
+    return _run(aio.encode_multipart(profile, parts, core=_core(core)))
+
+
+def _browser_form(transport: Transport, parts: Sequence[MultipartPart]) -> tuple[str, bytes] | None:
+    """The adapters' multipart body (:func:`aio._browser_form`)."""
+    return _run(aio._browser_form(transport._async, parts))
 
 
 def parse_profile(data: bytes | str, *, core: Core | None = None) -> Profile:

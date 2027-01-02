@@ -26,8 +26,12 @@ the layer above them does.
    connection. Protocol 1.0 defines no feature bits.
    - Protocol 1.1 adds the traffic meter: `NewTrafficMeter`,
      `TrafficSnapshot` and `Config.traffic`.
-   - A 1.0 core refuses those calls as unknown and ignores
-     `Config.traffic`.
+   - Protocol 1.2 adds `EncodeMultipart`: a FormData body as the
+     profile's browser writes it (decision 0077), and `CODE_TOO_LARGE`.
+   - An older core refuses a call it lacks as unknown (`CODE_INVALID`).
+     A 1.0 core ignores `Config.traffic`.
+   - An SDK reads the core's minor from `HelloReply` and makes no call
+     the core lacks.
 2. Every call is a stream: CALL with a `Call` (one method), REPLY with a
    `Reply` (`error`, a `result`, both, or neither for success with nothing
    to return). A call with no body sets END on its CALL; a reply with no
@@ -58,7 +62,22 @@ before carrying the call out, and refuses DATA beyond the message
 | `ParseProfile` | the profile's JSON | |
 | `ProfileSpec` | | the profile's JSON (`profile.Encode`) |
 | `ReadJSON`, `ReadNetscape` | the saved state | |
+| `EncodeMultipart` | each file part's content, in order | the body, after `MultipartBody` |
 | `WriteJSON`, `WriteNetscape` | | the state |
+
+`EncodeMultipart` reads every file's content (`MultipartFile.size` bytes
+each) and the SDK's END before it replies, so the SDK writes them all,
+then reads the reply and the body. A refusal may come before the DATA is
+read; the call is then reset after its REPLY.
+
+- **Browser:** a `profile`, or a client's or transport's id
+  (`transport`): the profile it was made with, even once a parsed
+  profile it was made from is closed. The SDKs' adapters name their
+  client or transport.
+- **Bound:** a body over 64 MiB is refused with `CODE_TOO_LARGE`. When
+  the text values' and file sizes' sum alone passes it, the refusal comes
+  before any DATA is read. The SDKs check that sum first and keep the
+  runtime's encoding for a `TOO_LARGE` body.
 
 A request's body can also go whole in `request.body`, which the core can
 send again for a redirect that keeps it (`GetBody`); a streamed body

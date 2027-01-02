@@ -21,7 +21,8 @@ export type ErrorCode =
   | "DEADLINE"
   | "NET"
   | "INVALID"
-  | "VERIFY";
+  | "VERIFY"
+  | "TOO_LARGE";
 
 // The proto's Code values, in order.
 const codes: readonly ErrorCode[] = [
@@ -39,6 +40,7 @@ const codes: readonly ErrorCode[] = [
   "NET",
   "INVALID",
   "VERIFY",
+  "TOO_LARGE",
 ];
 
 /**
@@ -203,6 +205,15 @@ export class VerifyError extends MimicryError {
   }
 }
 
+/** A body over the core's bound on one it holds whole (64 MiB). */
+export class TooLargeError extends MimicryError {
+  override name = "TooLargeError";
+
+  static override [Symbol.hasInstance](v: unknown): boolean {
+    return matching(v, "TOO_LARGE");
+  }
+}
+
 /** Any other error of the core. */
 export class InternalError extends MimicryError {
   override name = "InternalError";
@@ -227,6 +238,7 @@ const classes: Record<ErrorCode, new (message: string, code: ErrorCode, matches:
   NET: NetError,
   INVALID: InvalidError,
   VERIFY: VerifyError,
+  TOO_LARGE: TooLargeError,
 };
 
 function codeOf(c: number): ErrorCode {

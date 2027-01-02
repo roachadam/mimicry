@@ -91,6 +91,7 @@ class Code(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CODE_NET: _ClassVar[Code]
     CODE_INVALID: _ClassVar[Code]
     CODE_VERIFY: _ClassVar[Code]
+    CODE_TOO_LARGE: _ClassVar[Code]
 FEATURE_NONE: Feature
 KIND_NAVIGATE: Kind
 KIND_FRAME: Kind
@@ -144,9 +145,10 @@ CODE_DEADLINE: Code
 CODE_NET: Code
 CODE_INVALID: Code
 CODE_VERIFY: Code
+CODE_TOO_LARGE: Code
 
 class Call(_message.Message):
-    __slots__ = ("continued", "hello", "close", "list_profiles", "profile_spec", "parse_profile", "machines", "new_client", "new_transport", "new_jar", "new_ticket_cache", "new_alt_svc_cache", "new_client_hint_store", "close_idle_connections", "new_traffic_meter", "do", "plan", "dial_websocket", "close_websocket", "fetch_pins", "write_json", "read_json", "write_netscape", "read_netscape", "clear", "jar_all", "jar_cookies", "jar_peek", "jar_set", "jar_set_string", "jar_set_host_string", "jar_set_cookies", "jar_clear_expired", "jar_clear_session", "jar_string", "jar_clone", "client_hints", "set_client_hints", "traffic_snapshot")
+    __slots__ = ("continued", "hello", "close", "list_profiles", "profile_spec", "parse_profile", "machines", "new_client", "new_transport", "new_jar", "new_ticket_cache", "new_alt_svc_cache", "new_client_hint_store", "close_idle_connections", "new_traffic_meter", "do", "plan", "dial_websocket", "close_websocket", "fetch_pins", "encode_multipart", "write_json", "read_json", "write_netscape", "read_netscape", "clear", "jar_all", "jar_cookies", "jar_peek", "jar_set", "jar_set_string", "jar_set_host_string", "jar_set_cookies", "jar_clear_expired", "jar_clear_session", "jar_string", "jar_clone", "client_hints", "set_client_hints", "traffic_snapshot")
     CONTINUED_FIELD_NUMBER: _ClassVar[int]
     HELLO_FIELD_NUMBER: _ClassVar[int]
     CLOSE_FIELD_NUMBER: _ClassVar[int]
@@ -167,6 +169,7 @@ class Call(_message.Message):
     DIAL_WEBSOCKET_FIELD_NUMBER: _ClassVar[int]
     CLOSE_WEBSOCKET_FIELD_NUMBER: _ClassVar[int]
     FETCH_PINS_FIELD_NUMBER: _ClassVar[int]
+    ENCODE_MULTIPART_FIELD_NUMBER: _ClassVar[int]
     WRITE_JSON_FIELD_NUMBER: _ClassVar[int]
     READ_JSON_FIELD_NUMBER: _ClassVar[int]
     WRITE_NETSCAPE_FIELD_NUMBER: _ClassVar[int]
@@ -206,6 +209,7 @@ class Call(_message.Message):
     dial_websocket: DialWebSocket
     close_websocket: CloseWebSocket
     fetch_pins: FetchPins
+    encode_multipart: EncodeMultipart
     write_json: WriteJSON
     read_json: ReadJSON
     write_netscape: WriteNetscape
@@ -225,10 +229,10 @@ class Call(_message.Message):
     client_hints: ClientHints
     set_client_hints: SetClientHints
     traffic_snapshot: TrafficSnapshot
-    def __init__(self, continued: _Optional[int] = ..., hello: _Optional[_Union[Hello, _Mapping]] = ..., close: _Optional[_Union[Close, _Mapping]] = ..., list_profiles: _Optional[_Union[ListProfiles, _Mapping]] = ..., profile_spec: _Optional[_Union[ProfileSpec, _Mapping]] = ..., parse_profile: _Optional[_Union[ParseProfile, _Mapping]] = ..., machines: _Optional[_Union[Machines, _Mapping]] = ..., new_client: _Optional[_Union[NewClient, _Mapping]] = ..., new_transport: _Optional[_Union[NewTransport, _Mapping]] = ..., new_jar: _Optional[_Union[NewJar, _Mapping]] = ..., new_ticket_cache: _Optional[_Union[NewTicketCache, _Mapping]] = ..., new_alt_svc_cache: _Optional[_Union[NewAltSvcCache, _Mapping]] = ..., new_client_hint_store: _Optional[_Union[NewClientHintStore, _Mapping]] = ..., close_idle_connections: _Optional[_Union[CloseIdleConnections, _Mapping]] = ..., new_traffic_meter: _Optional[_Union[NewTrafficMeter, _Mapping]] = ..., do: _Optional[_Union[Do, _Mapping]] = ..., plan: _Optional[_Union[Plan, _Mapping]] = ..., dial_websocket: _Optional[_Union[DialWebSocket, _Mapping]] = ..., close_websocket: _Optional[_Union[CloseWebSocket, _Mapping]] = ..., fetch_pins: _Optional[_Union[FetchPins, _Mapping]] = ..., write_json: _Optional[_Union[WriteJSON, _Mapping]] = ..., read_json: _Optional[_Union[ReadJSON, _Mapping]] = ..., write_netscape: _Optional[_Union[WriteNetscape, _Mapping]] = ..., read_netscape: _Optional[_Union[ReadNetscape, _Mapping]] = ..., clear: _Optional[_Union[Clear, _Mapping]] = ..., jar_all: _Optional[_Union[JarAll, _Mapping]] = ..., jar_cookies: _Optional[_Union[JarCookies, _Mapping]] = ..., jar_peek: _Optional[_Union[JarPeek, _Mapping]] = ..., jar_set: _Optional[_Union[JarSet, _Mapping]] = ..., jar_set_string: _Optional[_Union[JarSetString, _Mapping]] = ..., jar_set_host_string: _Optional[_Union[JarSetHostString, _Mapping]] = ..., jar_set_cookies: _Optional[_Union[JarSetCookies, _Mapping]] = ..., jar_clear_expired: _Optional[_Union[JarClearExpired, _Mapping]] = ..., jar_clear_session: _Optional[_Union[JarClearSession, _Mapping]] = ..., jar_string: _Optional[_Union[JarString, _Mapping]] = ..., jar_clone: _Optional[_Union[JarClone, _Mapping]] = ..., client_hints: _Optional[_Union[ClientHints, _Mapping]] = ..., set_client_hints: _Optional[_Union[SetClientHints, _Mapping]] = ..., traffic_snapshot: _Optional[_Union[TrafficSnapshot, _Mapping]] = ...) -> None: ...
+    def __init__(self, continued: _Optional[int] = ..., hello: _Optional[_Union[Hello, _Mapping]] = ..., close: _Optional[_Union[Close, _Mapping]] = ..., list_profiles: _Optional[_Union[ListProfiles, _Mapping]] = ..., profile_spec: _Optional[_Union[ProfileSpec, _Mapping]] = ..., parse_profile: _Optional[_Union[ParseProfile, _Mapping]] = ..., machines: _Optional[_Union[Machines, _Mapping]] = ..., new_client: _Optional[_Union[NewClient, _Mapping]] = ..., new_transport: _Optional[_Union[NewTransport, _Mapping]] = ..., new_jar: _Optional[_Union[NewJar, _Mapping]] = ..., new_ticket_cache: _Optional[_Union[NewTicketCache, _Mapping]] = ..., new_alt_svc_cache: _Optional[_Union[NewAltSvcCache, _Mapping]] = ..., new_client_hint_store: _Optional[_Union[NewClientHintStore, _Mapping]] = ..., close_idle_connections: _Optional[_Union[CloseIdleConnections, _Mapping]] = ..., new_traffic_meter: _Optional[_Union[NewTrafficMeter, _Mapping]] = ..., do: _Optional[_Union[Do, _Mapping]] = ..., plan: _Optional[_Union[Plan, _Mapping]] = ..., dial_websocket: _Optional[_Union[DialWebSocket, _Mapping]] = ..., close_websocket: _Optional[_Union[CloseWebSocket, _Mapping]] = ..., fetch_pins: _Optional[_Union[FetchPins, _Mapping]] = ..., encode_multipart: _Optional[_Union[EncodeMultipart, _Mapping]] = ..., write_json: _Optional[_Union[WriteJSON, _Mapping]] = ..., read_json: _Optional[_Union[ReadJSON, _Mapping]] = ..., write_netscape: _Optional[_Union[WriteNetscape, _Mapping]] = ..., read_netscape: _Optional[_Union[ReadNetscape, _Mapping]] = ..., clear: _Optional[_Union[Clear, _Mapping]] = ..., jar_all: _Optional[_Union[JarAll, _Mapping]] = ..., jar_cookies: _Optional[_Union[JarCookies, _Mapping]] = ..., jar_peek: _Optional[_Union[JarPeek, _Mapping]] = ..., jar_set: _Optional[_Union[JarSet, _Mapping]] = ..., jar_set_string: _Optional[_Union[JarSetString, _Mapping]] = ..., jar_set_host_string: _Optional[_Union[JarSetHostString, _Mapping]] = ..., jar_set_cookies: _Optional[_Union[JarSetCookies, _Mapping]] = ..., jar_clear_expired: _Optional[_Union[JarClearExpired, _Mapping]] = ..., jar_clear_session: _Optional[_Union[JarClearSession, _Mapping]] = ..., jar_string: _Optional[_Union[JarString, _Mapping]] = ..., jar_clone: _Optional[_Union[JarClone, _Mapping]] = ..., client_hints: _Optional[_Union[ClientHints, _Mapping]] = ..., set_client_hints: _Optional[_Union[SetClientHints, _Mapping]] = ..., traffic_snapshot: _Optional[_Union[TrafficSnapshot, _Mapping]] = ...) -> None: ...
 
 class Reply(_message.Message):
-    __slots__ = ("continued", "error", "hello", "object", "new_client", "profiles", "profile", "machines", "response", "plan", "websocket", "pins", "cookies", "count", "value", "strings", "traffic")
+    __slots__ = ("continued", "error", "hello", "object", "new_client", "profiles", "profile", "machines", "response", "plan", "websocket", "pins", "cookies", "count", "value", "strings", "traffic", "multipart")
     CONTINUED_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     HELLO_FIELD_NUMBER: _ClassVar[int]
@@ -246,6 +250,7 @@ class Reply(_message.Message):
     VALUE_FIELD_NUMBER: _ClassVar[int]
     STRINGS_FIELD_NUMBER: _ClassVar[int]
     TRAFFIC_FIELD_NUMBER: _ClassVar[int]
+    MULTIPART_FIELD_NUMBER: _ClassVar[int]
     continued: int
     error: Error
     hello: HelloReply
@@ -263,7 +268,8 @@ class Reply(_message.Message):
     value: bytes
     strings: Strings
     traffic: Traffic
-    def __init__(self, continued: _Optional[int] = ..., error: _Optional[_Union[Error, _Mapping]] = ..., hello: _Optional[_Union[HelloReply, _Mapping]] = ..., object: _Optional[_Union[Object, _Mapping]] = ..., new_client: _Optional[_Union[NewClientReply, _Mapping]] = ..., profiles: _Optional[_Union[ProfileList, _Mapping]] = ..., profile: _Optional[_Union[ProfileInfo, _Mapping]] = ..., machines: _Optional[_Union[MachineList, _Mapping]] = ..., response: _Optional[_Union[Response, _Mapping]] = ..., plan: _Optional[_Union[PlanReply, _Mapping]] = ..., websocket: _Optional[_Union[WebSocket, _Mapping]] = ..., pins: _Optional[_Union[CertPins, _Mapping]] = ..., cookies: _Optional[_Union[Cookies, _Mapping]] = ..., count: _Optional[int] = ..., value: _Optional[bytes] = ..., strings: _Optional[_Union[Strings, _Mapping]] = ..., traffic: _Optional[_Union[Traffic, _Mapping]] = ...) -> None: ...
+    multipart: MultipartBody
+    def __init__(self, continued: _Optional[int] = ..., error: _Optional[_Union[Error, _Mapping]] = ..., hello: _Optional[_Union[HelloReply, _Mapping]] = ..., object: _Optional[_Union[Object, _Mapping]] = ..., new_client: _Optional[_Union[NewClientReply, _Mapping]] = ..., profiles: _Optional[_Union[ProfileList, _Mapping]] = ..., profile: _Optional[_Union[ProfileInfo, _Mapping]] = ..., machines: _Optional[_Union[MachineList, _Mapping]] = ..., response: _Optional[_Union[Response, _Mapping]] = ..., plan: _Optional[_Union[PlanReply, _Mapping]] = ..., websocket: _Optional[_Union[WebSocket, _Mapping]] = ..., pins: _Optional[_Union[CertPins, _Mapping]] = ..., cookies: _Optional[_Union[Cookies, _Mapping]] = ..., count: _Optional[int] = ..., value: _Optional[bytes] = ..., strings: _Optional[_Union[Strings, _Mapping]] = ..., traffic: _Optional[_Union[Traffic, _Mapping]] = ..., multipart: _Optional[_Union[MultipartBody, _Mapping]] = ...) -> None: ...
 
 class Event(_message.Message):
     __slots__ = ("continued", "verify_connection", "set_cookie", "stream_error", "websocket_written")
@@ -817,6 +823,42 @@ class CertPins(_message.Message):
     PINS_FIELD_NUMBER: _ClassVar[int]
     pins: _containers.RepeatedCompositeFieldContainer[CertPin]
     def __init__(self, pins: _Optional[_Iterable[_Union[CertPin, _Mapping]]] = ...) -> None: ...
+
+class EncodeMultipart(_message.Message):
+    __slots__ = ("profile", "transport", "parts")
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    TRANSPORT_FIELD_NUMBER: _ClassVar[int]
+    PARTS_FIELD_NUMBER: _ClassVar[int]
+    profile: ProfileRef
+    transport: int
+    parts: _containers.RepeatedCompositeFieldContainer[MultipartPart]
+    def __init__(self, profile: _Optional[_Union[ProfileRef, _Mapping]] = ..., transport: _Optional[int] = ..., parts: _Optional[_Iterable[_Union[MultipartPart, _Mapping]]] = ...) -> None: ...
+
+class MultipartPart(_message.Message):
+    __slots__ = ("name", "text", "file")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    FILE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    text: str
+    file: MultipartFile
+    def __init__(self, name: _Optional[str] = ..., text: _Optional[str] = ..., file: _Optional[_Union[MultipartFile, _Mapping]] = ...) -> None: ...
+
+class MultipartFile(_message.Message):
+    __slots__ = ("filename", "content_type", "size")
+    FILENAME_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    SIZE_FIELD_NUMBER: _ClassVar[int]
+    filename: str
+    content_type: str
+    size: int
+    def __init__(self, filename: _Optional[str] = ..., content_type: _Optional[str] = ..., size: _Optional[int] = ...) -> None: ...
+
+class MultipartBody(_message.Message):
+    __slots__ = ("content_type",)
+    CONTENT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    content_type: str
+    def __init__(self, content_type: _Optional[str] = ...) -> None: ...
 
 class WriteJSON(_message.Message):
     __slots__ = ("id",)

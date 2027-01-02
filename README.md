@@ -114,6 +114,7 @@ Runnable examples are in [`example_test.go`](example_test.go).
 - **Proxies:** `http`, `https`, `socks5`, `socks5h`, `socks4` and `socks4a` (each for the profiles captured with it), chosen per request with `Config.Proxy`. [Proxies](docs/concepts/proxies.md)
 - **Bandwidth:** `Config.Traffic` counts the bytes sent and received, by protocol and optionally by host and proxy, HTTP/3 and the traffic mimicry makes on its own included. [Traffic](docs/concepts/traffic.md)
 - **Your own headers:** they go where a page's script would put them. [How a request is built](docs/concepts/how-a-request-is-built.md)
+- **Form uploads:** `mimicry.NewMultipartWriter` writes a multipart/form-data body with the profile's browser's boundary and escapes, where `mime/multipart` writes Go's; the Node and Python SDKs use it for FormData and file uploads. [A form's body](docs/concepts/how-a-request-is-built.md#a-forms-body-multipartform-data)
 - **Certificate pins:** `go run github.com/roachadam/mimicry/cmd/pins https://example.com/`, then `Config.Pins`.
 - **Client certificates (mutual TLS):** `Config.GetClientCertificate` answers a server that asks, signed and resumed as the profile's browser does (Chrome and Edge also drop the first connection a host asks on, as the browsers do). [Client certificates](docs/concepts/client-certificates.md)
 - **WebSockets and HTTP/3** need no setup. [WebSockets](docs/concepts/websockets.md) · [HTTP/3](docs/concepts/http3.md)

@@ -112,8 +112,9 @@ const pageFetch = createFetch(client, { kind: Kind.Navigate });
 The init also accepts mimicry's `kind` (default `Kind.Fetch`), `page` and
 `proxy`. Pass a `Transport` instead of a `Client` to get one hop with
 redirects returned (`res.status === 302`). Request bodies stream
-(`ReadableStream`, async iterables, `Blob`, `FormData`, `URLSearchParams`),
-`Response.body` streams as mimicry receives it, and `Response.url` and
+(`ReadableStream`, async iterables, `Blob`, `URLSearchParams`; `FormData`
+as [FormData bodies](#formdata-bodies) says), `Response.body` streams as
+mimicry receives it, and `Response.url` and
 `redirected` are set. `init.redirect` is not consulted: a `Client` follows
 and a `Transport` returns the redirect. Errors are `MimicryError`s; an
 aborted `signal` rejects with the signal's reason, as fetch does.
@@ -150,6 +151,41 @@ Gaps:
 - `onUploadProgress` / `onDownloadProgress` are not called; only
   `config.signal` cancels (not `cancelToken`); `responseEncoding` applies to
   buffered text responses.
+
+### FormData bodies
+
+`createFetch` and the axios adapter send a `FormData` as the client's
+profile's browser writes it
+([decision 0077](https://github.com/roachadam/mimicry/blob/main/docs/decisions/0077-multipart-form-data.md)).
+The core writes the body (Go's `mimicry.NewMultipartWriter`):
+
+- **Boundary:** the browser's (`----WebKitFormBoundary…` for Chrome, Edge,
+  Brave and Safari; `----geckoformboundary…` for Firefox), in
+  `Content-Type: multipart/form-data; boundary=…`. It replaces a
+  `Content-Type` you set.
+- **Parts:** the entries in order, encoded as every browser encodes them.
+  A `Blob` appended without a file name is `blob`; a file without a type
+  is `application/octet-stream`.
+- **Length:** the body goes whole, with `Content-Length`, as a browser
+  sends it. One over 32 MiB streams to the core with its length instead,
+  so a 307 or 308 redirect is returned rather than followed.
+- **Memory:** the body is held whole, in the core and in the SDK, where
+  undici would stream it: about three times its size while it is written.
+  The core holds at most 64 MiB of it.
+
+WHATWG `Request` serializes the `FormData` instead (its
+`----formdata-undici-…` boundary, streamed without `Content-Length`):
+
+- when the profile has no multipart capture (a deprecated profile, iOS),
+  or an entry is one no capture measured (a name with a control character
+  other than CR and LF, an empty `FormData`): the core answers
+  `NOT_MEASURED`;
+- when the body is over 64 MiB, the core's bound: the entries' sizes
+  alone (the core is not asked), or the body it writes (the core answers
+  `TOO_LARGE`);
+- with a `mimicry-core` older than protocol 1.2;
+- for a `Request` input whose body is a `FormData`: `Request` has already
+  serialized it.
 
 ## Bodies and cancellation
 
@@ -190,6 +226,7 @@ deadline is both a `ProxyError` and a `DeadlineError`.
 | `NET` | `NetError` | |
 | `INVALID` | `InvalidError` | |
 | `VERIFY` | `VerifyError` | |
+| `TOO_LARGE` | `TooLargeError` | |
 | `INTERNAL` | `InternalError` | |
 
 A failed WebSocket handshake's error carries the server's response

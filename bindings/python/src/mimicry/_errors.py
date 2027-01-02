@@ -35,6 +35,7 @@ class Code(enum.IntEnum):
     NET = 11
     INVALID = 12
     VERIFY = 13
+    TOO_LARGE = 14
 
 
 class MimicryError(Exception):
@@ -171,6 +172,12 @@ class VerifyError(MimicryError):
     code = Code.VERIFY
 
 
+class TooLargeError(MimicryError):
+    """A body over the core's bound on one it holds whole (64 MiB)."""
+
+    code = Code.TOO_LARGE
+
+
 class CoreExited(MimicryError):
     """mimicry-core exited: ``returncode`` is its exit status (negative: the
     signal that ended it, as :mod:`subprocess` reports it), ``stderr`` the
@@ -208,6 +215,7 @@ _BY_CODE: dict[Code, type[MimicryError]] = {
         NetError,
         InvalidError,
         VerifyError,
+        TooLargeError,
     )
     if cls.code is not None
 }

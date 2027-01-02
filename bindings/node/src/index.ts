@@ -38,6 +38,7 @@ export {
   PlacementError,
   ProtocolError,
   ProxyError,
+  TooLargeError,
   ValidationError,
   VerifyError,
   type ErrorCode,

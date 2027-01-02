@@ -546,6 +546,29 @@ var missingCaptures = withHPACKLimitsMissing(withClientCertMissing(withTwinsMiss
 	"safari-26-macos.range.pagetrace.json.gz":                "deprecated: range not measured, unchanged",
 	"safari-26-ios.range.pagetrace.json.gz":                  "deprecated: range not measured, unchanged",
 	testprofiles.InheritingName + ".range.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
+	// multipart (2027-01-01) was captured from every supported desktop
+	// version the capture machines could install: Edge keeps no older
+	// version on macOS or Windows (edge-158-macos is a build fetched while
+	// it was current), nor Google's apt repository a Chrome between the
+	// newest and the one installed in WSL (157). Without the capture a
+	// profile has no multipart boundary: NewMultipartWriter is
+	// ErrNotMeasured and the SDKs keep the runtime's (decision 0077). The
+	// iPhone profiles neither take nor inherit it (missingWhy).
+	"chrome-158-linux.multipart.pagetrace.json.gz":               "multipart came after Chrome 158 left Google's apt repository",
+	"edge-157-macos.multipart.pagetrace.json.gz":                 "multipart came after Edge 157 left Microsoft's feed",
+	"edge-157-windows.multipart.pagetrace.json.gz":               "multipart came after Edge 157 left Microsoft's feed, and Windows captures the installed Edge",
+	"edge-158-windows.multipart.pagetrace.json.gz":               "multipart came after Edge 158 left Microsoft's feed, and Windows captures the installed Edge",
+	"chrome-155-macos.multipart.pagetrace.json.gz":               "deprecated: multipart not measured",
+	"chrome-156-macos.multipart.pagetrace.json.gz":               "deprecated: multipart not measured",
+	"chrome-156-windows.multipart.pagetrace.json.gz":             "deprecated: multipart not measured",
+	"firefox-158-macos.multipart.pagetrace.json.gz":              "deprecated: multipart not measured",
+	"firefox-159-macos.multipart.pagetrace.json.gz":              "deprecated: multipart not measured",
+	"firefox-158-linux.multipart.pagetrace.json.gz":              "deprecated: multipart not measured",
+	"firefox-159-linux.multipart.pagetrace.json.gz":              "deprecated: multipart not measured",
+	"firefox-158-windows.multipart.pagetrace.json.gz":            "deprecated: multipart not measured",
+	"firefox-159-windows.multipart.pagetrace.json.gz":            "deprecated: multipart not measured",
+	"safari-26-macos.multipart.pagetrace.json.gz":                "deprecated: multipart not measured",
+	testprofiles.InheritingName + ".multipart.pagetrace.json.gz": "chrome-155-macos, whose captures it inherits, has none",
 }, map[string]string{
 	// The cookie twins (server.CookieTwins) came after Chrome 155, which
 	// is no longer installable as branded Chrome; capturesFrom names only

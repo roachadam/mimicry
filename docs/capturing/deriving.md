@@ -25,7 +25,7 @@ Sections derived from captures are regenerated, never hand-edited.
 - Run the three generators in this order:
   1. `go run ./cmd/hellogen`: the ClientHello's shape and the fields in [hellogen](#hellogen).
   2. `go run ./cmd/h3gen`: `quic`, and `http3` but for kindsgen's header lists and priorities ([h3gen](#h3gen)).
-  3. `go run ./cmd/kindsgen`: the profile's `kinds`, `context`, navigation `variants`, `emptyBody`, `clientHints` and `urls`, from the captures listed [below](#kindsgen).
+  3. `go run ./cmd/kindsgen`: the profile's `kinds`, `context`, navigation `variants`, `emptyBody`, `clientHints`, `urls` and `multipart`, from the captures listed [below](#kindsgen).
 - Run each with `-profile ../../profiles/data/<name>.json`.
 - Each refuses a sample its rule does not describe.
 - Each generator has its own `TestRegenerateReproducesProfiles`.
@@ -170,6 +170,7 @@ kindsgen's captures, and what each gives the profile:
   - So a hop variant gains the `cookie` slot where the twin's hops carried cookies. Their orders must merge.
 - `<name>.headers-order.pagetrace.json.gz`: `context.headerTable`, and fetch/XHR requests with headers the page set.
 - `<name>.range.pagetrace.json.gz` (optional): the fetch and XHR kinds' Range variants (`range`, decision 0076), their lists and values as the ranged requests sent them. Without it the kinds have none.
+- `<name>.multipart.pagetrace.json.gz` (optional): `multipart`, the boundary's prefix and how its random part is drawn (decision 0077), from every POST's boundary. Without it the profile has none.
 - `<name>.websocket.pagetrace.json.gz` and `<name>.websocket-h2.pagetrace.json.gz`: the `websocket` kind.
   - Handshakes over HTTP/1.1.
   - Handshakes as HTTP/2 extended CONNECTs, whose `:protocol` must follow `http2.pseudoHeaderOrder`.

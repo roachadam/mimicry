@@ -33,6 +33,23 @@ func Invalid(format string, args ...any) error {
 	}
 }
 
+// TooLargeError is a body over the core's bound on one it holds whole
+// (CODE_TOO_LARGE).
+type TooLargeError struct {
+	Message string
+}
+
+func (e *TooLargeError) Error() string {
+	return "mimicry-core: " + e.Message
+}
+
+// TooLarge returns a *TooLargeError with a formatted message.
+func TooLarge(format string, args ...any) error {
+	return &TooLargeError{
+		Message: fmt.Sprintf(format, args...),
+	}
+}
+
 // VerifyError is the SDK's answer to a VerifyConnection reverse call
 // failing the connection (CODE_VERIFY): its error's message.
 type VerifyError struct {
@@ -60,6 +77,7 @@ var codes = []struct {
 	{pb.Code_CODE_BLOCKED, is(mimicry.ErrBlocked)},
 	{pb.Code_CODE_PLACEMENT, is(mimicry.ErrPlacement)},
 	{pb.Code_CODE_INVALID, as[*InvalidError]},
+	{pb.Code_CODE_TOO_LARGE, as[*TooLargeError]},
 	{pb.Code_CODE_CANCELED, is(context.Canceled)},
 	{pb.Code_CODE_DEADLINE, deadline},
 	{pb.Code_CODE_NET, network},

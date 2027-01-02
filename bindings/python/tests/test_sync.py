@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import concurrent.futures
 import hashlib
+import io
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -19,9 +21,9 @@ from pathlib import Path
 import pytest
 
 import mimicry
-from mimicry import Kind, MessageType, Request
+from mimicry import Kind, MessageType, MultipartField, MultipartFile, Request, profiles
 
-from .conftest import config
+from .conftest import CHROME_BOUNDARY, config
 from .server import CA, Server
 
 
@@ -228,3 +230,69 @@ def test_exit_with_a_body_half_read(server: Server) -> None:
         "next(it)\n"
     )
     subprocess.run([sys.executable, "-c", script], timeout=60, check=True)
+
+
+def test_encode_multipart() -> None:
+    """encode_multipart writes the parts as the browser writes FormData
+    (decision 0077): a file object's content, larger than a frame, goes to
+    the core in chunks; a file without a type is application/octet-stream."""
+    big = bytes(range(256)) * (20 << 10)
+    content_type, body = mimicry.encode_multipart(
+        profiles.chrome_macos(),
+        [
+            MultipartField("a", "1"),
+            MultipartFile("f", "big.bin", io.BytesIO(big)),
+            MultipartFile("g", "blob", b"xy", "text/plain"),
+        ],
+    )
+    m = re.fullmatch(f"multipart/form-data; boundary=({CHROME_BOUNDARY})", content_type)
+    assert m, content_type
+    b = m.group(1)
+    assert body == (
+        f'--{b}\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n'
+        f'--{b}\r\nContent-Disposition: form-data; name="f"; filename="big.bin"\r\n'
+        "Content-Type: application/octet-stream\r\n\r\n".encode()
+        + big
+        + f'\r\n--{b}\r\nContent-Disposition: form-data; name="g"; filename="blob"\r\n'
+        f"Content-Type: text/plain\r\n\r\nxy\r\n--{b}--\r\n".encode()
+    )
+
+
+def test_encode_multipart_refused() -> None:
+    """What no browser capture shows is NotMeasuredError, a file's content
+    short of its size InvalidError, a core older than protocol 1.2 is not
+    asked, a stream that cannot seek needs a size, and a body past 64 MiB
+    is TooLargeError."""
+    field = MultipartField("a", "1")
+    for profile, parts, want in (
+        ("chrome-156-macos", [field], mimicry.NotMeasuredError),
+        (profiles.chrome_macos(), [], mimicry.NotMeasuredError),
+        (profiles.chrome_macos(), [MultipartField("a\x01", "1")], mimicry.NotMeasuredError),
+        (profiles.chrome_macos(), [MultipartFile("f", "x", io.BytesIO(b"ab"), size=3)], mimicry.InvalidError),
+    ):
+        with pytest.raises(want):
+            mimicry.encode_multipart(profile, parts)
+
+    with mimicry.Core.spawn() as core:
+        assert core.protocol_minor >= 2
+        core._async.protocol_minor = 1
+        with pytest.raises(mimicry.InvalidError, match=r"needs 1\.2"):
+            mimicry.encode_multipart(profiles.chrome_macos(), [field], core=core)
+
+    # A stream that cannot seek has no length to tell without a size. (A
+    # real pipe will not do: Windows seeks one without an error.)
+    class Unseekable(io.RawIOBase):
+        def readable(self) -> bool:
+            return True
+
+        def readinto(self, b: bytearray | memoryview) -> int:  # type: ignore[override]
+            return 0
+
+    with pytest.raises(ValueError, match="cannot seek, so it needs a size"):
+        mimicry.encode_multipart(profiles.chrome_macos(), [MultipartFile("f", "x", io.BufferedReader(Unseekable()))])
+
+    # Past 64 MiB: before any file is read when the sizes alone pass it,
+    # from the core when the body does.
+    for size in ((64 << 20) + 1, 64 << 20):
+        with pytest.raises(mimicry.TooLargeError):
+            mimicry.encode_multipart(profiles.chrome_macos(), [MultipartFile("f", "x", bytes(size))])

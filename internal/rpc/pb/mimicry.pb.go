@@ -562,6 +562,9 @@ const (
 	// CODE_VERIFY is the SDK's answer to a verify_connection reverse call
 	// failing the connection (Error.message is the SDK's).
 	Code_CODE_VERIFY Code = 13
+	// CODE_TOO_LARGE is a body over the core's bound on one it holds whole
+	// (EncodeMultipart's 64 MiB).
+	Code_CODE_TOO_LARGE Code = 14
 )
 
 // Enum value maps for Code.
@@ -581,6 +584,7 @@ var (
 		11: "CODE_NET",
 		12: "CODE_INVALID",
 		13: "CODE_VERIFY",
+		14: "CODE_TOO_LARGE",
 	}
 	Code_value = map[string]int32{
 		"CODE_INTERNAL":     0,
@@ -597,6 +601,7 @@ var (
 		"CODE_NET":          11,
 		"CODE_INVALID":      12,
 		"CODE_VERIFY":       13,
+		"CODE_TOO_LARGE":    14,
 	}
 )
 
@@ -656,6 +661,7 @@ type Call struct {
 	//	*Call_DialWebsocket
 	//	*Call_CloseWebsocket
 	//	*Call_FetchPins
+	//	*Call_EncodeMultipart
 	//	*Call_WriteJson
 	//	*Call_ReadJson
 	//	*Call_WriteNetscape
@@ -890,6 +896,15 @@ func (x *Call) GetFetchPins() *FetchPins {
 	if x != nil {
 		if x, ok := x.Method.(*Call_FetchPins); ok {
 			return x.FetchPins
+		}
+	}
+	return nil
+}
+
+func (x *Call) GetEncodeMultipart() *EncodeMultipart {
+	if x != nil {
+		if x, ok := x.Method.(*Call_EncodeMultipart); ok {
+			return x.EncodeMultipart
 		}
 	}
 	return nil
@@ -1147,6 +1162,10 @@ type Call_FetchPins struct {
 	FetchPins *FetchPins `protobuf:"bytes,34,opt,name=fetch_pins,json=fetchPins,proto3,oneof"`
 }
 
+type Call_EncodeMultipart struct {
+	EncodeMultipart *EncodeMultipart `protobuf:"bytes,35,opt,name=encode_multipart,json=encodeMultipart,proto3,oneof"`
+}
+
 type Call_WriteJson struct {
 	WriteJson *WriteJSON `protobuf:"bytes,40,opt,name=write_json,json=writeJson,proto3,oneof"`
 }
@@ -1261,6 +1280,8 @@ func (*Call_CloseWebsocket) isCall_Method() {}
 
 func (*Call_FetchPins) isCall_Method() {}
 
+func (*Call_EncodeMultipart) isCall_Method() {}
+
 func (*Call_WriteJson) isCall_Method() {}
 
 func (*Call_ReadJson) isCall_Method() {}
@@ -1325,6 +1346,7 @@ type Reply struct {
 	//	*Reply_Value
 	//	*Reply_Strings
 	//	*Reply_Traffic
+	//	*Reply_Multipart
 	Result        isReply_Result `protobuf_oneof:"result"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1516,6 +1538,15 @@ func (x *Reply) GetTraffic() *Traffic {
 	return nil
 }
 
+func (x *Reply) GetMultipart() *MultipartBody {
+	if x != nil {
+		if x, ok := x.Result.(*Reply_Multipart); ok {
+			return x.Multipart
+		}
+	}
+	return nil
+}
+
 type isReply_Result interface {
 	isReply_Result()
 }
@@ -1586,6 +1617,12 @@ type Reply_Traffic struct {
 	Traffic *Traffic `protobuf:"bytes,17,opt,name=traffic,proto3,oneof"`
 }
 
+type Reply_Multipart struct {
+	// Multipart is an encoded multipart body's Content-Type:
+	// EncodeMultipart, the body following as DATA.
+	Multipart *MultipartBody `protobuf:"bytes,18,opt,name=multipart,proto3,oneof"`
+}
+
 func (*Reply_Hello) isReply_Result() {}
 
 func (*Reply_Object) isReply_Result() {}
@@ -1615,6 +1652,8 @@ func (*Reply_Value) isReply_Result() {}
 func (*Reply_Strings) isReply_Result() {}
 
 func (*Reply_Traffic) isReply_Result() {}
+
+func (*Reply_Multipart) isReply_Result() {}
 
 // Event is an EVENT frame's payload: a notice on stream 0 that nothing
 // answers (set_cookie, stream_error, websocket_written), or a reverse
@@ -5008,6 +5047,312 @@ func (x *CertPins) GetPins() []*CertPin {
 	return nil
 }
 
+// EncodeMultipart is a multipart/form-data body as the profile's browser
+// writes FormData (mimicry.NewMultipartWriter, decision 0077): parts
+// written in order. Each file's content is the call's DATA, the files'
+// contents one after another in the parts' order, then END. The reply's
+// MultipartBody has the body's Content-Type, and the body follows as
+// DATA. A profile whose multipart was never captured, a name or file name
+// with a control character other than CR and LF, or no parts, is
+// NOT_MEASURED. A body over 64 MiB is TOO_LARGE, before the DATA is read
+// when the parts' text and file sizes alone pass it.
+type EncodeMultipart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Browser is the profile whose browser writes the body.
+	//
+	// Types that are valid to be assigned to Browser:
+	//
+	//	*EncodeMultipart_Profile
+	//	*EncodeMultipart_Transport
+	Browser       isEncodeMultipart_Browser `protobuf_oneof:"browser"`
+	Parts         []*MultipartPart          `protobuf:"bytes,2,rep,name=parts,proto3" json:"parts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EncodeMultipart) Reset() {
+	*x = EncodeMultipart{}
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EncodeMultipart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EncodeMultipart) ProtoMessage() {}
+
+func (x *EncodeMultipart) ProtoReflect() protoreflect.Message {
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EncodeMultipart.ProtoReflect.Descriptor instead.
+func (*EncodeMultipart) Descriptor() ([]byte, []int) {
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *EncodeMultipart) GetBrowser() isEncodeMultipart_Browser {
+	if x != nil {
+		return x.Browser
+	}
+	return nil
+}
+
+func (x *EncodeMultipart) GetProfile() *ProfileRef {
+	if x != nil {
+		if x, ok := x.Browser.(*EncodeMultipart_Profile); ok {
+			return x.Profile
+		}
+	}
+	return nil
+}
+
+func (x *EncodeMultipart) GetTransport() uint64 {
+	if x != nil {
+		if x, ok := x.Browser.(*EncodeMultipart_Transport); ok {
+			return x.Transport
+		}
+	}
+	return 0
+}
+
+func (x *EncodeMultipart) GetParts() []*MultipartPart {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
+type isEncodeMultipart_Browser interface {
+	isEncodeMultipart_Browser()
+}
+
+type EncodeMultipart_Profile struct {
+	Profile *ProfileRef `protobuf:"bytes,1,opt,name=profile,proto3,oneof"`
+}
+
+type EncodeMultipart_Transport struct {
+	// Transport is a client or transport: the profile it was made with,
+	// which a freed ParseProfile object does not change.
+	Transport uint64 `protobuf:"varint,3,opt,name=transport,proto3,oneof"`
+}
+
+func (*EncodeMultipart_Profile) isEncodeMultipart_Browser() {}
+
+func (*EncodeMultipart_Transport) isEncodeMultipart_Browser() {}
+
+// MultipartPart is one entry of a FormData: a text field
+// (MultipartWriter.WriteField) or a file (CreateFormFile).
+type MultipartPart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Types that are valid to be assigned to Value:
+	//
+	//	*MultipartPart_Text
+	//	*MultipartPart_File
+	Value         isMultipartPart_Value `protobuf_oneof:"value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MultipartPart) Reset() {
+	*x = MultipartPart{}
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MultipartPart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MultipartPart) ProtoMessage() {}
+
+func (x *MultipartPart) ProtoReflect() protoreflect.Message {
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MultipartPart.ProtoReflect.Descriptor instead.
+func (*MultipartPart) Descriptor() ([]byte, []int) {
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *MultipartPart) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *MultipartPart) GetValue() isMultipartPart_Value {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+func (x *MultipartPart) GetText() string {
+	if x != nil {
+		if x, ok := x.Value.(*MultipartPart_Text); ok {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+func (x *MultipartPart) GetFile() *MultipartFile {
+	if x != nil {
+		if x, ok := x.Value.(*MultipartPart_File); ok {
+			return x.File
+		}
+	}
+	return nil
+}
+
+type isMultipartPart_Value interface {
+	isMultipartPart_Value()
+}
+
+type MultipartPart_Text struct {
+	Text string `protobuf:"bytes,2,opt,name=text,proto3,oneof"`
+}
+
+type MultipartPart_File struct {
+	File *MultipartFile `protobuf:"bytes,3,opt,name=file,proto3,oneof"`
+}
+
+func (*MultipartPart_Text) isMultipartPart_Value() {}
+
+func (*MultipartPart_File) isMultipartPart_Value() {}
+
+// MultipartFile is a file part: a Blob appended without a file name is
+// "blob", an empty file input "".
+type MultipartFile struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Filename string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	// Content_type is the file's type; "" sends application/octet-stream.
+	ContentType string `protobuf:"bytes,2,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	// Size is the length of its content, the next size bytes of the DATA.
+	Size          uint64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MultipartFile) Reset() {
+	*x = MultipartFile{}
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MultipartFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MultipartFile) ProtoMessage() {}
+
+func (x *MultipartFile) ProtoReflect() protoreflect.Message {
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MultipartFile.ProtoReflect.Descriptor instead.
+func (*MultipartFile) Descriptor() ([]byte, []int) {
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *MultipartFile) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *MultipartFile) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *MultipartFile) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+// MultipartBody is EncodeMultipart's result.
+type MultipartBody struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Content_type is "multipart/form-data; boundary=" and the boundary
+	// (MultipartWriter.FormDataContentType).
+	ContentType   string `protobuf:"bytes,1,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MultipartBody) Reset() {
+	*x = MultipartBody{}
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MultipartBody) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MultipartBody) ProtoMessage() {}
+
+func (x *MultipartBody) ProtoReflect() protoreflect.Message {
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MultipartBody.ProtoReflect.Descriptor instead.
+func (*MultipartBody) Descriptor() ([]byte, []int) {
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *MultipartBody) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
 // WriteJSON is WriteJSON of a jar, ticket cache, Alt-Svc cache or client
 // hint store: the reply, then the JSON as DATA.
 type WriteJSON struct {
@@ -5019,7 +5364,7 @@ type WriteJSON struct {
 
 func (x *WriteJSON) Reset() {
 	*x = WriteJSON{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[51]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5031,7 +5376,7 @@ func (x *WriteJSON) String() string {
 func (*WriteJSON) ProtoMessage() {}
 
 func (x *WriteJSON) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[51]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5044,7 +5389,7 @@ func (x *WriteJSON) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteJSON.ProtoReflect.Descriptor instead.
 func (*WriteJSON) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{51}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *WriteJSON) GetId() uint64 {
@@ -5065,7 +5410,7 @@ type ReadJSON struct {
 
 func (x *ReadJSON) Reset() {
 	*x = ReadJSON{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[52]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5077,7 +5422,7 @@ func (x *ReadJSON) String() string {
 func (*ReadJSON) ProtoMessage() {}
 
 func (x *ReadJSON) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[52]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5090,7 +5435,7 @@ func (x *ReadJSON) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadJSON.ProtoReflect.Descriptor instead.
 func (*ReadJSON) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{52}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ReadJSON) GetId() uint64 {
@@ -5110,7 +5455,7 @@ type WriteNetscape struct {
 
 func (x *WriteNetscape) Reset() {
 	*x = WriteNetscape{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[53]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5122,7 +5467,7 @@ func (x *WriteNetscape) String() string {
 func (*WriteNetscape) ProtoMessage() {}
 
 func (x *WriteNetscape) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[53]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5135,7 +5480,7 @@ func (x *WriteNetscape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteNetscape.ProtoReflect.Descriptor instead.
 func (*WriteNetscape) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{53}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *WriteNetscape) GetJar() uint64 {
@@ -5155,7 +5500,7 @@ type ReadNetscape struct {
 
 func (x *ReadNetscape) Reset() {
 	*x = ReadNetscape{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[54]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +5512,7 @@ func (x *ReadNetscape) String() string {
 func (*ReadNetscape) ProtoMessage() {}
 
 func (x *ReadNetscape) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[54]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5180,7 +5525,7 @@ func (x *ReadNetscape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadNetscape.ProtoReflect.Descriptor instead.
 func (*ReadNetscape) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{54}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ReadNetscape) GetJar() uint64 {
@@ -5200,7 +5545,7 @@ type Clear struct {
 
 func (x *Clear) Reset() {
 	*x = Clear{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[55]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5212,7 +5557,7 @@ func (x *Clear) String() string {
 func (*Clear) ProtoMessage() {}
 
 func (x *Clear) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[55]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5225,7 +5570,7 @@ func (x *Clear) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Clear.ProtoReflect.Descriptor instead.
 func (*Clear) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{55}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Clear) GetId() uint64 {
@@ -5259,7 +5604,7 @@ type Cookie struct {
 
 func (x *Cookie) Reset() {
 	*x = Cookie{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[56]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5271,7 +5616,7 @@ func (x *Cookie) String() string {
 func (*Cookie) ProtoMessage() {}
 
 func (x *Cookie) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[56]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5284,7 +5629,7 @@ func (x *Cookie) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cookie.ProtoReflect.Descriptor instead.
 func (*Cookie) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{56}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *Cookie) GetName() []byte {
@@ -5395,7 +5740,7 @@ type Cookies struct {
 
 func (x *Cookies) Reset() {
 	*x = Cookies{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[57]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5407,7 +5752,7 @@ func (x *Cookies) String() string {
 func (*Cookies) ProtoMessage() {}
 
 func (x *Cookies) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[57]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5420,7 +5765,7 @@ func (x *Cookies) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cookies.ProtoReflect.Descriptor instead.
 func (*Cookies) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{57}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *Cookies) GetCookies() []*Cookie {
@@ -5445,7 +5790,7 @@ type CookieRequest struct {
 
 func (x *CookieRequest) Reset() {
 	*x = CookieRequest{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[58]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5457,7 +5802,7 @@ func (x *CookieRequest) String() string {
 func (*CookieRequest) ProtoMessage() {}
 
 func (x *CookieRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[58]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5470,7 +5815,7 @@ func (x *CookieRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CookieRequest.ProtoReflect.Descriptor instead.
 func (*CookieRequest) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{58}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CookieRequest) GetUrl() string {
@@ -5525,7 +5870,7 @@ type JarAll struct {
 
 func (x *JarAll) Reset() {
 	*x = JarAll{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[59]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5537,7 +5882,7 @@ func (x *JarAll) String() string {
 func (*JarAll) ProtoMessage() {}
 
 func (x *JarAll) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[59]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5550,7 +5895,7 @@ func (x *JarAll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarAll.ProtoReflect.Descriptor instead.
 func (*JarAll) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{59}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *JarAll) GetJar() uint64 {
@@ -5571,7 +5916,7 @@ type JarCookies struct {
 
 func (x *JarCookies) Reset() {
 	*x = JarCookies{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[60]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5583,7 +5928,7 @@ func (x *JarCookies) String() string {
 func (*JarCookies) ProtoMessage() {}
 
 func (x *JarCookies) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[60]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5596,7 +5941,7 @@ func (x *JarCookies) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarCookies.ProtoReflect.Descriptor instead.
 func (*JarCookies) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{60}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *JarCookies) GetJar() uint64 {
@@ -5624,7 +5969,7 @@ type JarPeek struct {
 
 func (x *JarPeek) Reset() {
 	*x = JarPeek{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[61]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5636,7 +5981,7 @@ func (x *JarPeek) String() string {
 func (*JarPeek) ProtoMessage() {}
 
 func (x *JarPeek) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[61]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5649,7 +5994,7 @@ func (x *JarPeek) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarPeek.ProtoReflect.Descriptor instead.
 func (*JarPeek) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{61}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *JarPeek) GetJar() uint64 {
@@ -5677,7 +6022,7 @@ type JarSet struct {
 
 func (x *JarSet) Reset() {
 	*x = JarSet{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[62]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5689,7 +6034,7 @@ func (x *JarSet) String() string {
 func (*JarSet) ProtoMessage() {}
 
 func (x *JarSet) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[62]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5702,7 +6047,7 @@ func (x *JarSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarSet.ProtoReflect.Descriptor instead.
 func (*JarSet) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{62}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *JarSet) GetJar() uint64 {
@@ -5731,7 +6076,7 @@ type JarSetString struct {
 
 func (x *JarSetString) Reset() {
 	*x = JarSetString{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[63]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5743,7 +6088,7 @@ func (x *JarSetString) String() string {
 func (*JarSetString) ProtoMessage() {}
 
 func (x *JarSetString) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[63]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5756,7 +6101,7 @@ func (x *JarSetString) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarSetString.ProtoReflect.Descriptor instead.
 func (*JarSetString) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{63}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *JarSetString) GetJar() uint64 {
@@ -5792,7 +6137,7 @@ type JarSetHostString struct {
 
 func (x *JarSetHostString) Reset() {
 	*x = JarSetHostString{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[64]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5804,7 +6149,7 @@ func (x *JarSetHostString) String() string {
 func (*JarSetHostString) ProtoMessage() {}
 
 func (x *JarSetHostString) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[64]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5817,7 +6162,7 @@ func (x *JarSetHostString) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarSetHostString.ProtoReflect.Descriptor instead.
 func (*JarSetHostString) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{64}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *JarSetHostString) GetJar() uint64 {
@@ -5853,7 +6198,7 @@ type JarSetCookies struct {
 
 func (x *JarSetCookies) Reset() {
 	*x = JarSetCookies{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[65]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5865,7 +6210,7 @@ func (x *JarSetCookies) String() string {
 func (*JarSetCookies) ProtoMessage() {}
 
 func (x *JarSetCookies) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[65]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5878,7 +6223,7 @@ func (x *JarSetCookies) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarSetCookies.ProtoReflect.Descriptor instead.
 func (*JarSetCookies) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{65}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *JarSetCookies) GetJar() uint64 {
@@ -5912,7 +6257,7 @@ type JarClearExpired struct {
 
 func (x *JarClearExpired) Reset() {
 	*x = JarClearExpired{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[66]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5924,7 +6269,7 @@ func (x *JarClearExpired) String() string {
 func (*JarClearExpired) ProtoMessage() {}
 
 func (x *JarClearExpired) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[66]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5937,7 +6282,7 @@ func (x *JarClearExpired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarClearExpired.ProtoReflect.Descriptor instead.
 func (*JarClearExpired) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{66}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *JarClearExpired) GetJar() uint64 {
@@ -5957,7 +6302,7 @@ type JarClearSession struct {
 
 func (x *JarClearSession) Reset() {
 	*x = JarClearSession{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[67]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5969,7 +6314,7 @@ func (x *JarClearSession) String() string {
 func (*JarClearSession) ProtoMessage() {}
 
 func (x *JarClearSession) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[67]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5982,7 +6327,7 @@ func (x *JarClearSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarClearSession.ProtoReflect.Descriptor instead.
 func (*JarClearSession) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{67}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *JarClearSession) GetJar() uint64 {
@@ -6003,7 +6348,7 @@ type JarString struct {
 
 func (x *JarString) Reset() {
 	*x = JarString{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[68]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6015,7 +6360,7 @@ func (x *JarString) String() string {
 func (*JarString) ProtoMessage() {}
 
 func (x *JarString) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[68]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6028,7 +6373,7 @@ func (x *JarString) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarString.ProtoReflect.Descriptor instead.
 func (*JarString) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{68}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *JarString) GetJar() uint64 {
@@ -6055,7 +6400,7 @@ type JarClone struct {
 
 func (x *JarClone) Reset() {
 	*x = JarClone{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[69]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6067,7 +6412,7 @@ func (x *JarClone) String() string {
 func (*JarClone) ProtoMessage() {}
 
 func (x *JarClone) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[69]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6080,7 +6425,7 @@ func (x *JarClone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JarClone.ProtoReflect.Descriptor instead.
 func (*JarClone) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{69}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *JarClone) GetJar() uint64 {
@@ -6108,7 +6453,7 @@ type SetCookie struct {
 
 func (x *SetCookie) Reset() {
 	*x = SetCookie{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[70]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6120,7 +6465,7 @@ func (x *SetCookie) String() string {
 func (*SetCookie) ProtoMessage() {}
 
 func (x *SetCookie) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[70]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6133,7 +6478,7 @@ func (x *SetCookie) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCookie.ProtoReflect.Descriptor instead.
 func (*SetCookie) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{70}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *SetCookie) GetJar() uint64 {
@@ -6190,7 +6535,7 @@ type ClientHints struct {
 
 func (x *ClientHints) Reset() {
 	*x = ClientHints{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[71]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6202,7 +6547,7 @@ func (x *ClientHints) String() string {
 func (*ClientHints) ProtoMessage() {}
 
 func (x *ClientHints) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[71]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6215,7 +6560,7 @@ func (x *ClientHints) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientHints.ProtoReflect.Descriptor instead.
 func (*ClientHints) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{71}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ClientHints) GetStore() uint64 {
@@ -6244,7 +6589,7 @@ type SetClientHints struct {
 
 func (x *SetClientHints) Reset() {
 	*x = SetClientHints{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[72]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6256,7 +6601,7 @@ func (x *SetClientHints) String() string {
 func (*SetClientHints) ProtoMessage() {}
 
 func (x *SetClientHints) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[72]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6269,7 +6614,7 @@ func (x *SetClientHints) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetClientHints.ProtoReflect.Descriptor instead.
 func (*SetClientHints) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{72}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SetClientHints) GetStore() uint64 {
@@ -6305,7 +6650,7 @@ type TrafficSnapshot struct {
 
 func (x *TrafficSnapshot) Reset() {
 	*x = TrafficSnapshot{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[73]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6317,7 +6662,7 @@ func (x *TrafficSnapshot) String() string {
 func (*TrafficSnapshot) ProtoMessage() {}
 
 func (x *TrafficSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[73]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6330,7 +6675,7 @@ func (x *TrafficSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficSnapshot.ProtoReflect.Descriptor instead.
 func (*TrafficSnapshot) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{73}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *TrafficSnapshot) GetMeter() uint64 {
@@ -6365,7 +6710,7 @@ type Traffic struct {
 
 func (x *Traffic) Reset() {
 	*x = Traffic{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[74]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6377,7 +6722,7 @@ func (x *Traffic) String() string {
 func (*Traffic) ProtoMessage() {}
 
 func (x *Traffic) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[74]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6390,7 +6735,7 @@ func (x *Traffic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Traffic.ProtoReflect.Descriptor instead.
 func (*Traffic) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{74}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *Traffic) GetHttp1() *Bytes {
@@ -6453,7 +6798,7 @@ type Bytes struct {
 
 func (x *Bytes) Reset() {
 	*x = Bytes{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[75]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6465,7 +6810,7 @@ func (x *Bytes) String() string {
 func (*Bytes) ProtoMessage() {}
 
 func (x *Bytes) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[75]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6478,7 +6823,7 @@ func (x *Bytes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Bytes.ProtoReflect.Descriptor instead.
 func (*Bytes) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{75}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *Bytes) GetSent() int64 {
@@ -6507,7 +6852,7 @@ type PeerBytes struct {
 
 func (x *PeerBytes) Reset() {
 	*x = PeerBytes{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[76]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6519,7 +6864,7 @@ func (x *PeerBytes) String() string {
 func (*PeerBytes) ProtoMessage() {}
 
 func (x *PeerBytes) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[76]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6532,7 +6877,7 @@ func (x *PeerBytes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerBytes.ProtoReflect.Descriptor instead.
 func (*PeerBytes) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{76}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *PeerBytes) GetHost() string {
@@ -6572,7 +6917,7 @@ type VerifyConnection struct {
 
 func (x *VerifyConnection) Reset() {
 	*x = VerifyConnection{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[77]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6584,7 +6929,7 @@ func (x *VerifyConnection) String() string {
 func (*VerifyConnection) ProtoMessage() {}
 
 func (x *VerifyConnection) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[77]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6597,7 +6942,7 @@ func (x *VerifyConnection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyConnection.ProtoReflect.Descriptor instead.
 func (*VerifyConnection) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{77}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *VerifyConnection) GetTransport() uint64 {
@@ -6627,7 +6972,7 @@ type StreamError struct {
 
 func (x *StreamError) Reset() {
 	*x = StreamError{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[78]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6639,7 +6984,7 @@ func (x *StreamError) String() string {
 func (*StreamError) ProtoMessage() {}
 
 func (x *StreamError) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[78]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6652,7 +6997,7 @@ func (x *StreamError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamError.ProtoReflect.Descriptor instead.
 func (*StreamError) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{78}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *StreamError) GetStream() uint32 {
@@ -6688,7 +7033,7 @@ type Error struct {
 
 func (x *Error) Reset() {
 	*x = Error{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[79]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6700,7 +7045,7 @@ func (x *Error) String() string {
 func (*Error) ProtoMessage() {}
 
 func (x *Error) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[79]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6713,7 +7058,7 @@ func (x *Error) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Error.ProtoReflect.Descriptor instead.
 func (*Error) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{79}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *Error) GetCode() Code {
@@ -6786,7 +7131,7 @@ type CORSError struct {
 
 func (x *CORSError) Reset() {
 	*x = CORSError{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[80]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6798,7 +7143,7 @@ func (x *CORSError) String() string {
 func (*CORSError) ProtoMessage() {}
 
 func (x *CORSError) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[80]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6811,7 +7156,7 @@ func (x *CORSError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CORSError.ProtoReflect.Descriptor instead.
 func (*CORSError) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{80}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *CORSError) GetUrl() string {
@@ -6863,7 +7208,7 @@ type ProxyError struct {
 
 func (x *ProxyError) Reset() {
 	*x = ProxyError{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[81]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6875,7 +7220,7 @@ func (x *ProxyError) String() string {
 func (*ProxyError) ProtoMessage() {}
 
 func (x *ProxyError) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[81]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6888,7 +7233,7 @@ func (x *ProxyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxyError.ProtoReflect.Descriptor instead.
 func (*ProxyError) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{81}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ProxyError) GetProxy() string {
@@ -6923,7 +7268,7 @@ type PinError struct {
 
 func (x *PinError) Reset() {
 	*x = PinError{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[82]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6935,7 +7280,7 @@ func (x *PinError) String() string {
 func (*PinError) ProtoMessage() {}
 
 func (x *PinError) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[82]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6948,7 +7293,7 @@ func (x *PinError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinError.ProtoReflect.Descriptor instead.
 func (*PinError) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{82}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *PinError) GetHost() string {
@@ -6976,7 +7321,7 @@ type CloseError struct {
 
 func (x *CloseError) Reset() {
 	*x = CloseError{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[83]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6988,7 +7333,7 @@ func (x *CloseError) String() string {
 func (*CloseError) ProtoMessage() {}
 
 func (x *CloseError) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[83]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7001,7 +7346,7 @@ func (x *CloseError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseError.ProtoReflect.Descriptor instead.
 func (*CloseError) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{83}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *CloseError) GetCode() int32 {
@@ -7028,7 +7373,7 @@ type ValidationError struct {
 
 func (x *ValidationError) Reset() {
 	*x = ValidationError{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[84]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7040,7 +7385,7 @@ func (x *ValidationError) String() string {
 func (*ValidationError) ProtoMessage() {}
 
 func (x *ValidationError) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[84]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7053,7 +7398,7 @@ func (x *ValidationError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationError.ProtoReflect.Descriptor instead.
 func (*ValidationError) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{84}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ValidationError) GetProblems() []*Problem {
@@ -7074,7 +7419,7 @@ type Problem struct {
 
 func (x *Problem) Reset() {
 	*x = Problem{}
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[85]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7086,7 +7431,7 @@ func (x *Problem) String() string {
 func (*Problem) ProtoMessage() {}
 
 func (x *Problem) ProtoReflect() protoreflect.Message {
-	mi := &file_mimicry_v1_mimicry_proto_msgTypes[85]
+	mi := &file_mimicry_v1_mimicry_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7099,7 +7444,7 @@ func (x *Problem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Problem.ProtoReflect.Descriptor instead.
 func (*Problem) Descriptor() ([]byte, []int) {
-	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{85}
+	return file_mimicry_v1_mimicry_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *Problem) GetPath() string {
@@ -7121,7 +7466,7 @@ var File_mimicry_v1_mimicry_proto protoreflect.FileDescriptor
 const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\n" +
 	"\x18mimicry/v1/mimicry.proto\x12\n" +
-	"mimicry.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x12\n" +
+	"mimicry.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x93\x13\n" +
 	"\x04Call\x12\x1c\n" +
 	"\tcontinued\x18\x01 \x01(\rR\tcontinued\x12)\n" +
 	"\x05hello\x18\x02 \x01(\v2\x11.mimicry.v1.HelloH\x00R\x05hello\x12)\n" +
@@ -7145,7 +7490,8 @@ const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\x0edial_websocket\x18  \x01(\v2\x19.mimicry.v1.DialWebSocketH\x00R\rdialWebsocket\x12E\n" +
 	"\x0fclose_websocket\x18! \x01(\v2\x1a.mimicry.v1.CloseWebSocketH\x00R\x0ecloseWebsocket\x126\n" +
 	"\n" +
-	"fetch_pins\x18\" \x01(\v2\x15.mimicry.v1.FetchPinsH\x00R\tfetchPins\x126\n" +
+	"fetch_pins\x18\" \x01(\v2\x15.mimicry.v1.FetchPinsH\x00R\tfetchPins\x12H\n" +
+	"\x10encode_multipart\x18# \x01(\v2\x1b.mimicry.v1.EncodeMultipartH\x00R\x0fencodeMultipart\x126\n" +
 	"\n" +
 	"write_json\x18( \x01(\v2\x15.mimicry.v1.WriteJSONH\x00R\twriteJson\x123\n" +
 	"\tread_json\x18) \x01(\v2\x14.mimicry.v1.ReadJSONH\x00R\breadJson\x12B\n" +
@@ -7168,7 +7514,7 @@ const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\fclient_hints\x188 \x01(\v2\x17.mimicry.v1.ClientHintsH\x00R\vclientHints\x12F\n" +
 	"\x10set_client_hints\x189 \x01(\v2\x1a.mimicry.v1.SetClientHintsH\x00R\x0esetClientHints\x12H\n" +
 	"\x10traffic_snapshot\x18: \x01(\v2\x1b.mimicry.v1.TrafficSnapshotH\x00R\x0ftrafficSnapshotB\b\n" +
-	"\x06method\"\x9d\x06\n" +
+	"\x06method\"\xd8\x06\n" +
 	"\x05Reply\x12\x1c\n" +
 	"\tcontinued\x18\x01 \x01(\rR\tcontinued\x12'\n" +
 	"\x05error\x18\x02 \x01(\v2\x11.mimicry.v1.ErrorR\x05error\x12.\n" +
@@ -7188,7 +7534,8 @@ const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\x05count\x18\x0e \x01(\x03H\x00R\x05count\x12\x16\n" +
 	"\x05value\x18\x0f \x01(\fH\x00R\x05value\x12/\n" +
 	"\astrings\x18\x10 \x01(\v2\x13.mimicry.v1.StringsH\x00R\astrings\x12/\n" +
-	"\atraffic\x18\x11 \x01(\v2\x13.mimicry.v1.TrafficH\x00R\atrafficB\b\n" +
+	"\atraffic\x18\x11 \x01(\v2\x13.mimicry.v1.TrafficH\x00R\atraffic\x129\n" +
+	"\tmultipart\x18\x12 \x01(\v2\x19.mimicry.v1.MultipartBodyH\x00R\tmultipartB\b\n" +
 	"\x06result\"\xbe\x02\n" +
 	"\x05Event\x12\x1c\n" +
 	"\tcontinued\x18\x01 \x01(\rR\tcontinued\x12K\n" +
@@ -7444,7 +7791,23 @@ const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\bspki_hex\x18\x06 \x01(\tR\aspkiHex\x12 \n" +
 	"\vfingerprint\x18\a \x01(\tR\vfingerprint\"3\n" +
 	"\bCertPins\x12'\n" +
-	"\x04pins\x18\x01 \x03(\v2\x13.mimicry.v1.CertPinR\x04pins\"\x1b\n" +
+	"\x04pins\x18\x01 \x03(\v2\x13.mimicry.v1.CertPinR\x04pins\"\xa1\x01\n" +
+	"\x0fEncodeMultipart\x122\n" +
+	"\aprofile\x18\x01 \x01(\v2\x16.mimicry.v1.ProfileRefH\x00R\aprofile\x12\x1e\n" +
+	"\ttransport\x18\x03 \x01(\x04H\x00R\ttransport\x12/\n" +
+	"\x05parts\x18\x02 \x03(\v2\x19.mimicry.v1.MultipartPartR\x05partsB\t\n" +
+	"\abrowser\"s\n" +
+	"\rMultipartPart\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x04text\x18\x02 \x01(\tH\x00R\x04text\x12/\n" +
+	"\x04file\x18\x03 \x01(\v2\x19.mimicry.v1.MultipartFileH\x00R\x04fileB\a\n" +
+	"\x05value\"b\n" +
+	"\rMultipartFile\x12\x1a\n" +
+	"\bfilename\x18\x01 \x01(\tR\bfilename\x12!\n" +
+	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\"2\n" +
+	"\rMultipartBody\x12!\n" +
+	"\fcontent_type\x18\x01 \x01(\tR\vcontentType\"\x1b\n" +
 	"\tWriteJSON\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"\x1a\n" +
 	"\bReadJSON\x12\x0e\n" +
@@ -7641,7 +8004,7 @@ const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\x0fSAME_SITE_UNSET\x10\x00\x12\x11\n" +
 	"\rSAME_SITE_LAX\x10\x01\x12\x14\n" +
 	"\x10SAME_SITE_STRICT\x10\x02\x12\x12\n" +
-	"\x0eSAME_SITE_NONE\x10\x03*\xff\x01\n" +
+	"\x0eSAME_SITE_NONE\x10\x03*\x93\x02\n" +
 	"\x04Code\x12\x11\n" +
 	"\rCODE_INTERNAL\x10\x00\x12\x15\n" +
 	"\x11CODE_NOT_MEASURED\x10\x01\x12\r\n" +
@@ -7659,7 +8022,8 @@ const file_mimicry_v1_mimicry_proto_rawDesc = "" +
 	"\x12\f\n" +
 	"\bCODE_NET\x10\v\x12\x10\n" +
 	"\fCODE_INVALID\x10\f\x12\x0f\n" +
-	"\vCODE_VERIFY\x10\rB.Z,github.com/roachadam/mimicry/internal/rpc/pbb\x06proto3"
+	"\vCODE_VERIFY\x10\r\x12\x12\n" +
+	"\x0eCODE_TOO_LARGE\x10\x0eB.Z,github.com/roachadam/mimicry/internal/rpc/pbb\x06proto3"
 
 var (
 	file_mimicry_v1_mimicry_proto_rawDescOnce sync.Once
@@ -7674,7 +8038,7 @@ func file_mimicry_v1_mimicry_proto_rawDescGZIP() []byte {
 }
 
 var file_mimicry_v1_mimicry_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_mimicry_v1_mimicry_proto_msgTypes = make([]protoimpl.MessageInfo, 87)
+var file_mimicry_v1_mimicry_proto_msgTypes = make([]protoimpl.MessageInfo, 91)
 var file_mimicry_v1_mimicry_proto_goTypes = []any{
 	(Feature)(0),                  // 0: mimicry.v1.Feature
 	(Kind)(0),                     // 1: mimicry.v1.Kind
@@ -7737,44 +8101,48 @@ var file_mimicry_v1_mimicry_proto_goTypes = []any{
 	(*FetchPins)(nil),             // 58: mimicry.v1.FetchPins
 	(*CertPin)(nil),               // 59: mimicry.v1.CertPin
 	(*CertPins)(nil),              // 60: mimicry.v1.CertPins
-	(*WriteJSON)(nil),             // 61: mimicry.v1.WriteJSON
-	(*ReadJSON)(nil),              // 62: mimicry.v1.ReadJSON
-	(*WriteNetscape)(nil),         // 63: mimicry.v1.WriteNetscape
-	(*ReadNetscape)(nil),          // 64: mimicry.v1.ReadNetscape
-	(*Clear)(nil),                 // 65: mimicry.v1.Clear
-	(*Cookie)(nil),                // 66: mimicry.v1.Cookie
-	(*Cookies)(nil),               // 67: mimicry.v1.Cookies
-	(*CookieRequest)(nil),         // 68: mimicry.v1.CookieRequest
-	(*JarAll)(nil),                // 69: mimicry.v1.JarAll
-	(*JarCookies)(nil),            // 70: mimicry.v1.JarCookies
-	(*JarPeek)(nil),               // 71: mimicry.v1.JarPeek
-	(*JarSet)(nil),                // 72: mimicry.v1.JarSet
-	(*JarSetString)(nil),          // 73: mimicry.v1.JarSetString
-	(*JarSetHostString)(nil),      // 74: mimicry.v1.JarSetHostString
-	(*JarSetCookies)(nil),         // 75: mimicry.v1.JarSetCookies
-	(*JarClearExpired)(nil),       // 76: mimicry.v1.JarClearExpired
-	(*JarClearSession)(nil),       // 77: mimicry.v1.JarClearSession
-	(*JarString)(nil),             // 78: mimicry.v1.JarString
-	(*JarClone)(nil),              // 79: mimicry.v1.JarClone
-	(*SetCookie)(nil),             // 80: mimicry.v1.SetCookie
-	(*ClientHints)(nil),           // 81: mimicry.v1.ClientHints
-	(*SetClientHints)(nil),        // 82: mimicry.v1.SetClientHints
-	(*TrafficSnapshot)(nil),       // 83: mimicry.v1.TrafficSnapshot
-	(*Traffic)(nil),               // 84: mimicry.v1.Traffic
-	(*Bytes)(nil),                 // 85: mimicry.v1.Bytes
-	(*PeerBytes)(nil),             // 86: mimicry.v1.PeerBytes
-	(*VerifyConnection)(nil),      // 87: mimicry.v1.VerifyConnection
-	(*StreamError)(nil),           // 88: mimicry.v1.StreamError
-	(*Error)(nil),                 // 89: mimicry.v1.Error
-	(*CORSError)(nil),             // 90: mimicry.v1.CORSError
-	(*ProxyError)(nil),            // 91: mimicry.v1.ProxyError
-	(*PinError)(nil),              // 92: mimicry.v1.PinError
-	(*CloseError)(nil),            // 93: mimicry.v1.CloseError
-	(*ValidationError)(nil),       // 94: mimicry.v1.ValidationError
-	(*Problem)(nil),               // 95: mimicry.v1.Problem
-	nil,                           // 96: mimicry.v1.Config.ConnectUdpProxyEntry
-	(*durationpb.Duration)(nil),   // 97: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil), // 98: google.protobuf.Timestamp
+	(*EncodeMultipart)(nil),       // 61: mimicry.v1.EncodeMultipart
+	(*MultipartPart)(nil),         // 62: mimicry.v1.MultipartPart
+	(*MultipartFile)(nil),         // 63: mimicry.v1.MultipartFile
+	(*MultipartBody)(nil),         // 64: mimicry.v1.MultipartBody
+	(*WriteJSON)(nil),             // 65: mimicry.v1.WriteJSON
+	(*ReadJSON)(nil),              // 66: mimicry.v1.ReadJSON
+	(*WriteNetscape)(nil),         // 67: mimicry.v1.WriteNetscape
+	(*ReadNetscape)(nil),          // 68: mimicry.v1.ReadNetscape
+	(*Clear)(nil),                 // 69: mimicry.v1.Clear
+	(*Cookie)(nil),                // 70: mimicry.v1.Cookie
+	(*Cookies)(nil),               // 71: mimicry.v1.Cookies
+	(*CookieRequest)(nil),         // 72: mimicry.v1.CookieRequest
+	(*JarAll)(nil),                // 73: mimicry.v1.JarAll
+	(*JarCookies)(nil),            // 74: mimicry.v1.JarCookies
+	(*JarPeek)(nil),               // 75: mimicry.v1.JarPeek
+	(*JarSet)(nil),                // 76: mimicry.v1.JarSet
+	(*JarSetString)(nil),          // 77: mimicry.v1.JarSetString
+	(*JarSetHostString)(nil),      // 78: mimicry.v1.JarSetHostString
+	(*JarSetCookies)(nil),         // 79: mimicry.v1.JarSetCookies
+	(*JarClearExpired)(nil),       // 80: mimicry.v1.JarClearExpired
+	(*JarClearSession)(nil),       // 81: mimicry.v1.JarClearSession
+	(*JarString)(nil),             // 82: mimicry.v1.JarString
+	(*JarClone)(nil),              // 83: mimicry.v1.JarClone
+	(*SetCookie)(nil),             // 84: mimicry.v1.SetCookie
+	(*ClientHints)(nil),           // 85: mimicry.v1.ClientHints
+	(*SetClientHints)(nil),        // 86: mimicry.v1.SetClientHints
+	(*TrafficSnapshot)(nil),       // 87: mimicry.v1.TrafficSnapshot
+	(*Traffic)(nil),               // 88: mimicry.v1.Traffic
+	(*Bytes)(nil),                 // 89: mimicry.v1.Bytes
+	(*PeerBytes)(nil),             // 90: mimicry.v1.PeerBytes
+	(*VerifyConnection)(nil),      // 91: mimicry.v1.VerifyConnection
+	(*StreamError)(nil),           // 92: mimicry.v1.StreamError
+	(*Error)(nil),                 // 93: mimicry.v1.Error
+	(*CORSError)(nil),             // 94: mimicry.v1.CORSError
+	(*ProxyError)(nil),            // 95: mimicry.v1.ProxyError
+	(*PinError)(nil),              // 96: mimicry.v1.PinError
+	(*CloseError)(nil),            // 97: mimicry.v1.CloseError
+	(*ValidationError)(nil),       // 98: mimicry.v1.ValidationError
+	(*Problem)(nil),               // 99: mimicry.v1.Problem
+	nil,                           // 100: mimicry.v1.Config.ConnectUdpProxyEntry
+	(*durationpb.Duration)(nil),   // 101: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 102: google.protobuf.Timestamp
 }
 var file_mimicry_v1_mimicry_proto_depIdxs = []int32{
 	14,  // 0: mimicry.v1.Call.hello:type_name -> mimicry.v1.Hello
@@ -7796,125 +8164,130 @@ var file_mimicry_v1_mimicry_proto_depIdxs = []int32{
 	53,  // 16: mimicry.v1.Call.dial_websocket:type_name -> mimicry.v1.DialWebSocket
 	56,  // 17: mimicry.v1.Call.close_websocket:type_name -> mimicry.v1.CloseWebSocket
 	58,  // 18: mimicry.v1.Call.fetch_pins:type_name -> mimicry.v1.FetchPins
-	61,  // 19: mimicry.v1.Call.write_json:type_name -> mimicry.v1.WriteJSON
-	62,  // 20: mimicry.v1.Call.read_json:type_name -> mimicry.v1.ReadJSON
-	63,  // 21: mimicry.v1.Call.write_netscape:type_name -> mimicry.v1.WriteNetscape
-	64,  // 22: mimicry.v1.Call.read_netscape:type_name -> mimicry.v1.ReadNetscape
-	65,  // 23: mimicry.v1.Call.clear:type_name -> mimicry.v1.Clear
-	69,  // 24: mimicry.v1.Call.jar_all:type_name -> mimicry.v1.JarAll
-	70,  // 25: mimicry.v1.Call.jar_cookies:type_name -> mimicry.v1.JarCookies
-	71,  // 26: mimicry.v1.Call.jar_peek:type_name -> mimicry.v1.JarPeek
-	72,  // 27: mimicry.v1.Call.jar_set:type_name -> mimicry.v1.JarSet
-	73,  // 28: mimicry.v1.Call.jar_set_string:type_name -> mimicry.v1.JarSetString
-	74,  // 29: mimicry.v1.Call.jar_set_host_string:type_name -> mimicry.v1.JarSetHostString
-	75,  // 30: mimicry.v1.Call.jar_set_cookies:type_name -> mimicry.v1.JarSetCookies
-	76,  // 31: mimicry.v1.Call.jar_clear_expired:type_name -> mimicry.v1.JarClearExpired
-	77,  // 32: mimicry.v1.Call.jar_clear_session:type_name -> mimicry.v1.JarClearSession
-	78,  // 33: mimicry.v1.Call.jar_string:type_name -> mimicry.v1.JarString
-	79,  // 34: mimicry.v1.Call.jar_clone:type_name -> mimicry.v1.JarClone
-	81,  // 35: mimicry.v1.Call.client_hints:type_name -> mimicry.v1.ClientHints
-	82,  // 36: mimicry.v1.Call.set_client_hints:type_name -> mimicry.v1.SetClientHints
-	83,  // 37: mimicry.v1.Call.traffic_snapshot:type_name -> mimicry.v1.TrafficSnapshot
-	89,  // 38: mimicry.v1.Reply.error:type_name -> mimicry.v1.Error
-	15,  // 39: mimicry.v1.Reply.hello:type_name -> mimicry.v1.HelloReply
-	17,  // 40: mimicry.v1.Reply.object:type_name -> mimicry.v1.Object
-	35,  // 41: mimicry.v1.Reply.new_client:type_name -> mimicry.v1.NewClientReply
-	20,  // 42: mimicry.v1.Reply.profiles:type_name -> mimicry.v1.ProfileList
-	24,  // 43: mimicry.v1.Reply.profile:type_name -> mimicry.v1.ProfileInfo
-	26,  // 44: mimicry.v1.Reply.machines:type_name -> mimicry.v1.MachineList
-	46,  // 45: mimicry.v1.Reply.response:type_name -> mimicry.v1.Response
-	50,  // 46: mimicry.v1.Reply.plan:type_name -> mimicry.v1.PlanReply
-	55,  // 47: mimicry.v1.Reply.websocket:type_name -> mimicry.v1.WebSocket
-	60,  // 48: mimicry.v1.Reply.pins:type_name -> mimicry.v1.CertPins
-	67,  // 49: mimicry.v1.Reply.cookies:type_name -> mimicry.v1.Cookies
-	18,  // 50: mimicry.v1.Reply.strings:type_name -> mimicry.v1.Strings
-	84,  // 51: mimicry.v1.Reply.traffic:type_name -> mimicry.v1.Traffic
-	87,  // 52: mimicry.v1.Event.verify_connection:type_name -> mimicry.v1.VerifyConnection
-	80,  // 53: mimicry.v1.Event.set_cookie:type_name -> mimicry.v1.SetCookie
-	88,  // 54: mimicry.v1.Event.stream_error:type_name -> mimicry.v1.StreamError
-	57,  // 55: mimicry.v1.Event.websocket_written:type_name -> mimicry.v1.WebSocketWritten
-	89,  // 56: mimicry.v1.EventReply.error:type_name -> mimicry.v1.Error
-	21,  // 57: mimicry.v1.ProfileSpec.profile:type_name -> mimicry.v1.ProfileRef
-	21,  // 58: mimicry.v1.Config.profile:type_name -> mimicry.v1.ProfileRef
-	97,  // 59: mimicry.v1.Config.dial_timeout:type_name -> google.protobuf.Duration
-	97,  // 60: mimicry.v1.Config.timeout:type_name -> google.protobuf.Duration
-	28,  // 61: mimicry.v1.Config.header:type_name -> mimicry.v1.HeaderValues
-	30,  // 62: mimicry.v1.Config.header_placement:type_name -> mimicry.v1.Place
-	97,  // 63: mimicry.v1.Config.idle_conn_timeout:type_name -> google.protobuf.Duration
-	96,  // 64: mimicry.v1.Config.connect_udp_proxy:type_name -> mimicry.v1.Config.ConnectUdpProxyEntry
-	31,  // 65: mimicry.v1.Config.pins:type_name -> mimicry.v1.Pin
-	32,  // 66: mimicry.v1.Config.client_certificates:type_name -> mimicry.v1.ClientCertificate
-	27,  // 67: mimicry.v1.NewClient.config:type_name -> mimicry.v1.Config
-	34,  // 68: mimicry.v1.NewClient.redirects:type_name -> mimicry.v1.Redirects
-	27,  // 69: mimicry.v1.NewTransport.config:type_name -> mimicry.v1.Config
-	21,  // 70: mimicry.v1.NewJar.rules:type_name -> mimicry.v1.ProfileRef
-	1,   // 71: mimicry.v1.Options.kind:type_name -> mimicry.v1.Kind
-	2,   // 72: mimicry.v1.Options.priority:type_name -> mimicry.v1.Priority
-	3,   // 73: mimicry.v1.Options.cross_origin:type_name -> mimicry.v1.CrossOrigin
-	4,   // 74: mimicry.v1.Options.credentials:type_name -> mimicry.v1.Credentials
-	30,  // 75: mimicry.v1.Options.header_placement:type_name -> mimicry.v1.Place
-	5,   // 76: mimicry.v1.Options.client_hints:type_name -> mimicry.v1.HintDelegation
-	28,  // 77: mimicry.v1.Request.header:type_name -> mimicry.v1.HeaderValues
-	43,  // 78: mimicry.v1.Request.options:type_name -> mimicry.v1.Options
-	97,  // 79: mimicry.v1.Request.timeout:type_name -> google.protobuf.Duration
-	44,  // 80: mimicry.v1.Do.request:type_name -> mimicry.v1.Request
-	28,  // 81: mimicry.v1.Response.header:type_name -> mimicry.v1.HeaderValues
-	47,  // 82: mimicry.v1.Response.tls:type_name -> mimicry.v1.ConnectionState
-	48,  // 83: mimicry.v1.ConnectionState.verified_chains:type_name -> mimicry.v1.CertificateChain
-	44,  // 84: mimicry.v1.Plan.request:type_name -> mimicry.v1.Request
-	1,   // 85: mimicry.v1.PlanReply.kind:type_name -> mimicry.v1.Kind
-	51,  // 86: mimicry.v1.PlanReply.http2:type_name -> mimicry.v1.Lines
-	51,  // 87: mimicry.v1.PlanReply.http1:type_name -> mimicry.v1.Lines
-	51,  // 88: mimicry.v1.PlanReply.http3:type_name -> mimicry.v1.Lines
-	50,  // 89: mimicry.v1.PlanReply.preflight:type_name -> mimicry.v1.PlanReply
-	52,  // 90: mimicry.v1.PlanReply.overrides:type_name -> mimicry.v1.Override
-	29,  // 91: mimicry.v1.Lines.headers:type_name -> mimicry.v1.Header
-	89,  // 92: mimicry.v1.Lines.error:type_name -> mimicry.v1.Error
-	54,  // 93: mimicry.v1.DialWebSocket.options:type_name -> mimicry.v1.WebSocketOptions
-	97,  // 94: mimicry.v1.DialWebSocket.timeout:type_name -> google.protobuf.Duration
-	28,  // 95: mimicry.v1.WebSocketOptions.header:type_name -> mimicry.v1.HeaderValues
-	46,  // 96: mimicry.v1.WebSocket.response:type_name -> mimicry.v1.Response
-	89,  // 97: mimicry.v1.WebSocketWritten.error:type_name -> mimicry.v1.Error
-	27,  // 98: mimicry.v1.FetchPins.config:type_name -> mimicry.v1.Config
-	97,  // 99: mimicry.v1.FetchPins.timeout:type_name -> google.protobuf.Duration
-	7,   // 100: mimicry.v1.CertPin.role:type_name -> mimicry.v1.CertRole
-	98,  // 101: mimicry.v1.CertPin.not_after:type_name -> google.protobuf.Timestamp
-	59,  // 102: mimicry.v1.CertPins.pins:type_name -> mimicry.v1.CertPin
-	98,  // 103: mimicry.v1.Cookie.expires:type_name -> google.protobuf.Timestamp
-	8,   // 104: mimicry.v1.Cookie.same_site:type_name -> mimicry.v1.SameSite
-	98,  // 105: mimicry.v1.Cookie.created:type_name -> google.protobuf.Timestamp
-	98,  // 106: mimicry.v1.Cookie.last_access:type_name -> google.protobuf.Timestamp
-	66,  // 107: mimicry.v1.Cookies.cookies:type_name -> mimicry.v1.Cookie
-	68,  // 108: mimicry.v1.JarCookies.request:type_name -> mimicry.v1.CookieRequest
-	68,  // 109: mimicry.v1.JarPeek.request:type_name -> mimicry.v1.CookieRequest
-	66,  // 110: mimicry.v1.JarSet.cookie:type_name -> mimicry.v1.Cookie
-	68,  // 111: mimicry.v1.JarSetCookies.request:type_name -> mimicry.v1.CookieRequest
-	66,  // 112: mimicry.v1.SetCookie.cookie:type_name -> mimicry.v1.Cookie
-	85,  // 113: mimicry.v1.Traffic.http1:type_name -> mimicry.v1.Bytes
-	85,  // 114: mimicry.v1.Traffic.http2:type_name -> mimicry.v1.Bytes
-	85,  // 115: mimicry.v1.Traffic.http3:type_name -> mimicry.v1.Bytes
-	85,  // 116: mimicry.v1.Traffic.websocket:type_name -> mimicry.v1.Bytes
-	85,  // 117: mimicry.v1.Traffic.dns:type_name -> mimicry.v1.Bytes
-	85,  // 118: mimicry.v1.Traffic.other:type_name -> mimicry.v1.Bytes
-	86,  // 119: mimicry.v1.Traffic.by_host:type_name -> mimicry.v1.PeerBytes
-	85,  // 120: mimicry.v1.PeerBytes.bytes:type_name -> mimicry.v1.Bytes
-	47,  // 121: mimicry.v1.VerifyConnection.state:type_name -> mimicry.v1.ConnectionState
-	89,  // 122: mimicry.v1.StreamError.error:type_name -> mimicry.v1.Error
-	9,   // 123: mimicry.v1.Error.code:type_name -> mimicry.v1.Code
-	9,   // 124: mimicry.v1.Error.matches:type_name -> mimicry.v1.Code
-	90,  // 125: mimicry.v1.Error.cors:type_name -> mimicry.v1.CORSError
-	91,  // 126: mimicry.v1.Error.proxy:type_name -> mimicry.v1.ProxyError
-	92,  // 127: mimicry.v1.Error.pin:type_name -> mimicry.v1.PinError
-	93,  // 128: mimicry.v1.Error.close:type_name -> mimicry.v1.CloseError
-	94,  // 129: mimicry.v1.Error.validation:type_name -> mimicry.v1.ValidationError
-	28,  // 130: mimicry.v1.CORSError.header:type_name -> mimicry.v1.HeaderValues
-	28,  // 131: mimicry.v1.ProxyError.header:type_name -> mimicry.v1.HeaderValues
-	95,  // 132: mimicry.v1.ValidationError.problems:type_name -> mimicry.v1.Problem
-	133, // [133:133] is the sub-list for method output_type
-	133, // [133:133] is the sub-list for method input_type
-	133, // [133:133] is the sub-list for extension type_name
-	133, // [133:133] is the sub-list for extension extendee
-	0,   // [0:133] is the sub-list for field type_name
+	61,  // 19: mimicry.v1.Call.encode_multipart:type_name -> mimicry.v1.EncodeMultipart
+	65,  // 20: mimicry.v1.Call.write_json:type_name -> mimicry.v1.WriteJSON
+	66,  // 21: mimicry.v1.Call.read_json:type_name -> mimicry.v1.ReadJSON
+	67,  // 22: mimicry.v1.Call.write_netscape:type_name -> mimicry.v1.WriteNetscape
+	68,  // 23: mimicry.v1.Call.read_netscape:type_name -> mimicry.v1.ReadNetscape
+	69,  // 24: mimicry.v1.Call.clear:type_name -> mimicry.v1.Clear
+	73,  // 25: mimicry.v1.Call.jar_all:type_name -> mimicry.v1.JarAll
+	74,  // 26: mimicry.v1.Call.jar_cookies:type_name -> mimicry.v1.JarCookies
+	75,  // 27: mimicry.v1.Call.jar_peek:type_name -> mimicry.v1.JarPeek
+	76,  // 28: mimicry.v1.Call.jar_set:type_name -> mimicry.v1.JarSet
+	77,  // 29: mimicry.v1.Call.jar_set_string:type_name -> mimicry.v1.JarSetString
+	78,  // 30: mimicry.v1.Call.jar_set_host_string:type_name -> mimicry.v1.JarSetHostString
+	79,  // 31: mimicry.v1.Call.jar_set_cookies:type_name -> mimicry.v1.JarSetCookies
+	80,  // 32: mimicry.v1.Call.jar_clear_expired:type_name -> mimicry.v1.JarClearExpired
+	81,  // 33: mimicry.v1.Call.jar_clear_session:type_name -> mimicry.v1.JarClearSession
+	82,  // 34: mimicry.v1.Call.jar_string:type_name -> mimicry.v1.JarString
+	83,  // 35: mimicry.v1.Call.jar_clone:type_name -> mimicry.v1.JarClone
+	85,  // 36: mimicry.v1.Call.client_hints:type_name -> mimicry.v1.ClientHints
+	86,  // 37: mimicry.v1.Call.set_client_hints:type_name -> mimicry.v1.SetClientHints
+	87,  // 38: mimicry.v1.Call.traffic_snapshot:type_name -> mimicry.v1.TrafficSnapshot
+	93,  // 39: mimicry.v1.Reply.error:type_name -> mimicry.v1.Error
+	15,  // 40: mimicry.v1.Reply.hello:type_name -> mimicry.v1.HelloReply
+	17,  // 41: mimicry.v1.Reply.object:type_name -> mimicry.v1.Object
+	35,  // 42: mimicry.v1.Reply.new_client:type_name -> mimicry.v1.NewClientReply
+	20,  // 43: mimicry.v1.Reply.profiles:type_name -> mimicry.v1.ProfileList
+	24,  // 44: mimicry.v1.Reply.profile:type_name -> mimicry.v1.ProfileInfo
+	26,  // 45: mimicry.v1.Reply.machines:type_name -> mimicry.v1.MachineList
+	46,  // 46: mimicry.v1.Reply.response:type_name -> mimicry.v1.Response
+	50,  // 47: mimicry.v1.Reply.plan:type_name -> mimicry.v1.PlanReply
+	55,  // 48: mimicry.v1.Reply.websocket:type_name -> mimicry.v1.WebSocket
+	60,  // 49: mimicry.v1.Reply.pins:type_name -> mimicry.v1.CertPins
+	71,  // 50: mimicry.v1.Reply.cookies:type_name -> mimicry.v1.Cookies
+	18,  // 51: mimicry.v1.Reply.strings:type_name -> mimicry.v1.Strings
+	88,  // 52: mimicry.v1.Reply.traffic:type_name -> mimicry.v1.Traffic
+	64,  // 53: mimicry.v1.Reply.multipart:type_name -> mimicry.v1.MultipartBody
+	91,  // 54: mimicry.v1.Event.verify_connection:type_name -> mimicry.v1.VerifyConnection
+	84,  // 55: mimicry.v1.Event.set_cookie:type_name -> mimicry.v1.SetCookie
+	92,  // 56: mimicry.v1.Event.stream_error:type_name -> mimicry.v1.StreamError
+	57,  // 57: mimicry.v1.Event.websocket_written:type_name -> mimicry.v1.WebSocketWritten
+	93,  // 58: mimicry.v1.EventReply.error:type_name -> mimicry.v1.Error
+	21,  // 59: mimicry.v1.ProfileSpec.profile:type_name -> mimicry.v1.ProfileRef
+	21,  // 60: mimicry.v1.Config.profile:type_name -> mimicry.v1.ProfileRef
+	101, // 61: mimicry.v1.Config.dial_timeout:type_name -> google.protobuf.Duration
+	101, // 62: mimicry.v1.Config.timeout:type_name -> google.protobuf.Duration
+	28,  // 63: mimicry.v1.Config.header:type_name -> mimicry.v1.HeaderValues
+	30,  // 64: mimicry.v1.Config.header_placement:type_name -> mimicry.v1.Place
+	101, // 65: mimicry.v1.Config.idle_conn_timeout:type_name -> google.protobuf.Duration
+	100, // 66: mimicry.v1.Config.connect_udp_proxy:type_name -> mimicry.v1.Config.ConnectUdpProxyEntry
+	31,  // 67: mimicry.v1.Config.pins:type_name -> mimicry.v1.Pin
+	32,  // 68: mimicry.v1.Config.client_certificates:type_name -> mimicry.v1.ClientCertificate
+	27,  // 69: mimicry.v1.NewClient.config:type_name -> mimicry.v1.Config
+	34,  // 70: mimicry.v1.NewClient.redirects:type_name -> mimicry.v1.Redirects
+	27,  // 71: mimicry.v1.NewTransport.config:type_name -> mimicry.v1.Config
+	21,  // 72: mimicry.v1.NewJar.rules:type_name -> mimicry.v1.ProfileRef
+	1,   // 73: mimicry.v1.Options.kind:type_name -> mimicry.v1.Kind
+	2,   // 74: mimicry.v1.Options.priority:type_name -> mimicry.v1.Priority
+	3,   // 75: mimicry.v1.Options.cross_origin:type_name -> mimicry.v1.CrossOrigin
+	4,   // 76: mimicry.v1.Options.credentials:type_name -> mimicry.v1.Credentials
+	30,  // 77: mimicry.v1.Options.header_placement:type_name -> mimicry.v1.Place
+	5,   // 78: mimicry.v1.Options.client_hints:type_name -> mimicry.v1.HintDelegation
+	28,  // 79: mimicry.v1.Request.header:type_name -> mimicry.v1.HeaderValues
+	43,  // 80: mimicry.v1.Request.options:type_name -> mimicry.v1.Options
+	101, // 81: mimicry.v1.Request.timeout:type_name -> google.protobuf.Duration
+	44,  // 82: mimicry.v1.Do.request:type_name -> mimicry.v1.Request
+	28,  // 83: mimicry.v1.Response.header:type_name -> mimicry.v1.HeaderValues
+	47,  // 84: mimicry.v1.Response.tls:type_name -> mimicry.v1.ConnectionState
+	48,  // 85: mimicry.v1.ConnectionState.verified_chains:type_name -> mimicry.v1.CertificateChain
+	44,  // 86: mimicry.v1.Plan.request:type_name -> mimicry.v1.Request
+	1,   // 87: mimicry.v1.PlanReply.kind:type_name -> mimicry.v1.Kind
+	51,  // 88: mimicry.v1.PlanReply.http2:type_name -> mimicry.v1.Lines
+	51,  // 89: mimicry.v1.PlanReply.http1:type_name -> mimicry.v1.Lines
+	51,  // 90: mimicry.v1.PlanReply.http3:type_name -> mimicry.v1.Lines
+	50,  // 91: mimicry.v1.PlanReply.preflight:type_name -> mimicry.v1.PlanReply
+	52,  // 92: mimicry.v1.PlanReply.overrides:type_name -> mimicry.v1.Override
+	29,  // 93: mimicry.v1.Lines.headers:type_name -> mimicry.v1.Header
+	93,  // 94: mimicry.v1.Lines.error:type_name -> mimicry.v1.Error
+	54,  // 95: mimicry.v1.DialWebSocket.options:type_name -> mimicry.v1.WebSocketOptions
+	101, // 96: mimicry.v1.DialWebSocket.timeout:type_name -> google.protobuf.Duration
+	28,  // 97: mimicry.v1.WebSocketOptions.header:type_name -> mimicry.v1.HeaderValues
+	46,  // 98: mimicry.v1.WebSocket.response:type_name -> mimicry.v1.Response
+	93,  // 99: mimicry.v1.WebSocketWritten.error:type_name -> mimicry.v1.Error
+	27,  // 100: mimicry.v1.FetchPins.config:type_name -> mimicry.v1.Config
+	101, // 101: mimicry.v1.FetchPins.timeout:type_name -> google.protobuf.Duration
+	7,   // 102: mimicry.v1.CertPin.role:type_name -> mimicry.v1.CertRole
+	102, // 103: mimicry.v1.CertPin.not_after:type_name -> google.protobuf.Timestamp
+	59,  // 104: mimicry.v1.CertPins.pins:type_name -> mimicry.v1.CertPin
+	21,  // 105: mimicry.v1.EncodeMultipart.profile:type_name -> mimicry.v1.ProfileRef
+	62,  // 106: mimicry.v1.EncodeMultipart.parts:type_name -> mimicry.v1.MultipartPart
+	63,  // 107: mimicry.v1.MultipartPart.file:type_name -> mimicry.v1.MultipartFile
+	102, // 108: mimicry.v1.Cookie.expires:type_name -> google.protobuf.Timestamp
+	8,   // 109: mimicry.v1.Cookie.same_site:type_name -> mimicry.v1.SameSite
+	102, // 110: mimicry.v1.Cookie.created:type_name -> google.protobuf.Timestamp
+	102, // 111: mimicry.v1.Cookie.last_access:type_name -> google.protobuf.Timestamp
+	70,  // 112: mimicry.v1.Cookies.cookies:type_name -> mimicry.v1.Cookie
+	72,  // 113: mimicry.v1.JarCookies.request:type_name -> mimicry.v1.CookieRequest
+	72,  // 114: mimicry.v1.JarPeek.request:type_name -> mimicry.v1.CookieRequest
+	70,  // 115: mimicry.v1.JarSet.cookie:type_name -> mimicry.v1.Cookie
+	72,  // 116: mimicry.v1.JarSetCookies.request:type_name -> mimicry.v1.CookieRequest
+	70,  // 117: mimicry.v1.SetCookie.cookie:type_name -> mimicry.v1.Cookie
+	89,  // 118: mimicry.v1.Traffic.http1:type_name -> mimicry.v1.Bytes
+	89,  // 119: mimicry.v1.Traffic.http2:type_name -> mimicry.v1.Bytes
+	89,  // 120: mimicry.v1.Traffic.http3:type_name -> mimicry.v1.Bytes
+	89,  // 121: mimicry.v1.Traffic.websocket:type_name -> mimicry.v1.Bytes
+	89,  // 122: mimicry.v1.Traffic.dns:type_name -> mimicry.v1.Bytes
+	89,  // 123: mimicry.v1.Traffic.other:type_name -> mimicry.v1.Bytes
+	90,  // 124: mimicry.v1.Traffic.by_host:type_name -> mimicry.v1.PeerBytes
+	89,  // 125: mimicry.v1.PeerBytes.bytes:type_name -> mimicry.v1.Bytes
+	47,  // 126: mimicry.v1.VerifyConnection.state:type_name -> mimicry.v1.ConnectionState
+	93,  // 127: mimicry.v1.StreamError.error:type_name -> mimicry.v1.Error
+	9,   // 128: mimicry.v1.Error.code:type_name -> mimicry.v1.Code
+	9,   // 129: mimicry.v1.Error.matches:type_name -> mimicry.v1.Code
+	94,  // 130: mimicry.v1.Error.cors:type_name -> mimicry.v1.CORSError
+	95,  // 131: mimicry.v1.Error.proxy:type_name -> mimicry.v1.ProxyError
+	96,  // 132: mimicry.v1.Error.pin:type_name -> mimicry.v1.PinError
+	97,  // 133: mimicry.v1.Error.close:type_name -> mimicry.v1.CloseError
+	98,  // 134: mimicry.v1.Error.validation:type_name -> mimicry.v1.ValidationError
+	28,  // 135: mimicry.v1.CORSError.header:type_name -> mimicry.v1.HeaderValues
+	28,  // 136: mimicry.v1.ProxyError.header:type_name -> mimicry.v1.HeaderValues
+	99,  // 137: mimicry.v1.ValidationError.problems:type_name -> mimicry.v1.Problem
+	138, // [138:138] is the sub-list for method output_type
+	138, // [138:138] is the sub-list for method input_type
+	138, // [138:138] is the sub-list for extension type_name
+	138, // [138:138] is the sub-list for extension extendee
+	0,   // [0:138] is the sub-list for field type_name
 }
 
 func init() { file_mimicry_v1_mimicry_proto_init() }
@@ -7942,6 +8315,7 @@ func file_mimicry_v1_mimicry_proto_init() {
 		(*Call_DialWebsocket)(nil),
 		(*Call_CloseWebsocket)(nil),
 		(*Call_FetchPins)(nil),
+		(*Call_EncodeMultipart)(nil),
 		(*Call_WriteJson)(nil),
 		(*Call_ReadJson)(nil),
 		(*Call_WriteNetscape)(nil),
@@ -7978,6 +8352,7 @@ func file_mimicry_v1_mimicry_proto_init() {
 		(*Reply_Value)(nil),
 		(*Reply_Strings)(nil),
 		(*Reply_Traffic)(nil),
+		(*Reply_Multipart)(nil),
 	}
 	file_mimicry_v1_mimicry_proto_msgTypes[2].OneofWrappers = []any{
 		(*Event_VerifyConnection)(nil),
@@ -7991,13 +8366,21 @@ func file_mimicry_v1_mimicry_proto_init() {
 	}
 	file_mimicry_v1_mimicry_proto_msgTypes[24].OneofWrappers = []any{}
 	file_mimicry_v1_mimicry_proto_msgTypes[34].OneofWrappers = []any{}
+	file_mimicry_v1_mimicry_proto_msgTypes[51].OneofWrappers = []any{
+		(*EncodeMultipart_Profile)(nil),
+		(*EncodeMultipart_Transport)(nil),
+	}
+	file_mimicry_v1_mimicry_proto_msgTypes[52].OneofWrappers = []any{
+		(*MultipartPart_Text)(nil),
+		(*MultipartPart_File)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mimicry_v1_mimicry_proto_rawDesc), len(file_mimicry_v1_mimicry_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   87,
+			NumMessages:   91,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

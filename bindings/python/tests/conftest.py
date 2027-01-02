@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -9,6 +10,43 @@ import mimicry
 from mimicry import Config, profiles
 
 from .server import CA, Server
+
+# A form the adapters' tests upload to /form: a field whose name has a '"'
+# and whose value a lone LF, and a typed file.
+FORM_DATA = {'a"b': "x\ny"}
+FORM_FILES = {"f": ("a.txt", b"hello", "text/plain")}
+
+CHROME_BOUNDARY = "----WebKitFormBoundary[0-9A-Za-z]{16}"
+FIREFOX_BOUNDARY = "----geckoformboundary[0-9a-f]+"
+LIBRARY_BOUNDARY = "[0-9a-f]{32}"
+"""The boundary requests (urllib3) and httpx draw: 16 random bytes in hex."""
+
+
+def check_form(got: dict[str, Any], boundary: str) -> None:
+    """FORM_DATA and FORM_FILES arrived at /form with a boundary matching
+    the regex ``boundary`` and Content-Length the body's length. With a
+    browser's boundary, as the browser writes them (decision 0077): '"' in
+    a name as %22, a lone LF in a value as CRLF. With LIBRARY_BOUNDARY, as
+    the library encoded them (the value's LF kept)."""
+    m = re.fullmatch(f"multipart/form-data; boundary=({boundary})", got["headers"]["content-type"])
+    assert m, got["headers"]["content-type"]
+    assert int(got["headers"]["content-length"]) == got["body_length"] == len(got["body"])
+    assert "transfer-encoding" not in got["headers"]
+    b = m.group(1)
+    if boundary == LIBRARY_BOUNDARY:
+        assert "\r\n\r\nx\ny\r\n--" in got["body"], got["body"]
+        return
+    assert got["body"] == (
+        f'--{b}\r\nContent-Disposition: form-data; name="a%22b"\r\n\r\nx\r\ny\r\n'
+        f'--{b}\r\nContent-Disposition: form-data; name="f"; filename="a.txt"\r\n'
+        f"Content-Type: text/plain\r\n\r\nhello\r\n--{b}--\r\n"
+    )
+
+
+def deprecated_profile() -> mimicry.Profile:
+    """chrome-156-macos, a deprecated profile without the multipart capture,
+    parsed (a name would spend its one DeprecatedProfileWarning)."""
+    return mimicry.parse_profile(mimicry.profile_spec("chrome-156-macos")[1])
 
 
 @pytest.fixture(scope="session")

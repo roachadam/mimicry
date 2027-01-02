@@ -71,9 +71,17 @@ The SDK uses mimicry's Go names in Python casing, so [the Go guides](https://git
 | `ws.ReadMessage`, `WriteMessage`, `Close(code, reason)` | `ws.read_message()`, `write_message(MessageType.TEXT, data)`, `close(code, reason)` |
 | `jar.WriteJSON(w)` / `ReadJSON(r)` (`cookies.Jar`, `TicketCache`, `AltSvcCache`, `ClientHintStore`) | `write_json(path_or_file)` / `read_json(path_or_file)` |
 | `mimicry.NewTrafficMeter(TrafficOptions{ByHost: true})`, `meter.Snapshot()` / `Reset()` | `new_traffic_meter(by_host=True)`, `meter.snapshot()` / `reset()`: a `Traffic`, its `by_host` a `dict[Peer, Bytes]` |
+| `mimicry.NewMultipartWriter(w, p)`, `WriteField`, `CreateFormFile` | `encode_multipart(profile, [MultipartField(name, value), MultipartFile(name, filename, content, content_type)])`: the `Content-Type` and the body |
 | `context.Context` | `Request(timeout=...)`, and asyncio cancellation |
 
 A `Request` is `Request(method, url, headers=, body=, ...)`; `headers` is a mapping or `(name, value)` pairs, a value of `None` removing a header the profile would send (as an empty Go `Header` entry does). A `body` of bytes is sent whole and sent again on a redirect that keeps it; an iterable of bytes (an async iterable in the async API) is streamed, and cannot be.
+
+`encode_multipart(profile, parts)` writes a multipart/form-data body as the profile's browser writes FormData ([decision 0077](https://github.com/roachadam/mimicry/blob/main/docs/decisions/0077-multipart-form-data.md)):
+
+- A `MultipartFile`'s content is bytes, or a binary file read from where it is: `size` bytes, or to its end. A file that cannot seek (a pipe) needs `size`; without it, `ValueError`.
+- A profile without the multipart capture raises `NotMeasuredError`.
+- A body over 64 MiB, the core's bound, raises `TooLargeError`: before any file is read when the text and file sizes alone pass it.
+- A core older than protocol 1.2 raises `InvalidError`. `Core.protocol_minor` is the core's.
 
 Callbacks are data, as decision 0069 lists: `proxy=` (a URL, per client or per `Request`), `connect_udp_proxy=`, `client_certificates=` (PEM bytes per host), `key_log_file=`, `dns_server=`, `follow_redirects=`/`max_redirects=` on `new_client`. Two are callables:
 
@@ -156,9 +164,41 @@ Gaps:
   `httpx.HTTPError`. A timeout raises `mimicry.DeadlineError`.
 - httpx has no per-request proxy; use the client's `Config(proxy=...)`.
 
+### Multipart uploads
+
+A multipart/form-data body the library encoded (`files=`) is written again as the profile's browser writes FormData ([decision 0077](https://github.com/roachadam/mimicry/blob/main/docs/decisions/0077-multipart-form-data.md)), by both adapters:
+
+- the browser's boundary: `----WebKitFormBoundary` and 16 letters and digits for Chrome, Edge, Brave and Safari, `----geckoformboundary` and hex for Firefox;
+- each part as the HTML standard encodes it: `"` in a name or file name as `%22`, a lone CR or LF in a name or text value as CRLF;
+- `Content-Type` and `Content-Length` replaced to match. Other headers are kept.
+- a 307 or 308 redirect sends the same bytes again, as a browser does. With requests, the prepared request holds the re-encoded body and its headers (`response.request.body`).
+
+A file's type:
+
+- **requests:** the type you gave. A file without one is `application/octet-stream`, as a browser sends a File without a type (requests sends no `Content-Type` for it).
+- **httpx:** the type you gave, or the one httpx guessed from the file name with `mimetypes` when you gave none. httpx keeps no trace of which it was, so the guess is sent. A browser never guesses when it writes the body: pass `""` or `application/octet-stream` for a file without a type.
+
+A part without a file name (`(None, value)`) is sent as a text field, as both libraries write it.
+
+The library's own body goes out unchanged when:
+
+- **the profile has no multipart capture:** the core answers `NotMeasuredError` (deprecated profiles such as `chrome-156-macos`, iOS profiles). So does a form no capture covers: no parts, or a name with a control character other than CR and LF.
+- **the core is older than protocol 1.2:** it has no `EncodeMultipart` call.
+- **the body is over 64 MiB,** the core's bound: the parts' sizes alone (the core is not asked), or the body it writes (`TooLargeError`).
+- **requests runs on urllib3 1.x:** it escapes a name or file name otherwise (a backslash doubled, other control characters as `%XX`), so its body cannot be read back exactly. The `requests` extra requires urllib3 2; this covers an environment that pins 1.x anyway.
+- **the form holds what a browser's cannot:** part headers of your own (a 4-tuple), a type on a part without a file name, a text value that is not UTF-8, a type that is not printable ASCII, or an httpx file of unknown length.
+- **you set the boundary:** a `Content-Type` header of your own.
+
+Any other error of the core is raised, as for any request.
+
+Limits:
+
+- **requests:** the adapter gets the encoded body and reads the parts back from it. A field name holding `%0D` or `%0A` keeps requests' body. urllib3 writes a CR or LF in a name as `%0D` or `%0A`, and a name's own `%0D` as it is. The two cannot be told apart, and a browser writes them differently.
+- **Memory:** a re-encoded body is held whole, in the core and in the SDK, where httpx would stream its own: about three times its size while it is written. The core holds at most 64 MiB of it.
+
 ## Errors
 
-Every exception is a `MimicryError`, with one class per kind of Go error: `NotMeasuredError`, `CORSError`, `ProxyError`, `PinError`, `BlockedError`, `PlacementError`, `CloseError`, `ValidationError`, `CanceledError`, `DeadlineError`, `NetError`, `InvalidError`, `VerifyError`, `InternalError`. Each carries `code`, `message` and `matches`, every kind its Go error chain matches (`errors.Is`/`errors.As`); the exception is an instance of each of them. A proxy that times out raises an error both `except ProxyError` and `except DeadlineError` catch. `DeadlineError` is also a `TimeoutError`, `NetError` a `ConnectionError` and `InvalidError` a `ValueError`. The typed fields are attributes: `ProxyError.status_code`, `CORSError.reason`, `CloseError.close_code`, `PinError.host`, `ValidationError.problems`.
+Every exception is a `MimicryError`, with one class per kind of Go error: `NotMeasuredError`, `CORSError`, `ProxyError`, `PinError`, `BlockedError`, `PlacementError`, `CloseError`, `ValidationError`, `CanceledError`, `DeadlineError`, `NetError`, `InvalidError`, `VerifyError`, `TooLargeError`, `InternalError`. Each carries `code`, `message` and `matches`, every kind its Go error chain matches (`errors.Is`/`errors.As`); the exception is an instance of each of them. A proxy that times out raises an error both `except ProxyError` and `except DeadlineError` catch. `DeadlineError` is also a `TimeoutError`, `NetError` a `ConnectionError` and `InvalidError` a `ValueError`. The typed fields are attributes: `ProxyError.status_code`, `CORSError.reason`, `CloseError.close_code`, `PinError.host`, `ValidationError.problems`.
 
 If `mimicry-core` dies, every call on it raises `CoreExited`, with its exit status (`returncode`, negative for the signal that ended it) and the last of its stderr; its objects are gone. The next client made without an explicit core starts a new one. A broken connection with the core still running raises `ProtocolError` (and the core is stopped).
 

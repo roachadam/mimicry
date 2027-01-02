@@ -39,6 +39,10 @@ type Scenario struct {
 	// gzipTraces writes the scenario's traces gzipped, as recordUploads
 	// does (Gzipped): their header blocks run to megabytes.
 	gzipTraces bool
+	// keepBodies keeps each HTTP/2 request's body in its trace
+	// (h2trace.Request.Body), for the scenarios whose evidence is the
+	// body itself (Multipart).
+	keepBodies bool
 	// hpackRequests are an HPACK scenario's fetch() requests after the
 	// capture page (HPACKRequests).
 	hpackRequests []HPACKRequest
@@ -129,8 +133,13 @@ type request struct {
 	// Access-Control-Request-Headers headers.
 	origin           string
 	preflightHeaders string
-	// uploaded is the request body's size.
+	// uploaded is the request body's size, and body the body itself
+	// where the scenario keeps bodies (keepBodies).
 	uploaded int
+	body     []byte
+	// traced is the request's index in its HTTP/2 connection's trace, or
+	// -1 when not traced; only HTTP/2 connections set and read it.
+	traced int
 	// ports are a PlainPort scenario's two ports (zero otherwise).
 	ports portPair
 	// upgrade is the protocol a WebSocket handshake asks for: an
@@ -354,6 +363,7 @@ var Scenarios = []*Scenario{
 	Connections,
 	HeadersOrder,
 	Range,
+	Multipart,
 	CookiesEdge2,
 	Redirects2,
 	Redirects2Cookies,
@@ -534,6 +544,7 @@ var iosCORSOrder = []string{
 	"huge-table",
 	"kinds-http1",
 	"large-settings",
+	"multipart",
 	"nav-redirect-click",
 	"nav-redirect-click-cookies",
 	"nav-redirect-form",

@@ -299,6 +299,24 @@ The server answers 200 with the same bytes to each: only the request is read.
 - `TestRangeMatchesBrowser` replays the fetch() and XHR steps.
 - The iPhone profiles do not inherit it from macOS Safari: it holds CORS-mode requests (`iosCORSOrder`).
 
+## Multipart bodies
+
+`multipart` (`internal/server/multipartpage.go`) has the page POST multipart/form-data bodies to its own origin over HTTP/2, one after another, 5 s at most each. The server keeps each body whole in the trace (`h2trace.Request.Body`, the scenario's `keepBodies`).
+
+- **FormData by fetch() and XHR**, twice each, of every entry of `server.MultipartEntries`:
+  - plain text, and a value with LF, CR, CRLF and `é`;
+  - a name with `"`, `\`, CR, LF and `é`;
+  - a typed file; an untyped one whose name has the same characters; an untyped `.txt`;
+  - a Blob; an empty file.
+- **300 fetch() bodies** of the first entry only, for their boundaries.
+- **A form** of the same entries (the Blob aside) that the script submits: hidden inputs for the text, file inputs for the files, one left empty. It navigates to its answer, which asks for `/done`.
+
+### How the capture is used
+
+- kindsgen derives the profile's `multipart` from every POST's boundary ([decision 0077](../decisions/0077-multipart-form-data.md)).
+- `TestMultipartMatchesBrowser` replays every POST with `NewMultipartWriter`'s body and compares the bodies, and the boundaries' characters and lengths.
+- The iPhone profiles neither take it (`server.IOSScenarios`) nor inherit it from macOS Safari: it holds CORS-mode requests (`iosCORSOrder`).
+
 ## Client-certificate scenarios
 
 There are four: `client-cert-ec`, `client-cert-rsa`, `client-cert-ec-tls12` and `client-cert-rsa-tls12`.
