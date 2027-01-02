@@ -50,6 +50,7 @@ from ._types import (
     MultipartPart,
     Options,
     Request,
+    _dial_seconds,
 )
 
 
@@ -304,15 +305,20 @@ def _form_part(head: bytes, data: memoryview) -> MultipartPart | None:
         return None
 
 
-def _timeout(timeout: Any) -> float | None:
-    """Requests' timeout (seconds, or ``(connect, read)``) as mimicry's."""
-    if timeout is None:
+def _timeout(timeout: Any, dial: float) -> float | None:
+    """Requests' timeout (seconds, or ``(connect, read)``) as mimicry's.
+
+    Requests bounds connecting and each wait for the server, a number both.
+    mimicry bounds the whole call, request and response bodies included, so
+    it gets ``connect + read``: a request that connects within ``connect``
+    and is done within ``read`` of that is never cut; long uploads or
+    downloads need a larger timeout. ``read=None`` leaves the call without a
+    limit; ``connect=None`` is mimicry's dial bound, ``dial`` seconds.
+    """
+    connect, read = timeout if isinstance(timeout, tuple) else (timeout, timeout)
+    if read is None:
         return None
-    if isinstance(timeout, tuple):
-        connect, read = timeout
-        parts = [float(v) for v in (connect, read) if v is not None]
-        return sum(parts) if parts else None
-    return float(timeout)
+    return (dial if connect is None else float(connect)) + float(read)
 
 
 def _proxy(url: str, proxies: Any) -> str | None:
@@ -349,6 +355,7 @@ class MimicryAdapter(BaseAdapter):
         page: str | None = None,
     ) -> None:
         super().__init__()
+        self._dial = _dial_seconds(transport if isinstance(transport, Config) else None)
         self._transport = mimicry.new_transport(transport) if isinstance(transport, Config) else transport
         self._options = Options(kind=kind, page=page)
         self._defaults = _default_headers()
@@ -375,7 +382,7 @@ class MimicryAdapter(BaseAdapter):
             content_length=content_length,
             options=self._options,
             proxy=_proxy(request.url, proxies),
-            timeout=_timeout(timeout),
+            timeout=_timeout(timeout, self._dial),
         )
         resp = self._transport.round_trip(req)
         raw = _RawResponse(resp, resp.head)

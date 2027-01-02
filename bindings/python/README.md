@@ -148,11 +148,20 @@ What is kept:
   `Accept-Encoding`, `Connection`) are not forwarded, so the profile's
   browser headers win; headers you set pass through. `Host` comes from the
   URL, not the library's header.
-- **Timeouts and proxies:** `requests`' timeout (a number, or a
-  `(connect, read)` tuple, summed) and `httpx`'s per-phase timeout (the
-  larger of `connect` and `read`) become mimicry's whole-call timeout, since
-  mimicry bounds the exchange, not each phase. A `requests` `proxies` dict
-  picks the request's proxy; `Config(proxy=...)` is the default proxy.
+- **Timeouts:** both libraries bound each phase; mimicry bounds the whole
+  call, request and response bodies included. Both adapters give mimicry
+  `connect + read`:
+  - a request that connects within `connect` and is done, request and
+    response bodies included, within `read` of that is never cut; long
+    uploads or downloads need a larger timeout;
+  - a `requests` number is both phases, so `timeout=5` is 10 s; so is
+    httpx's `timeout=5`, and httpx's default (`Timeout(5)`) is therefore
+    10 s;
+  - `connect=None` is mimicry's dial timeout (`Config.dial_timeout`,
+    30 s by default); `read=None` leaves the call unbounded;
+  - httpx's `write` and `pool` are not used.
+- **Proxies:** a `requests` `proxies` dict picks the request's proxy;
+  `Config(proxy=...)` is the default proxy.
 
 Gaps:
 

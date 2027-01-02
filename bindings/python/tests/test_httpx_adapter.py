@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import re
 from collections.abc import AsyncIterator, Iterator
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -21,9 +21,12 @@ from .conftest import (
     FORM_DATA,
     FORM_FILES,
     LIBRARY_BOUNDARY,
+    RecordingTransport,
+    Sent,
     check_form,
     config,
     deprecated_profile,
+    run_within,
 )
 from .server import Server
 
@@ -143,6 +146,35 @@ def test_httpx_timeout(server: Server) -> None:
     transport = MimicryTransport(mimicry.new_transport(config()))
     with httpx.Client(transport=transport, trust_env=False, timeout=0.3) as client, pytest.raises(TimeoutError):
         client.get(server.url("/hang"))
+
+
+def test_httpx_timeout_without_connect_limit(server: Server) -> None:
+    # connect=None is mimicry's dial bound (Config.dial_timeout), not no limit.
+    transport = MimicryTransport(config(dial_timeout=0.2))
+    timeout = httpx.Timeout(0.3, connect=None)
+    with httpx.Client(transport=transport, trust_env=False, timeout=timeout) as client, pytest.raises(TimeoutError):
+        run_within(5, lambda: client.get(server.url("/hang")))
+
+
+@pytest.mark.parametrize(
+    ("timeout", "want"),
+    [
+        (None, None),
+        (5, 10.0),
+        (httpx.Timeout(5, connect=2), 7.0),
+        (httpx.Timeout(1, connect=2, read=3, write=10, pool=10), 5.0),
+        (httpx.Timeout(5, read=None), None),
+        (httpx.Timeout(5, connect=None), 35.0),
+    ],
+)
+def test_httpx_timeout_is_connect_plus_read(timeout: Any, want: float | None) -> None:
+    # The requests adapter's rule: mimicry's whole-call timeout is connect + read.
+    recorder = RecordingTransport()
+    transport = MimicryTransport(cast(mimicry.Transport, recorder))
+    with httpx.Client(transport=transport, trust_env=False, timeout=timeout) as client, pytest.raises(Sent):
+        client.get("https://example.com/")
+    assert recorder.request is not None
+    assert recorder.request.timeout == want
 
 
 def test_async_httpx(server: Server) -> None:
