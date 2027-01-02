@@ -20,7 +20,7 @@ moon run :test-full         # every supported profile, not only each browser's n
   - Beyond the standard set, `.golangci.yml` enables (among others) bidichk, asciicheck, durationcheck, nilnesserr, reassign, usetesting, fatcontext, exptostd, mirror, nosprintfhostport, gocheckcompilerdirectives, testableexamples, dupword, thelper, recvcheck, errchkjson, musttag, predeclared, errname and intrange.
 - **`:lint`** then runs:
   - gopls's analyzers (`.moon/scripts/gopls-check.sh`, gopls pinned there). Anything an editor underlines fails lint.
-  - deadcode (`.moon/scripts/deadcode-check.sh`, pinned there) with `-test`. A function no test or main reaches fails lint if it is in an `internal/` package, except upstream's `internal/quic`. The public API and cmd entry points may be unreached.
+  - deadcode (`.moon/scripts/deadcode-check.sh`, pinned there) with `-test`. A function no test or main reaches fails lint anywhere in the harness and bench modules, and in the root module's `internal/` packages except upstream's `internal/quic`. The root's public API and its cmd entry points may be unreached.
 - **`:test`** runs `go test -race -timeout 30m ./...` (`:test-full`: 60m).
   - The harness's e2e package alone takes over go test's default 10 minutes.
   - moon replays a cached result only when none of its inputs changed: the Go sources and the data the tests read (`testdata` directories, `profiles/data`; for the harness also the library's sources and profiles).
